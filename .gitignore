@@ -10,3 +10,5 @@ __pycache__/
 dist/
 .gate/selfhost/
 .install.log
+.dotnet/
+.dotnet-install.sh
