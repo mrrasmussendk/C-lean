@@ -18,7 +18,9 @@ curl -fsSL https://raw.githubusercontent.com/mrrasmussendk/C-lean/main/install.s
 
 or, from a clone (needed while the repository is private): `./install.sh`.
 
-It needs git and the .NET SDK 10 or later. Node 22 and Python 3.12 are needed only for
+It needs git. The core runs on the .NET SDK 10 or later: when the machine has none, the
+installer downloads one into `~/.gate/.dotnet` (no root, about 600 MB, needs bash and curl
+or wget) and the commands use that copy; `GATE_DOTNET=system` turns the download off. Node 22 and Python 3.12 are needed only for
 the TypeScript and Python packages; a missing one is skipped with a note. The gate goes
 to `~/.gate`, the commands (`c-lean`, `gate-csharp`, `gate-typescript`, `gate-python`) to
 `~/.local/bin`. The old name `gate` is installed too and runs the same program, so

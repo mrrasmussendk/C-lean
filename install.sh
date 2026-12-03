@@ -9,6 +9,7 @@
 #   GATE_BIN   where the commands are put  default: ~/.local/bin
 #   GATE_REF   branch or tag to install    default: main
 #   GATE_REPO  where to clone from         default: https://github.com/mrrasmussendk/C-lean.git
+#   GATE_DOTNET  set to "system" to never download the .NET SDK and use only the one on the PATH
 set -eu
 
 REPO="${GATE_REPO:-https://github.com/mrrasmussendk/C-lean.git}"
@@ -42,10 +43,31 @@ fi
 # The commands written below name this directory, so it must not depend on where the installer was run from.
 HOME_DIR="$(cd "$HOME_DIR" && pwd)"
 
-# The core is C#; without the .NET SDK there is no gate.
-have dotnet || fail "the .NET SDK is not installed, and the core needs it (version 10 or later). Install it from https://dotnet.microsoft.com/download and run this again."
+# The core is C#; without the .NET SDK there is no gate. When the machine has none, or an
+# older one, the gate gets its own copy in GATE_HOME/.dotnet: no root, nothing else changed.
+DOTNET_DIR="$HOME_DIR/.dotnet"
+: >"$HOME_DIR/.install.log"
+sdk_ok() { have dotnet && [ "$(dotnet --list-sdks 2>/dev/null | sed 's/\..*//' | sort -n | tail -n 1)" -ge 10 ] 2>/dev/null; }
+fetch() { if have curl; then curl -fsSL "$1"; else wget -qO- "$1"; fi; }
+own_dotnet=
+if [ "${GATE_DOTNET:-}" != system ] && [ -x "$DOTNET_DIR/dotnet" ]; then
+  own_dotnet=yes
+elif ! sdk_ok; then
+  [ "${GATE_DOTNET:-}" != system ] || fail "the .NET SDK 10 or later is not installed, and GATE_DOTNET=system says not to download it. Install it from https://dotnet.microsoft.com/download and run this again."
+  have bash || fail "the .NET SDK 10 or later is not installed, and its installer needs bash. Install bash, or the SDK from https://dotnet.microsoft.com/download, and run this again."
+  have curl || have wget || fail "the .NET SDK 10 or later is not installed, and neither curl nor wget is here to download it. Install one of them and run this again."
+  say "the .NET SDK 10 is not on this machine; downloading it into $DOTNET_DIR"
+  fetch https://dot.net/v1/dotnet-install.sh >"$HOME_DIR/.dotnet-install.sh" || fail "cannot download the .NET installer from https://dot.net. Install the .NET SDK 10 yourself from https://dotnet.microsoft.com/download and run this again."
+  bash "$HOME_DIR/.dotnet-install.sh" --channel 10.0 --install-dir "$DOTNET_DIR" --no-path >>"$HOME_DIR/.install.log" 2>&1 || fail "the .NET SDK could not be downloaded. The output is in $HOME_DIR/.install.log"
+  rm -f "$HOME_DIR/.dotnet-install.sh"
+  own_dotnet=yes
+fi
+if [ -n "$own_dotnet" ]; then
+  PATH="$DOTNET_DIR:$PATH"; export PATH
+  sdk_ok || fail "the .NET SDK in $DOTNET_DIR does not run. On Linux it needs the ICU and OpenSSL libraries (Debian and Ubuntu: apt-get install libicu-dev libssl-dev; Alpine: apk add icu-libs libstdc++). Install them and run this again. Try: $DOTNET_DIR/dotnet --info"
+fi
 say "building the core"
-dotnet build "$HOME_DIR/core" -c Release --nologo -v q >"$HOME_DIR/.install.log" 2>&1 || fail "the core did not build. The build output is in $HOME_DIR/.install.log"
+dotnet build "$HOME_DIR/core" -c Release --nologo -v q >>"$HOME_DIR/.install.log" 2>&1 || fail "the core did not build. The build output is in $HOME_DIR/.install.log"
 
 installed="csharp"
 say "building the C# package"
@@ -71,8 +93,13 @@ fi
 
 # One small command per program, so nothing depends on where the gate lives.
 mkdir -p "$BIN"
+# With the gate's own .NET SDK, each command puts it first on the PATH for itself and what it runs.
 command_for() {
-  printf '#!/bin/sh\nexec "%s" "$@"\n' "$2" > "$BIN/$1"
+  {
+    printf '#!/bin/sh\n'
+    [ -z "$own_dotnet" ] || printf 'PATH="%s:$PATH"; export PATH\n' "$DOTNET_DIR"
+    printf 'exec "%s" "$@"\n' "$2"
+  } > "$BIN/$1"
   chmod +x "$BIN/$1"
 }
 command_for c-lean "$HOME_DIR/core/bin/gate"
