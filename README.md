@@ -368,8 +368,8 @@ Not built, and why:
   the contract suite and the package checks, which are not unit tests with a kill matrix.
 
 Not verified: `tools/judge` against the real API (it was run against a local stub), and
-the OpenCode plugin inside OpenCode (it was run under Bun and Node with the events
-OpenCode's plugin types describe).
+the OpenCode plugin inside OpenCode (it was run under Node with the events the plugin
+types of OpenCode 1 and OpenCode 2 describe; one file serves both, from OpenCode 1.4 on).
 
 [`spec/amendments.md`](spec/amendments.md) lists where self-hosting argued against a
 rule, and where the three packages read a rule differently.

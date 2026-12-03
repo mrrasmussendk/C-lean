@@ -106,18 +106,20 @@ internal static class Templates
 
     /// <summary>
     /// The OpenCode plugin. After an edit it passes `c-lean hook` the event that hook reads, and adds the findings to
-    /// what the agent sees of its own edit.
+    /// what the agent sees of its own edit. One file serves both plugin formats: OpenCode 2 reads `id` and `setup`,
+    /// OpenCode 1 reads `server`.
     /// </summary>
     public const string OpenCodePlugin = """
         // Written by `c-lean init`. After each edit by the agent it checks the edited file with `c-lean hook`
         // and adds the findings to the result of the edit. It gives fast feedback only; CI is the gate.
+        // OpenCode 2 reads `id` and `setup` below; OpenCode 1 reads `server`.
         import { spawnSync } from "node:child_process"
         import { resolve } from "node:path"
 
         const PATCHED = /^\*\*\* (?:Add|Update) File: (.+)$/gm
 
         const edited = (tool, args) => {
-          if (tool === "edit" || tool === "write" || tool === "multiedit") return [args?.filePath]
+          if (tool === "edit" || tool === "write" || tool === "multiedit") return [args?.filePath ?? args?.path]
           if (tool === "apply_patch" || tool === "patch") return [...String(args?.patchText ?? "").matchAll(PATCHED)].map((match) => match[1].trim())
           return []
         }
@@ -128,13 +130,35 @@ internal static class Templates
           return hook.status === 2 ? hook.stderr.trim() : ""
         }
 
-        export const CLean = async ({ directory }) => ({
-          "tool.execute.after": async (input, output) => {
-            const files = edited(input.tool, input.args).filter((file) => typeof file === "string" && file.length > 0)
-            const found = files.map((file) => findings(directory, file)).filter((text) => text.length > 0)
-            if (found.length > 0) output.output = [output.output, ...found].join("\n\n")
+        const found = (directory, tool, args) =>
+          edited(tool, args)
+            .filter((file) => typeof file === "string" && file.length > 0)
+            .map((file) => findings(directory, file))
+            .filter((text) => text.length > 0)
+
+        const withFindings = (result, texts) => {
+          const before = typeof result.content === "string" ? [{ type: "text", text: result.content }] : (result.content ?? [])
+          return { ...result, content: [...before, ...texts.map((text) => ({ type: "text", text }))] }
+        }
+
+        export default {
+          id: "c-lean",
+          async setup(context) {
+            await context.tool.hook("execute.after", (event) => {
+              if (event.status !== "completed") return
+              const texts = found(context.location.directory, event.tool, event.input)
+              if (texts.length > 0) event.result = withFindings(event.result, texts)
+            })
           },
-        })
+          async server({ directory }) {
+            return {
+              "tool.execute.after": async (input, output) => {
+                const texts = found(directory, input.tool, input.args)
+                if (texts.length > 0) output.output = [output.output, ...texts].join("\n\n")
+              },
+            }
+          },
+        }
 
         """;
 
