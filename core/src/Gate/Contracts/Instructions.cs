@@ -20,7 +20,7 @@ internal static class Instructions
         [
             "### Fitness functions of this repository",
             "",
-            "Each is a number measured on the whole code at every `c-lean check`. `c-lean fitness` measures them now; `c-lean explain <ID>` says how to fix one.",
+            "Enabled functions whose file filters match run in full or fitness-stage checks. `c-lean fitness` measures all enabled functions now; `c-lean explain <ID>` says how to fix one.",
             "",
             "| Fitness function | Requirement | Effect |",
             "| --- | --- | --- |",
@@ -50,7 +50,7 @@ internal static class Instructions
     [
         "## Clean code gate",
         "",
-        "This repository is checked by `c-lean`. A change that breaks a rule cannot merge. Write to the rules from the first line; do not write first and fix after.",
+        "This repository is checked by `c-lean`. Blocking findings and unacknowledged warnings prevent merging after protected baselines are applied. Reports are advisory. Write to the declared rules from the first line.",
         "",
         "### How to work",
         "",
@@ -59,9 +59,9 @@ internal static class Instructions
         "3. Never edit these paths; a human owns them: " + string.Join(", ", config.Protected.Select(path => $"`{path}`")) + ". The one exception is the change record you propose in step 1, until it is approved.",
         "4. Never suppress, disable or route around a rule. No linter or compiler disable switches.",
         $"5. If a rule and the task cannot both be satisfied, or a finding survives {Attempts.Limit} edits, stop and run `c-lean conflict \"<rule and why>\"`. That is the sanctioned exit; working around the rule is not.",
-        "6. Do not modify or delete an existing test unless the change record declares it. A new test must fail for a fault no existing test catches.",
+        $"6. Do not modify or delete an existing test unless the change record declares it. Unique mutant-kill evidence for new tests has severity {config.Tests.Redundancy} (`tests.redundancy`). A missing unique sampled kill does not prove a test is redundant; preserve specification, regression and property coverage.",
         "7. The change record's `acceptance` list is what the change must do. Deliver all of it; do not shrink the task to make the rules easier to pass.",
-        "8. Before you say the work is done, run `c-lean check` and read every block and warn.",
+        "8. Before you say the work is done, run `c-lean check` and read every block and warn. Keep declared API input/output promises compatible and run shared examples against every registered implementation.",
         "",
         "`c-lean explain <rule>` prints a rule's definition and how to fix it.",
         "",
@@ -109,8 +109,9 @@ internal static class Instructions
 
     private static string Component(Component component)
     {
-        var marks = new[] { (component.Effect, "effect component: the only place effect APIs may be called"), (component.Boundary, "boundary"), (component.CoreLogic, "core logic: needs a property-based test") }
+        var marks = new[] { (component.Effect, "effect component: the only place effect APIs may be called"), (component.Boundary, "boundary"), (component.CoreLogic, "core logic: needs a property-based test"), (component.Pure, "pure: no transitive effects; unknown evidence blocks") }
             .Where(mark => mark.Item1).Select(mark => mark.Item2);
-        return $"- `{component.Name}`: {string.Join(", ", component.Paths.Select(path => $"`{path}`"))}{string.Concat(marks.Select(mark => $" ({mark})"))}";
+        var visibility = component.Exports is { } exports ? $"; exported paths: {(exports.Count == 0 ? "none" : string.Join(", ", exports))}" : "";
+        return $"- `{component.Name}`: {string.Join(", ", component.Paths.Select(path => $"`{path}`"))}{string.Concat(marks.Select(mark => $" ({mark})"))}{visibility}";
     }
 }

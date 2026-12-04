@@ -23,7 +23,7 @@ rules:
   DC02: {owner: native, severity: block, definition: "Comments must not contain code"}
   DC03: {owner: native, severity: warn, definition: "A numeric literal other than -1, 0 and 1 must be a named constant in production code"}
   FR01: {owner: core, severity: warn, definition: "An abstraction with exactly one production implementation and exactly one production consumer must sit on a boundary declared in the architecture model"}
-  FR02: {owner: native, severity: warn, limit: 80, definition: "Pass-through: a function whose body is one call that forwards at least 80% of its parameters"}
+  FR02: {owner: native, severity: warn, limit: 80, definition: "Pass-through: a function whose body is one call that forwards at least 80% of its parameters. Exempt: anonymous functions and direct effect-API wrappers in effect components"}
   FR03: {owner: core, severity: warn, limit: 5, definition: "Extract balance: single-caller functions added minus single-caller functions removed in one change must not exceed the limit"}
   FR04: {owner: core, severity: report, limit: 6, definition: "Indirection depth: in-solution call frames from an entry point to the first effect call"}
   NM01: {owner: native, severity: warn, definition: "Glossary: an identifier must not use a word the glossary lists as a banned synonym of a domain term"}

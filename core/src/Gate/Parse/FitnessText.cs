@@ -16,6 +16,7 @@ internal static class FitnessText
         var root = Yaml.Root(text);
         return new FitnessFunction(Yaml.Text(root, "id"), Yaml.Text(root, "definition"), Severities.Named(Yaml.Text(root, "severity")), Yaml.Text(root, "command"))
         {
+            Metric = Yaml.Text(root, "metric"),
             Max = Number(root, "max"),
             Min = Number(root, "min"),
             Ratchet = Yaml.Text(root, "ratchet"),
@@ -44,11 +45,13 @@ internal static class FitnessText
             RuleTable.Entries.Any(entry => entry.Id == name) ? $"'{name}' is a rule of the gate itself. Choose another ID." : "",
             function.Definition.Length == 0 ? "`definition` is missing. Say in one sentence what must hold." : "",
             !RuleText.Severities.Contains(Yaml.Text(root, "severity")) ? "`severity` must be block, warn, report or off." : "",
+            Yaml.Keys(root).Contains("metric") && string.IsNullOrWhiteSpace(function.Metric) ? "`metric` must be a nonempty scalar identity for one measurement and scale." : "",
+            function.TimeoutSeconds <= 0 ? "`timeout_seconds` must be positive." : "",
             function.Command.Length == 0 ? "`command` is missing. Name the program that prints the measurement, a number, as the last line of its output." : "",
             !Ratchets.Contains(function.Ratchet) ? $"`ratchet` is '{function.Ratchet}', and must be down (the number may not rise above the base's) or up (it may not fall below it)." : "",
             function.Max is null && function.Min is null && function.Ratchet.Length == 0 ? "there is no limit. Give at least one of `max`, `min` and `ratchet`." : "",
             function.Max < function.Min ? $"`max` is {Yaml.Text(root, "max")} and `min` is {Yaml.Text(root, "min")}: no number is within both." : "",
-            .. Numbers.Where(key => Yaml.Text(root, key).Length > 0 && Number(root, key) is null).Select(key => $"`{key}` is '{Yaml.Text(root, key)}', which is not a number."),
+            .. Numbers.Where(key => Yaml.Keys(root).Contains(key) && Number(root, key) is null).Select(key => $"`{key}` must be a finite number."),
         ];
         return problems.Where(problem => problem.Length > 0).Select(problem => $"1: {problem}").ToList();
     }

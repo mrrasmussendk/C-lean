@@ -13,6 +13,7 @@ internal static class GraphJson
         writer.WriteStartObject();
         writer.WriteString("spec", Sarif.SpecVersion);
         writer.WriteString("language", "csharp");
+        writer.WriteBoolean("callsComplete", false);
         writer.WriteStartArray("nodes");
         foreach (var node in graph.Nodes)
         {
@@ -39,6 +40,7 @@ internal static class GraphJson
         writer.WriteBoolean("test", node.Test);
         writer.WriteBoolean("public", node.Public);
         writer.WriteBoolean("effect", node.Effect);
+        writer.WriteBoolean("effectsComplete", false);
         writer.WriteBoolean("property", node.Property);
         writer.WriteEndObject();
     }

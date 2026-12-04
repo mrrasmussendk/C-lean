@@ -32,4 +32,10 @@ internal sealed record CheckInput(Config Config, Architecture Architecture, Chan
 
     /// <summary>The repository's own fitness functions from .gate/fitness, each with what it measured.</summary>
     public IReadOnlyList<FitnessEvidence> Fitness { get; init; } = [];
+
+    public IReadOnlyList<FitnessFunction> Policies { get; init; } = [];
+
+    public IReadOnlyList<Finding> Behavior { get; init; } = [];
+
+    public ApiRevision Api { get; init; } = new([], []);
 }

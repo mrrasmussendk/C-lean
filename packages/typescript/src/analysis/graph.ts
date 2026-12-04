@@ -75,6 +75,7 @@ function nodesOf(unit: SourceUnit): GraphNode[] {
       line: fn.line,
       public: isPublic(fn.node),
       effect: fn.effects.length > 0,
+      effectsComplete: false,
       ...(unit.test && isPropertyTest(fn.node) ? { property: true } : {}),
     })),
   ];

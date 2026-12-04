@@ -16,15 +16,18 @@ cases:
   description: A function returning a boolean status that also writes its result into a parameter, and is not the
     try-parse pattern (not named Try...). One finding.
 - id: c1-returns-value
+  rules: [AR02, FX02, FX03]
   kind: conforming
   description: A function that only reads its parameters and returns its result.
 - id: c2-returns-several
   kind: conforming
   description: A function returning several values as a tuple or record.
 - id: c3-writes-own-state
+  rules: [AR02, FX02, FX03]
   kind: conforming
   description: A method returning nothing that reads its parameters and assigns its own instance state.
 - id: e1-try-parse
+  rules: [AR02, ER02]
   kind: edge
   description: 'The language''s standard try-parse shape: C# bool TryParse(string, out T); in TypeScript and Python,
     which have no such pattern, a function returning an optional value. No finding.'

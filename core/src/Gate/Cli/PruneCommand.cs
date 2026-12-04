@@ -5,7 +5,7 @@ using Gate.Parse;
 
 namespace Gate.Cli;
 
-/// <summary>`c-lean tests prune`: deletion candidates from the latest nightly kill matrix.</summary>
+/// <summary>`c-lean tests prune`: review candidates from the latest nightly kill matrix.</summary>
 internal static class PruneCommand
 {
     /// <summary>`c-lean tests nightly`: every mutant of the whole code against the whole suite; the full kill matrix.</summary>
@@ -22,7 +22,7 @@ internal static class PruneCommand
         var head = SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages);
         var bench = new Bench(root, GitChange.Tree(root, "nightly", "HEAD"), Path.Combine(root, Layout.Nightly));
         TestBench.RunHead(bench, config, new MutationScope([], head));
-        Surroundings.Print($"c-lean: wrote the kill matrix to {Layout.Nightly}; `c-lean tests prune` lists the deletion candidates");
+        Surroundings.Print($"c-lean: wrote the kill matrix to {Layout.Nightly}; `c-lean tests prune` lists the review candidates");
         return C6Hardening.Passed;
     }
 
@@ -38,14 +38,14 @@ internal static class PruneCommand
         }
 
         var matrix = reports.SelectMany(path => Documents.Read(path, MutationText.Mutants)).ToList();
-        var tests = reports.SelectMany(path => Documents.Read(path, MutationText.Tests)).ToList();
+        var tests = reports.SelectMany(path => Documents.Read(path, MutationText.Tests)).Distinct().ToList();
         var candidates = C4TestAdmission.PruneCandidates(matrix, tests);
         foreach (var test in candidates)
         {
             Surroundings.Print(test);
         }
 
-        Surroundings.Print($"c-lean: {candidates.Count} of {tests.Count} tests kill nothing that another test does not kill");
+        Surroundings.Print($"c-lean: {candidates.Count} of {tests.Count} tests have no unique kill in this sampled matrix; review their specification and regression value before any deletion");
         return C6Hardening.Passed;
     }
 }

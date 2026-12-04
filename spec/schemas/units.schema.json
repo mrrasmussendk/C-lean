@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "properties": {
     "spec": {"type": "string"},
-    "language": {"enum": ["csharp", "typescript", "python"]},
+    "language": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
     "units": {
       "type": "array",
       "items": {

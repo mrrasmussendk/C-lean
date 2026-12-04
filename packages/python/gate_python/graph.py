@@ -105,6 +105,7 @@ def document(analysis: Analysis, edges: frozenset[Edge]) -> dict[str, Any]:
     return {
         "spec": SPEC_VERSION,
         "language": LANGUAGE,
+        "callsComplete": False,
         "nodes": [unique[symbol] for symbol in sorted(unique)],
         "edges": [{"from": edge.source, "to": edge.target, "kind": edge.kind} for edge in ordered],
     }
@@ -149,6 +150,7 @@ def _function_node(function: FunctionInfo, program: Program) -> dict[str, Any]:
         "test": module.test,
         "public": not function.parent and _is_public(function.qualified, module.name),
         "effect": bool(effect_uses.in_function(function, program)),
+        "effectsComplete": False,
     }
 
 

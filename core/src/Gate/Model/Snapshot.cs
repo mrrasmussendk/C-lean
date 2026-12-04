@@ -6,6 +6,9 @@ internal sealed record Node(string Id, string Kind, string Component, string Fil
 
     public bool Effect { get; init; }
 
+    /// <summary>True only when all calls and direct effects of this function are resolved.</summary>
+    public bool EffectsComplete { get; init; }
+
     public bool Property { get; init; }
 
     public int Line { get; init; }
@@ -13,7 +16,11 @@ internal sealed record Node(string Id, string Kind, string Component, string Fil
 
 internal sealed record Edge(string From, string To, string Kind);
 
-internal sealed record Graph(IReadOnlyList<Node> Nodes, IReadOnlyList<Edge> Edges);
+internal sealed record Graph(IReadOnlyList<Node> Nodes, IReadOnlyList<Edge> Edges)
+{
+    /// <summary>Adapter assertion covering dispatch, callbacks, external calls and test entry points.</summary>
+    public bool CallsComplete { get; init; }
+}
 
 internal sealed record Sequence(string Hash, int StartLine, int EndLine);
 

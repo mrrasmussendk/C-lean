@@ -1,4 +1,4 @@
-"""FR02: Pass-through: a function whose body is one call that forwards at least 80% of its parameters."""
+"""FR02: Pass-through: a function whose body is one call that forwards at least 80% of its parameters. Exempt: anonymous functions and direct effect-API wrappers in effect components."""
 
 import ast
 
@@ -17,7 +17,7 @@ def check(function: FunctionInfo, analysis: Analysis) -> list[Finding]:
     declared = [parameter.arg for parameter in signature.parameters(function)]
     forwarded = [name for name in declared if name in _forwarded(function)]
     limit = analysis.config.limits[RULE]
-    exempt = function.name in CONSTRUCTORS or _is_effect_wrapper(function, analysis)
+    exempt = isinstance(function.node, ast.Lambda) or function.name in CONSTRUCTORS or _is_effect_wrapper(function, analysis)
     if not declared or exempt or len(forwarded) * PERCENT < limit * len(declared):
         return []
     share = len(forwarded) * PERCENT // len(declared)

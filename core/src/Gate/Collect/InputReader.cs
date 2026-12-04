@@ -8,8 +8,8 @@ namespace Gate.Collect;
 /// <summary>Builds the input of `c-lean check` from the files in the repository.</summary>
 internal static class InputReader
 {
-    /// <summary>The base tree is a checkout of the base of the change, for what must be measured there; empty when there is none.</summary>
-    public static CheckInput Read(string root, ChangeSet change, string baseTree = "")
+    /// <summary>The shared check input. The CLI adds repository extension evidence for the selected stages.</summary>
+    public static CheckInput Read(string root, ChangeSet change)
     {
         var config = Config(root);
         Documents.Require(Path.Combine(root, Layout.Architecture), Malformed.Architecture);
@@ -22,8 +22,6 @@ internal static class InputReader
         {
             Records = Records(root, change),
             Protected = Protected(root),
-            Custom = RuleFiles.Evidence(root, config, change),
-            Fitness = FitnessFiles.Evidence(root, baseTree, change),
         };
     }
 

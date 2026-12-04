@@ -75,6 +75,8 @@ internal static class Templates
                   fetch-depth: 0
               # Installs the gate and puts it on the PATH. Pin a tag instead of main once there is one.
               - uses: mrrasmussendk/C-lean@main
+                with:
+                  languages: "{languages}"
               # Hooks give fast feedback only. This job is the gate: exit codes 1, 2 and 3 all fail it.
               - run: c-lean doctor
               - run: c-lean check --base "origin/${{ github.base_ref }}"

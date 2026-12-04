@@ -13,6 +13,9 @@ internal sealed record FitnessFunction(string Id, string Definition, Severity Se
     /// <summary>The measurement must not be above this.</summary>
     public double? Max { get; init; }
 
+    /// <summary>Explicit identity for constraints on the same measurement and scale; empty means this ID only.</summary>
+    public string Metric { get; init; } = "";
+
     /// <summary>The measurement must not be below this.</summary>
     public double? Min { get; init; }
 

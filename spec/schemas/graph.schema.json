@@ -2,27 +2,80 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "gate graph.json",
   "type": "object",
-  "required": ["spec", "language", "nodes", "edges"],
+  "required": [
+    "spec",
+    "language",
+    "nodes",
+    "edges"
+  ],
   "additionalProperties": false,
   "properties": {
-    "spec": {"type": "string"},
-    "language": {"enum": ["csharp", "typescript", "python"]},
+    "spec": {
+      "type": "string"
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
     "nodes": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "kind", "component", "file", "line"],
+        "required": [
+          "id",
+          "kind",
+          "component",
+          "file",
+          "line"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": {"type": "string", "description": "Symbol ID"},
-          "kind": {"enum": ["type", "abstraction", "function"]},
-          "component": {"type": "string", "description": "Component name from architecture.yaml; empty when unmapped"},
-          "file": {"type": "string", "description": "Path relative to the root, forward slashes"},
-          "line": {"type": "integer", "minimum": 1},
-          "test": {"type": "boolean", "default": false},
-          "public": {"type": "boolean", "default": false},
-          "property": {"type": "boolean", "default": false, "description": "Test function is property-based"},
-          "effect": {"type": "boolean", "default": false, "description": "Function directly calls an effect API"}
+          "id": {
+            "type": "string",
+            "description": "Symbol ID"
+          },
+          "kind": {
+            "enum": [
+              "type",
+              "abstraction",
+              "function"
+            ]
+          },
+          "component": {
+            "type": "string",
+            "description": "Component name from architecture.yaml; empty when unmapped"
+          },
+          "file": {
+            "type": "string",
+            "description": "Path relative to the root, forward slashes"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "test": {
+            "type": "boolean",
+            "default": false
+          },
+          "public": {
+            "type": "boolean",
+            "default": false
+          },
+          "property": {
+            "type": "boolean",
+            "default": false,
+            "description": "Test function is property-based"
+          },
+          "effect": {
+            "type": "boolean",
+            "default": false,
+            "description": "Function directly calls an effect API"
+          },
+          "effectsComplete": {
+            "type": "boolean",
+            "default": false,
+            "description": "Adapter assertion: all direct effects and possible call targets of this function are resolved. Absence means unknown purity."
+          }
         }
       }
     },
@@ -30,14 +83,34 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["from", "to", "kind"],
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
         "additionalProperties": false,
         "properties": {
-          "from": {"type": "string"},
-          "to": {"type": "string"},
-          "kind": {"enum": ["call", "construct", "inherit", "type_reference"]}
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "call",
+              "construct",
+              "inherit",
+              "type_reference"
+            ]
+          }
         }
       }
+    },
+    "callsComplete": {
+      "type": "boolean",
+      "default": false,
+      "description": "Adapter assertion: every possible call, dispatch target, callback, external dependency and test entry point is represented. Absent or false forces the full test suite."
     }
   }
 }

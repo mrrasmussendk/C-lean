@@ -1,0 +1,26 @@
+#!/bin/sh
+# Build a platform-specific distribution. Requires .NET and the native compiler on the build machine only.
+# Usage: tools/package-release <linux-x64|linux-arm64|osx-x64|osx-arm64> [output-directory]
+set -eu
+rid="${1:?Usage: tools/package-release <runtime-id> [output-directory]}"
+case "$rid" in linux-x64|linux-arm64|osx-x64|osx-arm64) ;; *) echo "Unsupported runtime: $rid" >&2; exit 2 ;; esac
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+out="${2:-$repo/dist/releases}"
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+stage="$(mktemp -d "${TMPDIR:-/tmp}/c-lean-package.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT HUP INT TERM
+bundle="$stage/c-lean"
+mkdir -p "$bundle/core/bin" "$bundle/core/native"
+dotnet publish "$repo/core/src/Gate" -c Release -r "$rid" -p:PublishProfile=Native -o "$stage/publish"
+cp "$stage/publish/gate" "$bundle/core/native/gate"
+cp "$repo/core/bin/gate" "$bundle/core/bin/gate"
+# Copy distributable sources, never local dependencies, build outputs or repository metadata.
+(cd "$repo" && tar --exclude='node_modules' --exclude='obj' --exclude='*/bin/Release' --exclude='*/bin/Debug' \
+  --exclude='dist' --exclude='__pycache__' --exclude='*.pyc' --exclude='.venv' \
+  -cf "$stage/sources.tar" packages harness corpus spec docs README.md install.sh)
+tar -xf "$stage/sources.tar" -C "$bundle"
+printf '%s\n' "$rid" > "$bundle/runtime-id"
+COPYFILE_DISABLE=1 tar -czf "$out/c-lean-$rid.tar.gz" -C "$stage" c-lean
+(cd "$out" && if command -v sha256sum >/dev/null 2>&1; then sha256sum "c-lean-$rid.tar.gz"; else shasum -a 256 "c-lean-$rid.tar.gz"; fi) > "$out/c-lean-$rid.tar.gz.sha256"
+printf 'Built %s\n' "$out/c-lean-$rid.tar.gz"

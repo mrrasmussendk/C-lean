@@ -72,9 +72,9 @@ internal static class FitnessCommands
     {
         var id = words.Count > 0 ? words[0] : throw new GateFailure("the ID is missing. Usage: c-lean fitness new <ID>, as in c-lean fitness new BUNDLE-SIZE");
         var path = Path.Combine(Options.Value(arguments, Options.RootOption, Options.Here), Layout.Fitness, $"{id}.yaml");
-        if (Files.Exists(path))
+        if (Files.Exists(path) || Files.Exists(Path.Combine(Options.Value(arguments, Options.RootOption, Options.Here), Layout.Rules, $"{id}.yaml")))
         {
-            throw new GateFailure($"{path}: a fitness function with this ID exists. Edit that file, or choose another ID.");
+            throw new GateFailure($"{path}: a rule or fitness function with this ID exists. Edit that file, or choose another ID.");
         }
 
         var problems = Parse.FitnessText.Problems(id, Template.Replace("{id}", id));

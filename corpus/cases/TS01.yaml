@@ -21,6 +21,7 @@ cases:
   kind: conforming
   description: A test with three assertions.
 - id: e1-helper
+  rules: [TS01, DC01]
   kind: edge
   description: A test whose assertion is in a helper function in the same file that the test calls directly. No
     finding.

@@ -5,6 +5,7 @@ implementers:
 - agent-bot
 rules: {}
 tests:
+  redundancy: block
   runtime_budget_seconds: 5
 protected:
 - gate.yaml

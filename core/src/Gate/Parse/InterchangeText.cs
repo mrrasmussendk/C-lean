@@ -19,7 +19,10 @@ internal static class InterchangeText
     public static Graph Graph(string json)
     {
         var root = Root(json);
-        return new Graph(Json.Items(root, "nodes").Select(Node).ToList(), Json.Items(root, "edges").Select(Edge).ToList());
+        return new Graph(Json.Items(root, "nodes").Select(Node).ToList(), Json.Items(root, "edges").Select(Edge).ToList())
+        {
+            CallsComplete = Json.Flag(root, "callsComplete"),
+        };
     }
 
     public static IReadOnlyList<Unit> Units(string json) =>
@@ -80,6 +83,7 @@ internal static class InterchangeText
         {
             Test = Json.Flag(node, "test"),
             Effect = Json.Flag(node, "effect"),
+            EffectsComplete = Json.Flag(node, "effectsComplete"),
             Property = Json.Flag(node, "property"),
             Line = Json.Number(node, "line"),
         };

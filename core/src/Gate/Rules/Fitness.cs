@@ -62,5 +62,5 @@ internal static class Fitness
     private static string Shown(FitnessFunction function, double value) =>
         function.Unit.Length > 0 ? $"{Number(value)} {function.Unit}" : Number(value);
 
-    private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 }

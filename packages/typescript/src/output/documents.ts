@@ -28,7 +28,7 @@ function sarifResult(verdict: Verdict): unknown {
 }
 
 export function graphDocument(graph: Graph): unknown {
-  return { spec: SPEC_VERSION, language: LANGUAGE, nodes: graph.nodes, edges: graph.edges };
+  return { spec: SPEC_VERSION, language: LANGUAGE, callsComplete: false, nodes: graph.nodes, edges: graph.edges };
 }
 
 export function unitsDocument(units: readonly UnitRecord[]): unknown {

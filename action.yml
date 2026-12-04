@@ -1,18 +1,47 @@
 name: Clean code gate
-description: Installs the gate and puts it on the PATH, so a workflow can run `c-lean check`.
+description: Installs the standalone gate and the selected language adapters.
+inputs:
+  languages:
+    description: Comma-separated adapters (python, typescript, csharp), or none for the core only. Only csharp installs .NET.
+    default: python
+  version:
+    description: Standalone release tag, or latest. Pin a tag for reproducible CI.
+    default: latest
 runs:
   using: composite
   steps:
+    - id: languages
+      shell: sh
+      env:
+        REQUESTED_LANGUAGES: ${{ inputs.languages }}
+      run: |
+        set -ef
+        selected=,
+        for language in $(printf '%s' "$REQUESTED_LANGUAGES" | tr ',' ' '); do
+          case "$language" in
+            python|typescript|csharp|none) selected="$selected$language," ;;
+            *) echo "Unknown language: $language" >&2; exit 2 ;;
+          esac
+        done
+        [ "$selected" != , ] || { echo "Select at least one language" >&2; exit 2; }
+        echo "selected=$selected" >> "$GITHUB_OUTPUT"
     - uses: actions/setup-dotnet@v4
+      if: contains(steps.languages.outputs.selected, ',csharp,')
       with:
         dotnet-version: 10.0.x
     - uses: actions/setup-node@v4
+      if: contains(steps.languages.outputs.selected, ',typescript,')
       with:
         node-version: 22
     - uses: actions/setup-python@v5
+      if: contains(steps.languages.outputs.selected, ',python,')
       with:
         python-version: "3.13"
     - shell: sh
-      run: GATE_HOME="${{ github.action_path }}" GATE_BIN="$RUNNER_TEMP/gate-bin" "${{ github.action_path }}/install.sh"
+      env:
+        GATE_LANGUAGES: ${{ inputs.languages }}
+        GATE_VERSION: ${{ inputs.version }}
+        INSTALL_SCRIPT: ${{ github.action_path }}/install.sh
+      run: GATE_HOME="$RUNNER_TEMP/c-lean" GATE_BIN="$RUNNER_TEMP/gate-bin" "$INSTALL_SCRIPT"
     - shell: sh
       run: echo "$RUNNER_TEMP/gate-bin" >> "$GITHUB_PATH"

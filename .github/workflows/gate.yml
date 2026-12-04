@@ -22,6 +22,10 @@ jobs:
         working-directory: packages/typescript
       # The contract suite, then each native package against the conformance corpus.
       - run: harness/bin/gate-corpus core
+      - run: python3 -m unittest discover -s core/checks -p 'check_*.py'
+      - run: dotnet run --project core/checks/Properties.Tests -c Release
+      - run: python3 tools/check_rule_consistency.py
+      - run: python3 tools/check_install.py
       - run: harness/bin/gate-corpus python
       - run: harness/bin/gate-corpus typescript
       - run: harness/bin/gate-corpus csharp
@@ -38,3 +42,19 @@ jobs:
       - run: packages/csharp/checks/switch-check
       # The gate obeys the gate: every part analyzed by its own language's package.
       - run: tools/selfhost
+
+  standalone-python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # These are build-machine dependencies; the smoke test hides them from the installed CLI.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      - run: python3 -m pip install pyyaml
+      - run: tools/package-release linux-x64
+      - run: python3 tools/check_standalone.py dist/releases/c-lean-linux-x64.tar.gz

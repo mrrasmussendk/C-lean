@@ -13,8 +13,13 @@ internal static class Stages
 
     public static readonly IReadOnlyList<Stage> Named =
     [
+        new("policy", PolicyConsistency.Check),
+        new("compatibility", ApiCompatibility.Check),
+        new("contracts", input => input.Behavior),
+        new("effects", EffectAnalysis.Check),
+        new("boundaries", InformationHiding.Check),
         new("rules", Rules),
-        new("fitness", Fitness.Check),
+        new("fitness", FitnessStage),
         new("delta", C2ArchitectureDelta.Check),
         new("tests", C4TestAdmission.Check),
         new("trace", C3TraceCheck.Check),
@@ -24,7 +29,11 @@ internal static class Stages
     public static IReadOnlyList<Finding> Run(CheckInput input, string stage) =>
         Named.Where(named => stage == All || named.Name == stage)
             .SelectMany(named => named.Check(input))
+            .Distinct()
             .ToList();
+
+    private static IReadOnlyList<Finding> FitnessStage(CheckInput input) =>
+        [.. PolicyConsistency.Intervals(input.Fitness.Select(item => item.Function).ToList(), input.Fitness), .. Fitness.Check(input)];
 
     private static IReadOnlyList<Finding> Rules(CheckInput input) =>
     [

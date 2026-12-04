@@ -10,45 +10,42 @@ internal sealed record SetupStep(bool Done, string What, string How);
 /// <summary>`c-lean help`, and the next step the gate suggests after a command: what a newcomer runs next, and why.</summary>
 internal static class Guide
 {
-    private static readonly IReadOnlyList<(string Heading, string Lines)> Sections =
-    [
-        ("Set up a repository", """
-              c-lean init                  write gate.yaml, a drafted architecture.yaml, the CI job and the agent hooks
-              c-lean doctor                show which packages are installed and whether their versions agree
-            """),
-        ("Work on a change", """
-              c-lean change new <id>       propose a change: start the record changes/<id>.yaml (an agent may)
-              c-lean change list           the records, those that wait for a human first
-              c-lean change show <id>      what a record commits the change to
-              c-lean change approve <id>   approve it, by someone who is not an implementer
-              c-lean check                 check the change against its base branch
-              c-lean check --file <path>   check one file, right after an edit
-              c-lean rules                 every rule in words, and how this repository has it set
-              c-lean rule new <ID>         start a rule of your own in .gate/rules/<ID>.yaml
-              c-lean fitness new <ID>      start a fitness function of your own in .gate/fitness/<ID>.yaml
-              c-lean fitness               measure every fitness function of this repository now
-              c-lean explain <rule ID>     what a rule asks for, and how to fix a finding
-            """),
-        ("More", """
-              c-lean check --stage rules|fitness|delta|tests|trace|judge [--base <ref>] [--offline]
-              c-lean stats | instructions | hook | tests nightly | tests prune | judge mint | conflict "<text>"
-            """),
-    ];
-
-    public static int Help(IReadOnlyList<string> arguments)
+    private const int CommandWidth = 18;
+    public static int Help(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
+        if (words.Count > 0)
+        {
+            return Group(arguments, string.Join(' ', words));
+        }
         var pen = Pen();
         var caption = $"the clean code gate, version {DoctorCommand.CoreVersion} (spec {DoctorCommand.SpecVersion})";
         PrintAll(Surroundings.Watched() ? [.. Art.Banner(pen, caption), ""] : [$"C-Lean: {caption}.", ""]);
-        foreach (var (heading, lines) in Sections)
-        {
-            PrintAll([pen.Paint(heading, Art.Bold), lines.ReplaceLineEndings("\n").TrimEnd('\n'), ""]);
-        }
-
-        PrintAll(["Every command takes --root <dir>; without it the current directory is the repository.", ""]);
+        PrintAll(["Start: c-lean init -> c-lean doctor -> c-lean change new <id>", "", "Commands:"]);
+        PrintAll(CommandCatalogue.Entries.Select(entry => $"  {entry.Name,-CommandWidth} {entry.Description}"));
+        PrintAll(["  help <command>     Show command usage and options.", "", "Options:"]);
+        PrintAll(CommandCatalogue.Global.Select(OptionLine));
+        PrintAll(["", "Use c-lean <command> --help for details. Exit codes: 0 pass, 1 blocked, 2 error, 3 conflict.", ""]);
         PrintAll(ProgressOrReason(Options.Value(arguments, Options.RootOption, Options.Here), pen));
         return C6Hardening.Passed;
     }
+
+    public static int Group(IReadOnlyList<string> arguments, string name)
+    {
+        var exact = CommandCatalogue.Entries.FirstOrDefault(entry => entry.Name == name);
+        var children = CommandCatalogue.Entries.Where(entry => entry.Name.StartsWith(name + " ")).ToList();
+        if (exact is null && children.Count == 0)
+        {
+            throw new GateFailure($"'{name}' is not a command. Run `c-lean help` to list commands.");
+        }
+        PrintAll(exact is null ? [$"Commands for c-lean {name}:"] : [$"Usage: {exact.Usage}", "", exact.Description, "", "Options:"]);
+        PrintAll(exact is null ? [] : CommandCatalogue.Global.Concat(exact.Options).Select(OptionLine));
+        PrintAll(children.Select(entry => $"  {entry.Usage}  {entry.Description}"));
+        PrintAll(["", "Exit codes: 0 pass, 1 blocked, 2 error, 3 conflict."]);
+        return C6Hardening.Passed;
+    }
+
+    private static string OptionLine(CommandOption option) =>
+        $"  {option.Name}{(option.Value.Length > 0 ? $" <{option.Value}>" : "")}  {option.Description}";
 
     public static int Version()
     {

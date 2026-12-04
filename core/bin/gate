@@ -1,9 +1,12 @@
 #!/bin/sh
-# Runs the core. Build first: dotnet build core -c Release
+# Release distributions use a standalone native executable. Source checkouts can use a developer build.
 here="$(cd "$(dirname "$0")/.." && pwd)"
+if [ -x "$here/native/gate" ]; then
+  exec "$here/native/gate" "$@"
+fi
 dll="$here/src/Gate/bin/Release/net10.0/gate.dll"
 if [ ! -f "$dll" ]; then
-  echo "gate: not built; run: dotnet build $here -c Release" >&2
+  echo "gate: source checkout is not built. Install a standalone release with ./install.sh, or for core development run: dotnet build $here -c Release" >&2
   exit 2
 fi
 exec dotnet "$dll" "$@"

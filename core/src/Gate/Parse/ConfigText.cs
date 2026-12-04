@@ -17,6 +17,7 @@ internal static class ConfigText
             Tests = Tests(Yaml.Map(root, "tests")),
             Judge = Judge(Yaml.Map(root, "judge")),
             Commands = Commands(Yaml.Map(root, "packages")),
+            Extensions = Extensions(Yaml.Map(root, "packages")),
             Excluded = Yaml.Texts(Yaml.Map(root, "paths"), "excluded"),
         };
     }
@@ -35,6 +36,8 @@ internal static class ConfigText
         new(Yaml.Text(map, "name"), Yaml.Texts(map, "paths"), Yaml.Flag(map, "effect"), Yaml.Flag(map, "boundary"))
         {
             CoreLogic = Yaml.Flag(map, "core_logic"),
+            Pure = Yaml.Flag(map, "pure"),
+            Exports = Yaml.Keys(map).Contains("exports") ? Yaml.Texts(map, "exports") : null,
         };
 
     private static IReadOnlyDictionary<string, RuleSetting> Rules(YamlMappingNode root)
@@ -51,6 +54,7 @@ internal static class ConfigText
         var budget = double.TryParse(Yaml.Text(map, "runtime_budget_seconds"), out var seconds) ? seconds : DefaultBudgetSeconds;
         return new TestSettings(budget, Yaml.Text(map, "missing_report"))
         {
+            Redundancy = Yaml.Keys(map).Contains("redundancy") ? Yaml.Text(map, "redundancy") : "report",
             Commands = Table(Yaml.Map(map, "commands")),
             Setup = Table(Yaml.Map(map, "setup")),
         };
@@ -67,6 +71,10 @@ internal static class ConfigText
 
     private static IReadOnlyDictionary<string, string> Commands(YamlMappingNode packages) =>
         Yaml.Keys(packages).ToDictionary(language => language, language => Yaml.Text(Yaml.Map(packages, language), "command"));
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> Extensions(YamlMappingNode packages) =>
+        Yaml.Keys(packages).Where(language => Yaml.Keys(Yaml.Map(packages, language)).Contains("extensions"))
+            .ToDictionary(language => language, language => Yaml.Texts(Yaml.Map(packages, language), "extensions"));
 
     /// <summary>The ignore file decides what the gate does not judge, so it is protected whether gate.yaml lists it or not.</summary>
     private const string IgnoreFile = ".c-leanignore";

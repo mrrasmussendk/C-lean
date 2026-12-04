@@ -4,6 +4,8 @@ internal sealed record RuleSetting(int Limit, string Severity);
 
 internal sealed record TestSettings(double RuntimeBudgetSeconds, string MissingReport)
 {
+    public string Redundancy { get; init; } = "report";
+
     /// <summary>Per language: the project's own command that runs its tests and writes JUnit XML to $GATE_JUNIT.</summary>
     public required IReadOnlyDictionary<string, string> Commands { get; init; }
 
@@ -26,6 +28,9 @@ internal sealed record Config(
 
     public required IReadOnlyDictionary<string, string> Commands { get; init; }
 
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Extensions { get; init; } =
+        new Dictionary<string, IReadOnlyList<string>>();
+
     /// <summary>Whether a commit was written by an implementer identity, which may propose but never approve or configure.</summary>
     public bool Implements(Commit commit) =>
         Implementers.Any(implementer => commit.Author.Contains(implementer));
@@ -37,6 +42,11 @@ internal sealed record Config(
 internal sealed record Component(string Name, IReadOnlyList<string> Paths, bool Effect, bool Boundary)
 {
     public bool CoreLogic { get; init; }
+
+    public bool Pure { get; init; }
+
+    /// <summary>Null leaves visibility unrestricted; an empty list exports nothing.</summary>
+    public IReadOnlyList<string>? Exports { get; init; }
 }
 
 internal sealed record ComponentEdge(string From, string To);

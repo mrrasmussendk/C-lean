@@ -1,19 +1,20 @@
 using Gate.Collect;
 using Gate.Contracts;
 using Gate.Effects;
+using Gate.Model;
 
 namespace Gate.Cli;
 
 /// <summary>`c-lean init`: idempotent. It writes what is missing and never changes or lowers what is there.</summary>
 internal static class InitCommand
 {
-    private static readonly IReadOnlyList<(string Language, string Extension)> Known = [("csharp", ".cs"), ("typescript", ".ts"), ("typescript", ".tsx"), ("typescript", ".mts"), ("typescript", ".cts"), ("python", ".py")];
-
     public static int Run(IReadOnlyList<string> arguments)
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         var tree = Files.Tree(root);
-        var languages = Known.Where(known => tree.Any(path => path.EndsWith(known.Extension))).Select(known => known.Language).Distinct().ToList();
+        var languages = Files.Exists(Path.Combine(root, Layout.Config)) ? InputReader.Config(root).Languages
+            : LanguageFiles.BuiltIn.Where(known => tree.Any(path => known.Value.Any(extension => path.EndsWith(extension))))
+                .Select(known => known.Key).ToList();
         if (languages.Count == 0 && !Files.Exists(Path.Combine(root, Layout.Config)))
         {
             throw new GateFailure($"{Files.Absolute(root)}: no C#, TypeScript or Python source was found here, so there is nothing to gate yet. Run `c-lean init` in the root of your project, or pass --root <dir>. Nothing was written.");
@@ -21,6 +22,7 @@ internal static class InitCommand
 
         var config = Templates.Config.Replace("{languages}", string.Join(", ", languages)).Replace("{packages}", Packages(root, languages)).Replace("{rules}", RuleCatalogue.Yaml());
         WriteMissing(root, Layout.Config, config);
+        WriteMissing(root, ".github/workflows/gate.yml", Templates.Workflow.Replace("{languages}", string.Join(",", languages.Where(LanguageFiles.BuiltIn.ContainsKey).DefaultIfEmpty("none"))));
         WriteFixedFiles(root);
         MakeStrict(root, tree);
         if (!Files.Exists(Path.Combine(root, Layout.Architecture)))
@@ -42,10 +44,9 @@ internal static class InitCommand
         return C6Hardening.Passed;
     }
 
-    /// <summary>The files whose text does not depend on the repository: the CI job, the owners, the hooks and the ignore lists.</summary>
+    /// <summary>The files whose text does not depend on the repository: the owners, the hooks and the ignore lists.</summary>
     private static void WriteFixedFiles(string root)
     {
-        WriteMissing(root, ".github/workflows/gate.yml", Templates.Workflow);
         WriteMissing(root, ".github/CODEOWNERS", Templates.Owners);
         WriteMissing(root, ".claude/settings.json", Templates.Hooks);
         WriteMissing(root, ".opencode/plugins/c-lean.js", Templates.OpenCodePlugin);

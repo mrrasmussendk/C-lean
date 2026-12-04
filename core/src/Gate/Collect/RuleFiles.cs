@@ -14,7 +14,7 @@ internal static class RuleFiles
 
     /// <summary>Every rule file, checked. A file that cannot be used fails the gate and says why.</summary>
     public static IReadOnlyList<CustomRule> Load(string root) =>
-        Files.In(Path.Combine(root, Layout.Rules)).Where(path => path.EndsWith(Extension)).Select(Read).ToList();
+        Files.In(Path.Combine(root, Layout.Rules)).Where(path => path.EndsWith(Extension)).Select(path => Read(root, path)).ToList();
 
     public static IReadOnlyList<RuleEvidence> Evidence(string root, Config config, ChangeSet change)
     {
@@ -31,8 +31,13 @@ internal static class RuleFiles
             .ToList();
     }
 
-    private static CustomRule Read(string path)
+    private static CustomRule Read(string root, string path)
     {
+        var id = Path.GetFileNameWithoutExtension(path);
+        if (Files.Exists(Path.Combine(root, Layout.Fitness, $"{id}{Extension}")))
+        {
+            throw new GateFailure($"{path}: '{id}' is also a fitness function ID. Give each extension a unique ID.");
+        }
         Documents.Require(path, text => RuleText.Problems(Path.GetFileNameWithoutExtension(path), text));
         return Documents.Read(path, RuleText.Rule);
     }

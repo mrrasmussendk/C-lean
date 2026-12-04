@@ -43,9 +43,9 @@ internal static class RuleScaffold
     {
         var id = words.Count > 0 ? words[0] : throw new GateFailure("the rule ID is missing. Usage: c-lean rule new <ID>, as in c-lean rule new NO-TODO");
         var path = Path.Combine(Options.Value(arguments, Options.RootOption, Options.Here), Layout.Rules, $"{id}.yaml");
-        if (Files.Exists(path))
+        if (Files.Exists(path) || Files.Exists(Path.Combine(Options.Value(arguments, Options.RootOption, Options.Here), Layout.Fitness, $"{id}.yaml")))
         {
-            throw new GateFailure($"{path}: a rule with this ID exists. Edit that file, or choose another ID.");
+            throw new GateFailure($"{path}: a rule or fitness function with this ID exists. Edit that file, or choose another ID.");
         }
 
         var problems = Parse.RuleText.Problems(id, Template.Replace("{id}", id));

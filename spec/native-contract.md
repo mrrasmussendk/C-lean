@@ -328,7 +328,18 @@ path once a switch has been seen (compare a precomputed index or flag).
 
 ### Test selection per mutant
 
-For each mutant's run the core sets `GATE_TEST_FILES` to the test files, and `GATE_TESTS`
-to the `|`-separated fully qualified test names, that reach the mutated function through
-the call graph. Both are empty when no test is known to reach it, which means: run
-every test. A test name is the symbol ID without its language, package and parameters.
+For each mutant's run the core sets `GATE_TEST_FILES` and `GATE_TESTS` to selected
+files and `|`-separated names only when the merged graph explicitly has
+`callsComplete: true`, every dependency endpoint resolves, symbols/test names are
+unambiguous, and the changed region is fully mapped to a production unit. All enabled
+languages must assert completeness. With missing evidence or no reaching tests, both
+variables are empty: **run every test**. Test names remove the symbol ID's language,
+package and parameters. `GATE_TEST_SELECTION_REASON` explains the decision; the core
+also writes `selection.json` per output language.
+
+`callsComplete` defaults to false. It asserts complete modeling of dynamic dispatch,
+callbacks, external dependencies and test entry points; the bundled adapters currently
+emit false. A function node may independently assert `effectsComplete: true` only when
+its direct effects and every call target are resolved; absence is unknown. The core
+propagates `effect` and unknown evidence through call/construct edges for opted-in pure
+components. See [theory and guarantees](../docs/theory.md) for assumptions and limits.

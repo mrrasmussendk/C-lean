@@ -65,6 +65,7 @@ internal static class TestBench
             var turn = new Turn(bench, language, config.Tests.Commands[language], scope);
             Setup(turn, config);
             var sheet = Sheet(turn);
+            Files.Write(Path.Combine(bench.Out, language, "selection.json"), SelectionText.Report(sheet.Plans, scope.Head));
             var results = sheet.Switched ? Switched(turn, sheet.Plans) : Rewritten(turn, sheet.Plans);
             var tests = Documents.Read(Path.Combine(bench.Out, language, "tests.xml"), InterchangeText.Tests);
             Files.Write(Path.Combine(bench.Out, language, "mutation.json"), Mutation.Report(results, tests.Select(test => test.Name).ToList()));
@@ -211,6 +212,7 @@ internal static class TestBench
             ["GATE_JUNIT"] = junit,
             ["GATE_TEST_FILES"] = string.Join(' ', call.Tests.Files),
             ["GATE_TESTS"] = string.Join('|', call.Tests.Names),
+            ["GATE_TEST_SELECTION_REASON"] = call.Tests.Reason,
             ["GATE_MUTANT"] = call.Mutant,
             ["GATE_MUTANT_REACHED"] = call.Reached,
             ["GATE_BUILT"] = call.Built,

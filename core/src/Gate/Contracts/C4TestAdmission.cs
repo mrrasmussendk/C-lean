@@ -75,9 +75,12 @@ internal static class C4TestAdmission
     {
         var existing = input.Revisions.Base.Tests.Select(test => test.Name).ToHashSet();
         var added = input.Revisions.Head.Tests.Select(test => test.Name).Where(name => !existing.Contains(name)).Distinct();
-        return added
+        return added.Where(_ => input.Config.Tests.Redundancy != Severities.Off.Name)
             .Where(test => !mutants.Any(mutant => mutant.KilledBy.Contains(test) && !mutant.KilledBy.Any(existing.Contains)))
-            .Select(test => Blocking.At("C4.redundant", new Location(test, 0), $"new test {test} kills {mutants.Count(mutant => mutant.KilledBy.Contains(test))} of the {mutants.Count} mutants on the changed lines, and every one of those is already killed by an existing test. Delete it, or make it check something the existing tests do not."));
+            .Select(test => new Finding("C4.redundant", Severities.Named(input.Config.Tests.Redundancy), new Location(test, 0), $"new test {test} adds no unique kill among {mutants.Count} changed-line mutants. This sampled evidence does not establish redundancy; review its specification, regression and property coverage before removing it.")
+            {
+                Fingerprint = $"C4.redundant|{test}",
+            });
     }
 
     private static IEnumerable<Finding> OverBudget(CheckInput input)

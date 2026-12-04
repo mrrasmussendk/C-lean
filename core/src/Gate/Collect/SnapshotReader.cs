@@ -10,7 +10,10 @@ internal static class SnapshotReader
     public static Snapshot Read(string directory, IReadOnlyList<string> languages)
     {
         var graphs = Each(directory, languages, "graph.json", text => new[] { InterchangeText.Graph(text) });
-        var graph = new Graph(graphs.SelectMany(part => part.Nodes).ToList(), graphs.SelectMany(part => part.Edges).ToList());
+        var graph = new Graph(graphs.SelectMany(part => part.Nodes).ToList(), graphs.SelectMany(part => part.Edges).ToList())
+        {
+            CallsComplete = graphs.Count == languages.Count && graphs.Count > 0 && graphs.All(part => part.CallsComplete),
+        };
         var reports = languages.Select(language => Files.Read(Path.Combine(directory, language, "mutation.json"))).ToList();
         return new Snapshot(Each(directory, languages, "findings.sarif", InterchangeText.Findings), graph, Each(directory, languages, "units.json", InterchangeText.Units))
         {

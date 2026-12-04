@@ -1,119 +1,123 @@
 #!/bin/sh
-# Installs the gate: the core and the native package of every language whose toolchain is here.
-#
-#   curl -fsSL https://raw.githubusercontent.com/mrrasmussendk/C-lean/main/install.sh | sh
-#   or, from a clone:  ./install.sh
-#
-# Run it again to update. Settings (environment variables):
-#   GATE_HOME  where the gate lives        default: this clone, or ~/.gate when piped
-#   GATE_BIN   where the commands are put  default: ~/.local/bin
-#   GATE_REF   branch or tag to install    default: main
-#   GATE_REPO  where to clone from         default: https://github.com/mrrasmussendk/C-lean.git
-#   GATE_DOTNET  set to "system" to never download the .NET SDK and use only the one on the PATH
+# Install a standalone C-Lean release. Python/TypeScript users need no .NET installation.
+# GATE_LANGUAGES=python|typescript|csharp|none (comma/space separated; default: detected toolchains)
+# GATE_VERSION=latest|vX.Y.Z, GATE_HOME=~/.gate, GATE_BIN=~/.local/bin
+# GATE_ARCHIVE=/path/to/c-lean-<rid>.tar.gz (requires adjacent .sha256; no release download)
+# GATE_RELEASE_URL=https://github.com/<owner>/<repo>/releases (optional mirror)
 set -eu
-
-REPO="${GATE_REPO:-https://github.com/mrrasmussendk/C-lean.git}"
-REF="${GATE_REF:-main}"
-BIN="${GATE_BIN:-$HOME/.local/bin}"
-
+set -f
 say() { printf 'gate install: %s\n' "$1"; }
 fail() { printf 'gate install: %s\n' "$1" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
-
-# A clone that runs its own install.sh is installed in place; anything else goes to GATE_HOME.
-here="$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)"
-if [ -z "${GATE_HOME:-}" ] && [ -f "$here/core/Gate.sln" ]; then
-  HOME_DIR="$here"
-else
-  HOME_DIR="${GATE_HOME:-$HOME/.gate}"
-  have git || fail "git is not installed. Install git and run this again."
-  if [ -d "$HOME_DIR/.git" ]; then
-    say "updating $HOME_DIR to $REF"
-    [ -z "$(git -C "$HOME_DIR" status --porcelain)" ] || fail "$HOME_DIR has changes that are not committed, and updating would discard them. Commit or remove them, or set GATE_HOME to another directory."
-    git -C "$HOME_DIR" fetch --quiet --depth 1 "$REPO" "$REF" || fail "cannot fetch $REF from $REPO. Check the name and your access to the repository."
-    git -C "$HOME_DIR" checkout --quiet --force FETCH_HEAD
-  elif [ -e "$HOME_DIR" ]; then
-    fail "$HOME_DIR exists and is not a clone of the gate. Remove it or set GATE_HOME to another directory."
-  else
-    say "cloning $REPO ($REF) into $HOME_DIR"
-    git clone --quiet --depth 1 --branch "$REF" "$REPO" "$HOME_DIR" || fail "cannot clone $REPO at $REF. If the repository is private, clone it yourself and run ./install.sh inside the clone."
-  fi
-fi
-
-# The commands written below name this directory, so it must not depend on where the installer was run from.
-HOME_DIR="$(cd "$HOME_DIR" && pwd)"
-
-# The core is C#; without the .NET SDK there is no gate. When the machine has none, or an
-# older one, the gate gets its own copy in GATE_HOME/.dotnet: no root, nothing else changed.
-DOTNET_DIR="$HOME_DIR/.dotnet"
-: >"$HOME_DIR/.install.log"
-sdk_ok() { have dotnet && [ "$(dotnet --list-sdks 2>/dev/null | sed 's/\..*//' | sort -n | tail -n 1)" -ge 10 ] 2>/dev/null; }
-fetch() { if have curl; then curl -fsSL "$1"; else wget -qO- "$1"; fi; }
-own_dotnet=
-if [ "${GATE_DOTNET:-}" != system ] && [ -x "$DOTNET_DIR/dotnet" ]; then
-  own_dotnet=yes
-elif ! sdk_ok; then
-  [ "${GATE_DOTNET:-}" != system ] || fail "the .NET SDK 10 or later is not installed, and GATE_DOTNET=system says not to download it. Install it from https://dotnet.microsoft.com/download and run this again."
-  have bash || fail "the .NET SDK 10 or later is not installed, and its installer needs bash. Install bash, or the SDK from https://dotnet.microsoft.com/download, and run this again."
-  have curl || have wget || fail "the .NET SDK 10 or later is not installed, and neither curl nor wget is here to download it. Install one of them and run this again."
-  say "the .NET SDK 10 is not on this machine; downloading it into $DOTNET_DIR"
-  fetch https://dot.net/v1/dotnet-install.sh >"$HOME_DIR/.dotnet-install.sh" || fail "cannot download the .NET installer from https://dot.net. Install the .NET SDK 10 yourself from https://dotnet.microsoft.com/download and run this again."
-  bash "$HOME_DIR/.dotnet-install.sh" --channel 10.0 --install-dir "$DOTNET_DIR" --no-path >>"$HOME_DIR/.install.log" 2>&1 || fail "the .NET SDK could not be downloaded. The output is in $HOME_DIR/.install.log"
-  rm -f "$HOME_DIR/.dotnet-install.sh"
-  own_dotnet=yes
-fi
-if [ -n "$own_dotnet" ]; then
-  PATH="$DOTNET_DIR:$PATH"; export PATH
-  sdk_ok || fail "the .NET SDK in $DOTNET_DIR does not run. On Linux it needs the ICU and OpenSSL libraries (Debian and Ubuntu: apt-get install libicu-dev libssl-dev; Alpine: apk add icu-libs libstdc++). Install them and run this again. Try: $DOTNET_DIR/dotnet --info"
-fi
-say "building the core"
-dotnet build "$HOME_DIR/core" -c Release --nologo -v q >>"$HOME_DIR/.install.log" 2>&1 || fail "the core did not build. The build output is in $HOME_DIR/.install.log"
-
-installed="csharp"
-say "building the C# package"
-"$HOME_DIR/packages/csharp/bin/gate-csharp" --version >>"$HOME_DIR/.install.log" 2>&1 || fail "the C# package did not build. The build output is in $HOME_DIR/.install.log"
-
-if have node && have npm; then
-  say "building the TypeScript package"
-  (cd "$HOME_DIR/packages/typescript" && npm ci --silent && npm run --silent build) >>"$HOME_DIR/.install.log" 2>&1 || fail "the TypeScript package did not build. The build output is in $HOME_DIR/.install.log"
-  installed="$installed typescript"
-else
-  say "skipping the TypeScript package: node and npm are not installed (Node 22 or later)"
-fi
-
-if have python3; then
-  if ! python3 -c "import yaml" 2>/dev/null; then
-    say "installing PyYAML for the Python package"
-    python3 -m pip install --quiet --user pyyaml >>"$HOME_DIR/.install.log" 2>&1 || python3 -m pip install --quiet --user --break-system-packages pyyaml >>"$HOME_DIR/.install.log" 2>&1 || fail "PyYAML could not be installed, and the Python package needs it. Install it yourself (python3 -m pip install pyyaml) and run this again."
-  fi
-  installed="$installed python"
-else
-  say "skipping the Python package: python3 is not installed (Python 3.12 or later)"
-fi
-
-# One small command per program, so nothing depends on where the gate lives.
-mkdir -p "$BIN"
-# With the gate's own .NET SDK, each command puts it first on the PATH for itself and what it runs.
-command_for() {
-  {
-    printf '#!/bin/sh\n'
-    [ -z "$own_dotnet" ] || printf 'PATH="%s:$PATH"; export PATH\n' "$DOTNET_DIR"
-    printf 'exec "%s" "$@"\n' "$2"
-  } > "$BIN/$1"
-  chmod +x "$BIN/$1"
+fetch() {
+  if have curl; then curl -fsSL "$1" -o "$2";
+  elif have wget; then wget -qO "$2" "$1";
+  else fail "install curl or wget to download a release, or set GATE_ARCHIVE to a local archive."; fi
 }
-command_for c-lean "$HOME_DIR/core/bin/gate"
-# The old name of the command, kept so hooks and workflows written before the rename still run.
-command_for gate "$HOME_DIR/core/bin/gate"
-command_for gate-corpus "$HOME_DIR/harness/bin/gate-corpus"
-for language in $installed; do
-  command_for "gate-$language" "$HOME_DIR/packages/$language/bin/gate-$language"
+hash() {
+  if have sha256sum; then sha256sum "$1";
+  elif have shasum; then shasum -a 256 "$1";
+  else fail "install sha256sum or shasum to verify the release."; fi
+}
+case "$(uname -s)" in Darwin) os=osx ;; Linux) os=linux ;; *) fail "use Linux or macOS; on Windows use WSL." ;; esac
+case "$(uname -m)" in x86_64|amd64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; *) fail "no release for this CPU architecture." ;; esac
+rid="$os-$arch"
+version="${GATE_VERSION:-${GATE_REF:-latest}}"
+release_url="${GATE_RELEASE_URL:-https://github.com/mrrasmussendk/C-lean/releases}"
+install_home="${GATE_HOME:-$HOME/.gate}"
+install_bin="${GATE_BIN:-$HOME/.local/bin}"
+# Resolve paths before changing directories. Never update or reset a source checkout.
+mkdir -p "$install_home" "$install_bin"
+install_home="$(cd "$install_home" && pwd)"
+install_bin="$(cd "$install_bin" && pwd)"
+stage="$(mktemp -d "$install_home/.install.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT HUP INT TERM
+archive="${GATE_ARCHIVE:-}"
+if [ -z "$archive" ]; then
+  case "$version" in
+    latest) download="$release_url/latest/download" ;;
+    *[!a-zA-Z0-9._-]*|'') fail "GATE_VERSION must be latest or a release tag, such as v0.1.0." ;;
+    *) download="$release_url/download/$version" ;;
+  esac
+  archive="$stage/c-lean-$rid.tar.gz"
+  say "downloading standalone $rid release ($version)"
+  fetch "$download/c-lean-$rid.tar.gz" "$archive" || fail "no standalone release was downloaded. Check GATE_VERSION and release assets, or use GATE_ARCHIVE. No .NET SDK will be downloaded."
+  fetch "$download/c-lean-$rid.tar.gz.sha256" "$archive.sha256" || fail "cannot download the release checksum."
+fi
+[ -f "$archive" ] && [ -f "$archive.sha256" ] || fail "GATE_ARCHIVE needs an archive and its adjacent .sha256 file."
+expected="$(awk 'NR == 1 {print $1}' "$archive.sha256")"
+[ "${#expected}" -eq 64 ] || fail "the release checksum is not a SHA-256 digest."
+case "$expected" in *[!a-fA-F0-9]*) fail "the release checksum is not a SHA-256 digest." ;; esac
+actual="$(hash "$archive" | awk '{print $1}')"
+[ "$actual" = "$expected" ] || fail "release checksum mismatch; nothing was activated."
+tar -tzf "$archive" > "$stage/members" || fail "cannot read the release archive."
+# Published bundles contain only files/directories under c-lean; refuse traversal before extraction.
+awk '($0 !~ /^c-lean\// || $0 ~ /(^|\/)\.\.(\/|$)/) {bad=1} END {exit bad}' "$stage/members" || fail "invalid release archive paths."
+tar -xzf "$archive" -C "$stage" || fail "cannot unpack the release archive."
+bundle="$stage/c-lean"
+[ -f "$bundle/runtime-id" ] && [ "$(cat "$bundle/runtime-id")" = "$rid" ] || fail "the archive does not target $rid."
+[ -x "$bundle/core/native/gate" ] || fail "the release has no standalone core executable."
+if ! "$bundle/core/bin/gate" version > "$stage/version.log" 2>&1; then
+  cat "$stage/version.log" >&2
+  fail "this release cannot run on this OS; check its platform requirements in docs/installation.md."
+fi
+languages="$(printf '%s' "${GATE_LANGUAGES:-auto}" | tr ',' ' ')"
+if [ "$languages" = auto ]; then
+  languages=
+  if have python3; then languages="$languages python"; fi
+  if have node && have npm; then languages="$languages typescript"; fi
+  if have dotnet; then languages="$languages csharp"; fi
+fi
+[ -n "$(printf '%s' "$languages" | tr -d ' ')" ] || languages=none
+for language in $languages; do
+  case "$language" in
+    none) ;;
+    python)
+      have python3 || fail "the Python adapter needs python3."
+      python3 -c 'import sys; sys.exit(sys.version_info < (3, 13))' || fail "the Python adapter needs Python 3.13 or later."
+      if ! python3 -c 'import yaml' 2>/dev/null; then
+        say "creating an isolated environment for the Python adapter"
+        python3 -m venv "$bundle/packages/python/.venv" || fail "install Python venv support, or install PyYAML in your active environment."
+        "$bundle/packages/python/.venv/bin/python3" -m pip install --quiet PyYAML || fail "PyYAML installation failed."
+      fi
+      ;;
+    typescript)
+      have node && have npm || fail "the TypeScript adapter needs Node 22+ and npm."
+      node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)' || fail "the TypeScript adapter needs Node 22 or later."
+      say "building the TypeScript adapter"
+      (cd "$bundle/packages/typescript" && npm ci --silent && npm run --silent build) || fail "the TypeScript adapter did not build."
+      ;;
+    csharp)
+      have dotnet || fail "only the C# adapter requires the .NET 10 SDK. Install it, or select GATE_LANGUAGES=python or typescript."
+      "$bundle/packages/csharp/bin/gate-csharp" --version || fail "the C# adapter did not build."
+      ;;
+    *) fail "unknown language '$language'; use python, typescript, csharp, or none for the core only." ;;
+  esac
 done
-
-(cd / && "$BIN/c-lean" explain SZ01) >/dev/null 2>&1 || fail "the gate was built and does not run. Try: $BIN/c-lean explain SZ01"
-say "installed: c-lean, and the packages for $installed, in $BIN"
-case ":$PATH:" in
-  *":$BIN:"*) ;;
-  *) say "$BIN is not on your PATH. Add it:  export PATH=\"$BIN:\$PATH\"" ;;
-esac
-say "next, in a repository:  c-lean init"
+# Keep each completed installation separate; a failed preparation leaves existing commands usable.
+release_dir="$install_home/releases/$actual-$(basename "$stage")"
+mkdir -p "$install_home/releases"
+mv "$bundle" "$release_dir"
+# Virtualenv scripts contain absolute shebangs; the adapter invokes its python binary directly.
+for language in $languages; do
+  [ "$language" != none ] || continue
+  "$release_dir/packages/$language/bin/gate-$language" --version >/dev/null || fail "$language adapter cannot run after installation."
+done
+quote() { printf '%s' "$1" | sed "s/'/'\\\\''/g"; }
+command_for() {
+  printf "#!/bin/sh\nexec '%s' \"\$@\"\n" "$(quote "$2")" > "$stage/command"
+  chmod +x "$stage/command"
+  mv "$stage/command" "$install_bin/$1"
+}
+command_for c-lean "$release_dir/core/bin/gate"
+command_for gate "$release_dir/core/bin/gate"
+for language in $languages; do
+  [ "$language" != none ] || continue
+  command_for "gate-$language" "$release_dir/packages/$language/bin/gate-$language"
+done
+if have python3 && python3 -c 'import yaml' 2>/dev/null; then
+  command_for gate-corpus "$release_dir/harness/bin/gate-corpus"
+fi
+say "installed standalone c-lean and adapters:$languages in $install_bin"
+case ":$PATH:" in *":$install_bin:"*) ;; *) say "add $install_bin to your PATH." ;; esac
+say "next, in your project: c-lean init"

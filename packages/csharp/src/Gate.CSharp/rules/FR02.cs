@@ -1,4 +1,4 @@
-// FR02: Pass-through: a function whose body is one call that forwards at least 80% of its parameters
+// FR02: Pass-through: a function whose body is one call that forwards at least 80% of its parameters. Exempt: anonymous functions and direct effect-API wrappers in effect components
 using System.Collections.Generic;
 using System.Linq;
 using Gate.CSharp.Analysis;

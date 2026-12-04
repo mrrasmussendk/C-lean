@@ -17,8 +17,6 @@ internal static class FileCheck
 {
     public const string Option = "--file";
 
-    private static readonly IReadOnlyList<(string Language, string Extension)> Known = [("csharp", ".cs"), ("typescript", ".ts"), ("typescript", ".tsx"), ("typescript", ".mts"), ("typescript", ".cts"), ("python", ".py")];
-
     public static int Run(IReadOnlyList<string> arguments)
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
@@ -36,7 +34,7 @@ internal static class FileCheck
         var started = Surroundings.Seconds();
         var file = Files.Relative(root, path);
         var config = InputReader.Config(root);
-        var language = Known.Where(known => file.EndsWith(known.Extension)).Select(known => known.Language).FirstOrDefault("");
+        var language = config.Languages.FirstOrDefault(language => LanguageFiles.Extensions(config, language).Any(extension => file.EndsWith(extension)), "");
         if (!config.Languages.Contains(language))
         {
             return new FileResult(C6Hardening.Passed, []);

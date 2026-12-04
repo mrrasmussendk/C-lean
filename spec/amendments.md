@@ -2,8 +2,9 @@
 
 "If the gate's own code cannot satisfy a rule without contortion, that is evidence
 against the rule. The rule or its default is changed in the spec, with the case
-recorded in the corpus." Each entry below is such a case. `spec.md` itself is left as
-written until its author accepts the change.
+recorded in the corpus." Each entry below is such a case. The accepted implementation decisions are now
+reflected in `spec.md`, `rules.yaml`, and the [interaction review](rule-interactions.md).
+Historical open questions below are labelled separately from current behaviour.
 
 ## FR02 exempts effect wrappers
 
@@ -15,26 +16,27 @@ the harness and all three packages hit this.
 **Change:** a function in an effect component whose one call is an effect API is not a
 pass-through. Corpus case: `FR02/e3-effect-wrapper`.
 
-## Open: readings that differ between packages
+## Cross-language readings: current status
 
-Found while building the three packages. Each needs a neutral corpus case before it is
-settled; until then the packages may disagree on code the corpus does not cover.
+- **FR02 and anonymous functions — resolved.** C#, TypeScript and Python exempt
+  anonymous forwarding callbacks. Neutral case: `FR02/e4-anonymous-adapter`.
+- **FR02 and one-line predicates — intentional.** A named forwarding-only predicate
+  can still be reported. The effect-wrapper exemption is narrow; do not add arbitrary
+  statements merely to avoid it.
+- **DC03 and constant tables — resolved.** Named constant collection initializers
+  name their numeric elements; see the cases below.
+- **DC02 and prose — heuristic.** Language parsers differ; ordinary prose is not
+  intended to be code. Counterexamples belong in the neutral corpus.
+- **GR01 — resolved for untyped receivers.** The Python rule reports both unresolved
+  and untyped targets. Imported external symbols are distinct from unresolved calls.
+- **AR02 — language-specific syntax.** C# has the try-parse exception; Python and
+  TypeScript use optional/result values instead.
+- **Graph — representation detail.** Packages may use different symbol nodes for
+  interface references. Contracts compare component edges; symbol-schema and graph
+  fixtures remain the compatibility tests.
 
-- **FR02 and anonymous functions.** Applied literally, FR02 flags every callback of
-  the form `x => f(x, captured)`. The TypeScript package exempts anonymous functions;
-  the others have not been checked against such a case.
-- **FR02 and one-line predicates.** `IsX(a) => list.Contains(a)` is a pass-through by
-  the definition. The C# package and the core inlined theirs.
-- **DC03 and constant tables.** "The whole initializer of a named constant" makes each
-  number inside a named table (`{SZ01: 30}`) a finding. All three packages read it
-  strictly.
-- **DC02 and prose.** "return early" parses as code in TypeScript; that package
-  special-cases a bare-name return.
-- **GR01.** "Cannot be resolved" is undefined for a receiver whose type cannot be
-  inferred. The Python package is silent there and writes no edge.
-- **AR02.** Python and TypeScript have no try-parse pattern, so nothing is exempt.
-- **Graph.** A call on an abstraction is an edge to its method node in C# and Python
-  and to the abstraction node in TypeScript.
+The joint-rule corpus cases and `tools/check_rule_consistency.py` guard these decisions.
+They do not prove that every possible program or custom policy is satisfiable.
 
 ## Additions the spec did not have
 
@@ -49,8 +51,10 @@ Made so that the gate needs no other tool; each is specified in `native-contract
   `NoCoverage` and is reported, not blocked, as the spec's "changed, covered lines"
   requires. Where a package cannot switch a mutant, it is applied by replacing bytes
   and then cannot be told apart from an uncovered one: it blocks if it survives.
-- **Test selection from the static call graph.** A test that reaches changed code only
-  through a dynamic call is not selected, which shows as a surviving mutant, not a pass.
+- **Conservative test selection.** Static reverse reachability is used only when adapters
+  explicitly assert call completeness and the changed region/test identifiers resolve.
+  Otherwise every test runs and the selection reason is recorded. Bundled adapters
+  leave completeness false; dynamic dispatch is not silently treated as resolved.
 - **`c-lean tests nightly`**, `tests.commands` and `tests.setup` in `gate.yaml`, the
   `context` of a mutant (logging, guard) for the ignore list, and `core_logic: true`
   on a component.
@@ -70,8 +74,8 @@ passed every rule; reading it showed four things the rules got wrong or missed.
 - **ER01 is not satisfied by leaving.** A handler that printed and then did a bare
   `return` passed, while the same handler without the `return` was flagged. Statements
   that only transfer control without a value no longer count as handling. This is
-  stricter and will flag some honest retry loops; the fix there is to return a value
-  the caller checks. Case `ER01/v4-log-then-leave`.
+  stricter and will flag some honest retry loops; the fix there is to return an explicit result
+  the caller checks, recover meaningfully, or rethrow; a failure flag may trigger ER03. Case `ER01/v4-log-then-leave`.
 - **SZ02 counts comprehension and query clauses.** Logic packed into nested generator
   expressions was invisible to the complexity measure. Cases
   `SZ02/v4-comprehension-clauses`, `SZ02/e3-one-comprehension`.
@@ -80,5 +84,14 @@ passed every rule; reading it showed four things the rules got wrong or missed.
   has been measured.
 - **The change record carries acceptance criteria.** The gated game was correct, far
   too easy and missing features, and nothing showed that. `acceptance:` in
-  `change.yaml` lists what the change must do; it is covered by the approval digest and
+  `changes/<id>.yaml` lists what the change must do; it is covered by the approval digest and
   `c-lean check` prints each item for the reviewer. The gate does not decide them.
+
+## Evidence-backed extension policies
+
+See [theory and guarantees](../docs/theory.md) for the implemented models and primary
+sources. Added: interval contradiction witnesses, scalar API variance checks, shared
+implementation examples, may-effect propagation with explicit unknowns, exported-path
+boundaries, and deterministic metamorphic regression checks. C4 redundancy is advisory
+by default; strict enforcement is explicit policy. These changes do not assert universal
+rule consistency, full language-level effect typing, or proof of arbitrary behavior.

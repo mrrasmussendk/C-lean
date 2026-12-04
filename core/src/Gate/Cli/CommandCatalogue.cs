@@ -1,0 +1,59 @@
+namespace Gate.Cli;
+
+internal sealed record CommandOption(string Name, string Value, string Description);
+
+internal sealed record CommandEntry(string Name, string Description, Func<IReadOnlyList<string>, IReadOnlyList<string>, int> Run)
+{
+    public string Operand { get; init; } = "";
+    public int MaximumWords { get; init; } = 1;
+    public IReadOnlyList<CommandOption> Options { get; init; } = [];
+    public string Usage => $"c-lean {Name}{(Operand.Length > 0 ? $" <{Operand}>" : "")} [options]";
+}
+
+/// <summary>One registration supplies dispatch, usage, option validation and help. Handlers own the behaviour.</summary>
+internal static class CommandCatalogue
+{
+    public static readonly IReadOnlyList<CommandOption> Global =
+    [
+        new("--root", "dir", "Repository directory (default: current directory)."),
+        new("--help", "", "Show help without executing the command; -h is an alias."),
+        new("--version", "", "Print the core and specification versions."),
+    ];
+
+    private static readonly CommandOption Base = new("--base", "ref", "Compare with this Git ref (default: origin/main).");
+    private static readonly CommandOption Offline = new("--offline", "", "Use saved interchange files; fitness ratchets have no base checkout.");
+
+    public static readonly IReadOnlyList<CommandEntry> Entries =
+    [
+        new("init", "Set up configuration, architecture, CI and agent hooks.", (args, _) => InitCommand.Run(args)),
+        new("doctor", "Check installed packages and specification versions.", (args, _) => DoctorCommand.Run(args)),
+        new("check", "Check a change, one stage, or one edited file.", (args, _) => CheckCommand.Run(args))
+        {
+            Options = [Base, Offline,
+                new("--stage", "name", $"Stage: {string.Join(", ", Stages.Named.Select(stage => stage.Name))}, or all (default)."),
+                new("--file", "path", "Fast native-rule feedback for one file; excludes contracts and repository extensions.")],
+        },
+        new("change new", "Create a change proposal to fill in and commit.", ChangeCommands.New) { Operand = "id" },
+        new("change list", "List change records, waiting proposals first.", (args, _) => ChangeStatus.List(args)),
+        new("change show", "Read a proposal and its approval state.", ChangeStatus.Show) { Operand = "id" },
+        new("change approve", "Approve a proposal as a non-implementer; commit the approval afterwards.", ChangeCommands.Approve) { Operand = "id" },
+        new("rules", "List built-in rules and repository extensions.", (args, _) => RuleCatalogue.Run(args)),
+        new("explain", "Explain a rule or fitness function and its fix guidance.", ExplainCommand.Run) { Operand = "ID" },
+        new("rule new", "Create a repository rule, initially off.", RuleScaffold.New) { Operand = "ID" },
+        new("fitness", "Measure enabled fitness functions against fixed limits.", (args, _) => FitnessCommands.Run(args)),
+        new("fitness new", "Create a fitness function, initially off.", FitnessCommands.New) { Operand = "ID" },
+        new("policy check", "Check policy declarations without running repository commands.", (args, _) => PolicyCommand.Run(args)),
+        new("contracts test", "Run the shared API examples against every implementation.", (args, _) => ContractCommand.Run(args)),
+        new("tests nightly", "Build the full test kill matrix.", (args, _) => PruneCommand.Nightly(args)),
+        new("tests prune", "List tests to review using the nightly matrix; never deletes tests.", (args, _) => PruneCommand.Run(args)),
+        new("judge mint", "Mint advisory verdicts in CI.", (args, _) => MintCommand.Run(args)) { Options = [Base, Offline] },
+        new("conflict", "File a conflict for human review and exit 3.", ChangeCommands.Conflict) { Operand = "text", MaximumWords = int.MaxValue },
+        new("stats", "Show check durations and recurring findings.", (args, _) => StatsCommand.Run(args)),
+        new("instructions", "Refresh the generated agent instructions.", (args, _) => InitCommand.Instruct(args)),
+        new("hook", "Handle an agent edit event from standard input.", (_, _) => HookCommand.Run()),
+        new("version", "Print the core and specification versions.", (_, _) => Guide.Version()),
+    ];
+
+    public static IReadOnlyList<CommandOption> AllOptions =>
+        Global.Concat(Entries.SelectMany(entry => entry.Options)).DistinctBy(option => option.Name).ToList();
+}

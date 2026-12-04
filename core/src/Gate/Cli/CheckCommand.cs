@@ -38,9 +38,10 @@ internal static class CheckCommand
     public static CheckInput Collect(IReadOnlyList<string> arguments)
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
+        var stage = Options.Value(arguments, "--stage", Stages.All);
         if (Options.Has(arguments, "--offline"))
         {
-            return InputReader.Read(root, InputReader.OfflineChange(root));
+            return Input(root, InputReader.OfflineChange(root), "", stage);
         }
 
         var config = InputReader.Config(root);
@@ -52,7 +53,21 @@ internal static class CheckCommand
         var head = SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages);
         TestBench.RunHead(new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut)), config, new MutationScope(change.Lines, head));
         before.GetAwaiter().GetResult();
-        return InputReader.Read(root, change, trees.Base);
+        return Input(root, change, trees.Base, stage);
+    }
+
+    /// <summary>Collect repository extensions only for the stages that consume them.</summary>
+    private static CheckInput Input(string root, ChangeSet change, string baseTree, string stage)
+    {
+        var input = InputReader.Read(root, change);
+        return input with
+        {
+            Behavior = stage is Stages.All or "contracts" ? ContractFiles.Evidence(root) : [],
+            Policies = stage is Stages.All or "policy" ? FitnessFiles.Load(root) : [],
+            Api = stage is Stages.All or "compatibility" ? ApiFiles.Read(root, baseTree) : new([], []),
+            Custom = stage is Stages.All or "rules" ? RuleFiles.Evidence(root, input.Config, change) : [],
+            Fitness = stage is Stages.All or "fitness" ? FitnessFiles.Evidence(root, baseTree, change) : [],
+        };
     }
 
     /// <summary>The base is analyzed and its suite run while the head is being worked on.</summary>

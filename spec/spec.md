@@ -2,6 +2,9 @@
 
 Nov 22, 2026 · @Marc Rasmussen
 
+Implementation-aligned review: Dec 4, 2026. See [rule interactions](rule-interactions.md)
+for explicit exemptions, joint cases, and limits of automated consistency checks.
+
 ## Scope and principles
 
 The gate blocks a merge when a change breaks a rule in this spec. It is built as one native analyzer package per language plus one shared core binary, and it is aimed at code written by coding agents.
@@ -9,7 +12,7 @@ The gate blocks a merge when a change breaks a rule in this spec. It is built as
 **In scope**
 
 - Deterministic code rules (size, arguments, side effects, duplication, error handling, coupling, dead code, fragmentation).
-- Five contracts: architecture delta, trace check, test admission, verdict lockfile, hardening.
+- Six contracts: change record, architecture delta, trace check, test admission, verdict lockfile, hardening.
 - An LLM judge for the questions no deterministic rule can answer. It is advisory until measured.
 
 **Out of scope**
@@ -25,7 +28,7 @@ The gate blocks a merge when a change breaks a rule in this spec. It is built as
 3. **Signals constrain each other.** Size limits are checked against clone detection and fragmentation signals, declared edges against observed edges, test existence against mutant kills. Satisfying one by gaming it trips another.
 4. **The implementer cannot edit the gate.** Config, baselines, the architecture model, ignore lists and the lockfile are read-only to whoever writes the change.
 5. **There is a sanctioned exit.** An implementer that cannot satisfy the gate files a conflict and stops. It does not work around the rule.
-6. **The gate obeys the gate.** Its own code passes every rule at blocking severity (see Self-hosting).
+6. **The gate obeys the gate.** Its own code passes blocking and warning rules without suppressions or a baseline; report-level rules remain advisory (see Self-hosting).
 
 **Severity levels**
 
@@ -38,7 +41,7 @@ The gate blocks a merge when a change breaks a rule in this spec. It is built as
 
 A new rule ships at report, and is promoted only after it has been measured on real changes.
 
-A repository opts out of a rule by setting it to `off` in `gate.yaml`. Each rule is switched on its own, so opting out of one leaves the rest as they are. `gate.yaml` is a protected file: a human decides which rules a repository goes without, and the implementer cannot. The contracts C1 to C6 are not rules and have no switch.
+A repository opts out of a rule by setting it to `off` in `gate.yaml`. Each rule is switched on its own, so opting out of one leaves the rest as they are. `gate.yaml` is a protected file: a human decides which rules a repository goes without, and the implementer cannot. The contracts C1 to C6 are not rule IDs and cannot be disabled with `rules.<ID>.severity`. Selected stages omit evaluations for diagnosis; they must not replace the complete CI check. C5 remains advisory, and C4 has an explicit missing-report policy.
 
 **Assumptions made in this draft**
 
@@ -48,9 +51,17 @@ A repository opts out of a rule by setting it to `off` in `gate.yaml`. Each rule
 
 ## Architecture
 
-Rules are implemented natively in each language's own analyzer framework. The six contracts are implemented once, in a core binary that reads only interchange files.
+Rules are implemented natively in each language's own analyzer framework. The six contracts are implemented once as pure calculations over collected evidence. Core collectors run the native adapters and repository commands, then read their interchange files.
 
-&#91;embedded content: gate architecture · 3 native packages, 1 core\]
+```mermaid
+flowchart LR
+    Packages[Native language adapters] --> Evidence[Interchange files]
+    Extensions[Repository commands] --> Collect[Core collectors]
+    Evidence --> Collect
+    Policy[Protected policy] --> Collect
+    Collect --> Checks[Pure rules and contracts]
+    Checks --> Decision[Findings and exit code]
+```
 
 Each native package writes its findings, graph, function units and test data to `.gate/out`. The core reads those files and the protected files, and decides the exit code.
 
@@ -68,15 +79,15 @@ The first release is built for three languages.
 
 | Language | Rules hosted in | Graph from | Mutation tool |
 | --- | --- | --- | --- |
-| C# | A Roslyn analyzer | The Roslyn semantic model | Stryker.NET |
-| TypeScript | typescript-eslint rules | The TypeScript type checker | StrykerJS |
-| Python | A standalone checker on the `ast` module | A type checker in strict mode (pyright or mypy) | mutmut or cosmic-ray, through a converter to the report schema |
+| C# | Command using Roslyn | The Roslyn semantic model | Built-in mutant generator |
+| TypeScript | Command using the TypeScript compiler API | The TypeScript type checker | Built-in mutant generator |
+| Python | Standalone checker on the `ast` module | Annotated types and the package resolver | Built-in mutant generator |
 
-Python is dynamically typed, so its graph is only as complete as its type annotations. The Python package requires strict type checking, and a call whose target cannot be resolved is a blocking finding, not a missing edge.
+Python is dynamically typed, so its graph is only as complete as its type annotations. The Python package uses annotations and its own resolver; GR01 reports unresolved or untyped call targets. It does not invoke pyright or mypy. External adapters must meet the native contract.
 
 ## Rule spec
 
-Each rule below is the single definition that every native package implements. Basis says what the default rests on: **evidence** (a study supports it), **taste** (no empirical support found) or **design** (proposed here, not found in any existing tool).
+Each rule below has one definition; `rules.yaml` identifies whether the core or the native packages implement it. Basis says what the default rests on: **evidence** (a study supports it), **taste** (no empirical support found) or **design** (proposed here, not found in any existing tool).
 
 A function means any named or anonymous callable with a body. SLOC means source lines excluding blank lines and comments. Production code excludes test projects and generated code.
 
@@ -89,6 +100,7 @@ A function means any named or anonymous callable with a body. SLOC means source 
 | SZ03 | Nesting depth of control structures in a function must not exceed the limit | 3 | block | taste |
 | SZ04 | A function must not declare more parameters than the limit | 4 | block | taste |
 | SZ05 | Type SLOC must not exceed the limit | 200 | warn | taste |
+| SZ06 | A source line must not exceed the limit in characters | 120 | report | design: makes line packing visible while function size is constrained |
 
 ### Arguments
 
@@ -140,7 +152,7 @@ These are the brakes on the size rules. FR03 is measured per change, because abs
 | ID | Rule | Default | Severity | Basis |
 | --- | --- | --- | --- | --- |
 | FR01 | An abstraction with exactly one production implementation and exactly one production consumer must sit on a boundary declared in the architecture model | on | warn | design |
-| FR02 | Pass-through: a function whose body is one call that forwards at least 80% of its parameters | 80% | warn | design: the 80% test comes from a Rust crate, self-declared heuristic |
+| FR02 | Pass-through: a function whose body is one call that forwards at least 80% of its parameters. Exempt: anonymous functions and direct effect-API wrappers in effect components | 80% | warn | design: the 80% test comes from a Rust crate, self-declared heuristic |
 | FR03 | Extract balance: single-caller functions added minus single-caller functions removed in one change must not exceed the limit | 5 | warn | evidence: agents under refactoring pressure extracted 14 to 226 times more than they inlined |
 | FR04 | Indirection depth: in-solution call frames from an entry point to the first effect call | 6 | report | design: needs measurement |
 
@@ -166,6 +178,21 @@ These are the brakes on the size rules. FR03 is measured per change, because abs
 | HD02 | A change by the implementer must not touch a protected path | on | block | evidence: agents edit tests, baselines and configs to pass |
 | HD03 | A change must not modify or delete existing tests unless its change record declares it | on | block | evidence: test modification was the main cheating method for some models |
 
+### Graph completeness
+
+| ID | Rule | Default | Severity | Basis |
+| --- | --- | --- | --- | --- |
+| GR01 | A call whose target cannot be resolved is a blocking finding, not a missing edge | on | block | design; Python only |
+
+### Joint interpretation
+
+[Rule interactions](rule-interactions.md) defines the relationships between these rules.
+FR02's effect-wrapper exception makes FX01's boundary practical; anonymous callbacks
+are exempt in all languages. Named constant tables satisfy DC03. Assertion helpers
+in the same test file satisfy TS01. The neutral corpus records these interpretations.
+A new rule or threshold can make a particular change infeasible; the policy owner
+must resolve that conflict rather than asking the implementer to game another rule.
+
 ### Rules of a repository
 
 A repository adds rules of its own, one file per rule in `.gate/rules/<ID>.yaml`. They are not part of this rule table and no native package implements them; the core runs them.
@@ -181,7 +208,7 @@ A repository adds rules of its own, one file per rule in `.gate/rules/<ID>.yaml`
 | `command` | A program run in the repository root. It reads the files to judge from standard input, one per line, prints `path:line: message` per violation and exits 0 or 1 |
 | `fix` | What to do about a finding |
 
-Exactly one of `pattern` and `command` is given. A rule of a repository is judged on the lines the change touched, in files that are not excluded. A rule file that is incomplete, or a command that exits above 1 or prints a line in another form, fails the gate (exit 2). `.gate/` is a protected path.
+Exactly one of `pattern` and `command` is given. A rule of a repository is judged on the lines the change touched, in files that are not excluded. A rule file that is incomplete, or a command that exits other than 0 or 1 or prints a line in another form, fails the gate (exit 2). `.gate/` is a protected path.
 
 ### Fitness functions of a repository
 
@@ -200,7 +227,7 @@ A repository adds fitness functions of its own, one file per function in `.gate/
 | `timeout_seconds` | The command is stopped after this long. Default 300 |
 | `fix` | What to do when a limit is broken |
 
-At least one of `max`, `min` and `ratchet` is given. For a ratchet the command is also run in a checkout of the base; a base in which it does not exit 0 and print a number is not compared. A broken limit is a finding at the function's severity; a limit that holds is a finding at report level that carries the measurement. A file that is incomplete, or a command that exits other than 0 or prints no number, fails the gate (exit 2). `.gate/` is a protected path.
+At least one of `max`, `min` and `ratchet` is given. Present numeric fields must be finite scalar numbers; `min` cannot exceed `max`. Measurements and their fingerprints preserve numeric precision. For a ratchet the command is also run in a checkout of the base; a base in which it does not exit 0 and print a number is not compared. A broken limit is a finding at the function's severity; a limit that holds is a finding at report level that carries the measurement. A file that is incomplete, or a command that exits other than 0 or prints no number, fails the gate (exit 2). `.gate/` is a protected path.
 
 ## Contracts
 
@@ -208,7 +235,7 @@ The six contracts are implemented once, in the core, and work only on graphs, ha
 
 ### C1 Change record
 
-Every change carries a `change.yaml`, written and approved before implementation starts. Anyone writes it, the implementer included: until it is approved it is a proposal. Only someone who is not the implementer approves it.
+Every change carries a `changes/<id>.yaml` record, written and approved before implementation starts. Anyone writes it, the implementer included: until it is approved it is a proposal. Only someone who is not the implementer approves it.
 
 - **Reason:** exactly one, from a fixed taxonomy (feature, fix, refactor, dependency, performance, compliance), plus the actor who asked for it.
 - **Architecture delta:** edges added and edges removed (C2).
@@ -222,10 +249,10 @@ Every change carries a `change.yaml`, written and approved before implementation
 
 The model is `architecture.yaml` in the repo: components, a mapping from code to components, the allowed edges between them, and which components are effect components and boundaries.
 
-- **Closed world:** every production type maps to exactly one component. An unmapped type blocks.
+- **Closed world:** every production type is assigned to the first matching component in model order. Put specific path patterns before catch-all components. An unmapped type blocks.
 - **Observed delta:** the dependency graph at head minus the graph at base, from the native extractors.
 - **Check:** observed delta must equal the declared delta. An undeclared edge blocks. A declared edge that the change never adds also blocks, so the model cannot drift ahead of the code.
-- **Order:** the commit that changes `architecture.yaml` and `change.yaml` precedes every implementation commit in the change.
+- **Order:** the commit that changes `architecture.yaml` and the change record precedes every implementation commit in the change.
 
 ### C3 Trace check
 
@@ -239,12 +266,12 @@ Integration tests run with tracing, and every span carries its component name.
 
 A test is admitted on what it adds, not on its existence.
 
-- **Marginal kill:** a new test must kill at least one mutant on the changed lines that no existing test kills. Otherwise it is rejected as redundant.
+- **Marginal kill:** a new test with no unique changed-line mutant kill is reported for review. `tests.redundancy` defaults to `report`; `block` enables strict admission, `warn` requires acknowledgment and `off` disables this signal. The sample does not prove redundancy.
 - **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold.
 - **Ignore list:** mutants in logging, tracing and argument guards are excluded. The list is a protected path.
-- **Runtime budget:** test wall-clock time added by one change must not exceed the budget. The default is an open question.
-- **Selection:** a change runs only the tests that cover its changed code. The full suite runs nightly.
-- **Pruning:** the nightly run produces the full matrix of which test kills which mutant. A test that kills nothing, or whose kills are a subset of another test's, is listed for deletion.
+- **Runtime budget:** test time added by one change must not exceed `tests.runtime_budget_seconds` (default 5 seconds), based on the reported test durations.
+- **Selection:** the baseline suite always runs in full. Per-mutant selection requires an explicitly complete call graph and resolved units/test IDs; otherwise the full suite runs with a recorded reason. Bundled adapters do not assert completeness.
+- **Pruning:** the nightly run produces the full matrix of which test kills which mutant. A test that kills nothing, or whose kills are a subset of another test's, is listed for human review, never automatic deletion.
 - Mutation testing does not catch code that special-cases the tested inputs. Property-based tests are required for components the model marks as core logic.
 
 ### C5 Verdict lockfile
@@ -270,7 +297,7 @@ The judge is advisory in this version. The contract exists so its verdicts are r
 
 ### C6 Hardening
 
-- **Protected paths:** `gate.yaml`, `architecture.yaml`, approved `change.yaml` files (the record a change proposes is open to the implementer until it is approved; every other record is not), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions and linter severity settings. The core compares the change's paths against the list and blocks on a match from the implementer identity.
+- **Protected paths:** `gate.yaml`, `architecture.yaml`, approved `changes/<id>.yaml` files (the record a change proposes is open to the implementer until it is approved; every other record is not), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions and linter severity settings. The core compares the change's paths against the list and blocks on a match from the implementer identity.
 - **Suppressions:** the only accepted form is HD01. Compiler-level and linter-level disable switches are violations.
 - **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
 - **Hooks:** agent hooks give fast feedback only. CI is the gate, because hooks can fail open.
@@ -289,7 +316,7 @@ A native package talks to the core only through the six files below, written to 
 | Traces | OpenTelemetry spans (OTLP file export) | Attribute `gate.component` on every span |
 | Test results | JUnit XML | Test ID and duration |
 
-A SCIP index is accepted in place of `graph.json` for a language that has an indexer but no native package yet. It is coarser, so C2 runs at warn for that language.
+SCIP input is not implemented. Adapters currently write `graph.json` using the documented schema.
 
 **Symbol IDs** are stable across runs and unique per language: language, package or assembly, fully qualified name, and parameter types.
 
@@ -308,17 +335,19 @@ Hashes are compared within one language only.
 
 ## CLI
 
-The installer and the core are one binary, `c-lean`, so there is one thing to version and pin.
+The CLI is `c-lean`; `install.sh` installs the core and available native packages. [CLI reference](../docs/cli.md) covers scoped help, option validation and exit codes.
 
 | Command | What it does |
 | --- | --- |
-| `c-lean init` | Detects languages, installs the native package for each at a pinned version, writes `gate.yaml`, generates `architecture.yaml` from the current graph for a human to edit, adds the CI job, the protected-path rules and the agent hooks |
-| `c-lean check` | Runs every stage on the current change. `--stage rules`, `fitness`, `delta`, `tests`, `trace` or `judge` runs one |
-| `c-lean change new` | Creates a `change.yaml` skeleton: a proposal, which the implementer may write |
+| `c-lean init` | Detects bundled languages, records installed package versions, writes `gate.yaml`, generates `architecture.yaml` from the current graph for a human to edit, adds the CI job, the protected-path rules and the agent hooks |
+| `c-lean check` | Runs every stage on the current change. `--stage <name>` runs one; `check --help` lists all stages |
+| `c-lean change new` | Creates a `changes/<id>.yaml` skeleton: a proposal, which the implementer may write |
 | `c-lean change list` | Prints every change record with where it stands, those that wait for approval first |
 | `c-lean change show <id>` | Prints what a record commits the change to |
 | `c-lean change approve` | Prints the record and records approval. Refused for the implementer identity |
-| `c-lean tests prune` | Prints the deletion candidates from the latest nightly kill matrix |
+| `c-lean policy check` | Checks policy declarations without running repository commands |
+| `c-lean contracts test` | Runs shared API examples against every implementation |
+| `c-lean tests prune` | Prints tests to review from the latest nightly kill matrix |
 | `c-lean judge mint` | Mints verdicts for unjudged hashes. CI only |
 | `c-lean conflict "<text>"` | Files a conflict record and exits with code 3 |
 | `c-lean explain <rule ID>` | Prints the rule's definition, default and fix guidance |
@@ -326,7 +355,7 @@ The installer and the core are one binary, `c-lean`, so there is one thing to ve
 | `c-lean rule new <ID>` | Writes `.gate/rules/<ID>.yaml`, a rule of the repository that is complete and switched off |
 | `c-lean fitness new <ID>` | Writes `.gate/fitness/<ID>.yaml`, a fitness function of the repository that is complete and switched off |
 | `c-lean fitness` | Measures every fitness function of the repository now. Exit 1 when one breaks a fixed limit |
-| `c-lean doctor` | Reports version skew between core, native packages, spec and corpus |
+| `c-lean doctor` | Reports installed package versions and specification major-version skew |
 
 **Exit codes**
 
@@ -362,9 +391,9 @@ protected:
 
 **Installer rules**
 
-- `c-lean init` is idempotent. A second run changes nothing unless versions moved.
+- `c-lean init` is idempotent. Existing configuration is retained; generated instruction sections may be refreshed and missing files are written.
 - It never lowers an existing setting. If the repo already has a stricter linter rule, the stricter one stays.
-- It turns on the language's strict modes that the rules depend on (nullable reference types as errors in C#, `strict` in TypeScript, a type checker in strict mode in Python) and reports existing violations as a baseline for a human to accept.
+- It turns on the language's strict modes that the rules depend on (nullable reference types as errors in C#, `strict` in TypeScript, strict type-checker configuration in Python, without running a separate type checker) and reports existing violations as a baseline for a human to accept.
 - A baseline is a protected file. Violations in it are reported; new ones block.
 
 ## Conformance corpus
@@ -389,7 +418,7 @@ A native package cannot be released unless it produces exactly the expected diag
 
 - **Hash suite:** pairs of fragments that must hash equal (renamed identifiers, changed literals, reformatted) and pairs that must differ (changed operator, changed call arity, reordered statements).
 - **Graph suite:** small fixture projects with the expected `graph.json`, covering dependency injection, generics, inheritance and source-level references such as `nameof`.
-- **Contract suite:** fixture changes with a `change.yaml` and the expected verdict from the core. It is language-neutral and runs against the core only.
+- **Contract suite:** fixture changes with a `changes/<id>.yaml` and the expected verdict from the core. It is language-neutral and runs against the core only.
 
 **Rules for the corpus**
 
@@ -402,13 +431,13 @@ A native package cannot be released unless it produces exactly the expected diag
 
 ## Self-hosting
 
-The gate's own repositories run the gate at blocking severity on every rule, from the first commit, with no suppressions and no baseline.
+Self-hosting runs the native static checks on the core, harness and packages with warnings blocking, no suppressions and no baseline. Report-level findings remain advisory. The stronger targets below are tracked separately from what CI currently checks.
 
 **What it covers**
 
-- The core, every native package, the installer and the corpus harness.
-- The gate's own `architecture.yaml` and change records, checked by C1 and C2.
-- The gate's own tests, admitted under C4.
+- The core, every native package and the corpus harness. Shell installer checks are separate from native static analysis.
+- Architecture dependency rules in the native analysis. Full self-hosted C1/C2 history checks are not part of `tools/selfhost`.
+- Corpus, CLI and package integration tests. Admitting the gate's own tests under C4 is not implemented.
 - One exemption: corpus fixture files, which contain violations on purpose. They live under one protected path and are excluded by path, not by suppression.
 
 **Obvious code.** The gate's code must be readable by someone holding only this spec. These requirements apply to the gate itself, on top of the rule table:
@@ -449,16 +478,16 @@ Hardening and test admission come first, because every later layer is void witho
 
 Each of these needs a decision or a measurement before the related rule can block.
 
-- [ ] What does diff-scoped mutation testing cost per change in C#, TypeScript and Python? No runtime numbers were found for Stryker.NET on real projects.
-- [ ] Is Stryker.NET's `since` filter file-level or line-level? C4 needs line-level.
+- [ ] What does diff-scoped mutation testing cost on representative projects? Sample timings in the workflow guide are not a general performance guarantee.
+- [x] Built-in mutation generators accept changed-line filters; no Stryker.NET dependency is used.
 - [ ] What is the default test runtime budget per change? The 5 seconds in the config example is a placeholder.
 - [ ] What false-rejection rate does each judge question have on real C#, TypeScript and Python functions, and what rate is acceptable for blocking?
 - [ ] How large must the labelled set be per question?
-- [ ] Are architecture edges declared between interfaces or between implementations?
+- [x] Declared architecture edges are between components. Symbol-level edges are mapped to components by the core.
 - [ ] How are message and event edges modelled: messages as components, or sender joined to handler on message type?
 - [ ] Are the SZ04 limit of 4 and the FR03 limit of 5 right? Both are guesses.
-- [ ] Which Python mutation tool is used, mutmut or cosmic-ray, and what does its converter to the report schema cost? Can the Python rules be hosted in an existing linter, or must they be a standalone checker?
-- [ ] What is the product called?
+- [x] Python uses the built-in mutant generator and standalone AST checker; see `native-contract.md`.
+- [x] Product: C-Lean; CLI: `c-lean`.
 
 ## Sources
 
@@ -474,3 +503,11 @@ The evidence labels in the rule spec and contracts come from the research report
 - [Meta ACH](https://arxiv.org/html/2501.12862v1): mutant-killing tests that add no coverage.
 - [Nicolaescu et al., APSEC 2017](https://swc.rwth-aachen.de/docs/2017_APSEC_Nicolaescu.pdf): ARAMIS runtime conformance and the coverage finding.
 - [Stryker.NET configuration](https://stryker-mutator.io/docs/stryker-net/configuration/): `since`, baseline and break thresholds.
+
+### Declared extension guarantees
+
+The optional `policy`, `compatibility`, `contracts`, `effects` and `boundaries` stages
+run in the default full check. Their supported models, configuration, commands,
+interactions and limitations are specified in [Theory and guarantees](../docs/theory.md).
+They cover interval consistency, scalar API variance, shared examples, conservative
+effect propagation and exported path boundaries. No arbitrary-program proof is claimed.

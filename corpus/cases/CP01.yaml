@@ -23,6 +23,7 @@ cases:
   kind: conforming
   description: A chain of standard-library string and collection calls.
 - id: e1-data-records
+  rules: [CP01, SZ04]
   kind: edge
   description: A chain through three data records (types with fields and no methods; C# record, Python dataclass,
     TypeScript interface). No finding.
