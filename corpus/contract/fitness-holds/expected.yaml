@@ -1,0 +1,3 @@
+description: A fitness function of the repository measures 20 lines against a limit of 20. It holds and is reported with its measurement.
+exit: 0
+rules: []

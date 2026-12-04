@@ -1,0 +1,4 @@
+description: A fitness function at warn level measures 20 lines against a minimum of 50. It stops the change until a human acknowledges it.
+exit: 1
+rules:
+- APP-LINES

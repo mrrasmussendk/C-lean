@@ -19,7 +19,7 @@ internal static class C1ChangeRecord
             return [Blocking.At("C1.record", new Location(Directory, 0), $"the change touches {records.Count} change records under {Directory} ({string.Join(", ", records.Select(record => record.Path).DefaultIfEmpty("none"))}), required exactly 1. A change that has none needs `c-lean change new <id>` and an approval before implementation; a change that needs two is two changes.")];
         }
 
-        var problems = Problems(input.Config, records[0]).Select(problem => Blocking.At(problem.Rule, new Location(records[0].Path, 0), problem.Message));
+        var problems = Problems(input.Config, records[0]).Concat(CommitProblems(input, records[0])).Select(problem => Blocking.At(problem.Rule, new Location(records[0].Path, 0), problem.Message));
         return [.. problems, .. records[0].Acceptance.Select(criterion => Criterion(records[0], criterion))];
     }
 
@@ -44,6 +44,17 @@ internal static class C1ChangeRecord
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
     }
 
+    /// <summary>Whether the record carries an approval that holds: by someone who is not an implementer, of the fields as they are now.</summary>
+    public static bool Approved(Config config, ChangeRecord record) =>
+        record.Approval is { } approval && !config.Implementers.Contains(approval.Approver) && approval.Digest == Digest(record);
+
+    /// <summary>Where a record stands, in words, for the list a human reads before approving.</summary>
+    public static string Status(Config config, ChangeRecord record) =>
+        record.Approval is not { } approval ? "proposed, waits for approval"
+        : Approved(config, record) ? $"approved by {approval.Approver} on {approval.At}"
+        : config.Implementers.Contains(approval.Approver) ? $"approval by implementer '{approval.Approver}' does not count, waits for approval"
+        : $"edited after {approval.Approver} approved it on {approval.At}, waits for a new approval";
+
     private static IEnumerable<(string Rule, string Message)> Problems(Config config, ChangeRecord record)
     {
         if (record.Reasons.Count != 1 || !Taxonomy.Contains(record.Reasons[0]))
@@ -66,7 +77,7 @@ internal static class C1ChangeRecord
     {
         if (record.Approval is not { } approval)
         {
-            yield return ("C1.approval", $"there is no `approval` block. Someone other than the implementer runs `c-lean change approve {record.Id}` before implementation starts.");
+            yield return ("C1.approval", $"the record is a proposal: there is no `approval` block. Someone other than the implementer reads it, runs `c-lean change approve {record.Id}` and commits the file before implementation starts.");
             yield break;
         }
 
@@ -78,6 +89,19 @@ internal static class C1ChangeRecord
         if (approval.Digest != Digest(record))
         {
             yield return ("C1.edited", $"`approval.digest` is {approval.Digest} and the record's fields now hash to {Digest(record)}: the record was edited after {approval.Approver} approved it on {approval.At}. Have it approved again.");
+        }
+    }
+
+    /// <summary>
+    /// The implementer may propose a record, and only a human approves one. An approval block is text anyone
+    /// can write, so it counts only when the last commit that changed the record is not the implementer's.
+    /// </summary>
+    private static IEnumerable<(string Rule, string Message)> CommitProblems(CheckInput input, ChangeRecord record)
+    {
+        var last = input.Change.Commits.LastOrDefault(commit => commit.Paths.Contains(record.Path));
+        if (record.Approval is not null && last is not null && input.Config.Implements(last))
+        {
+            yield return ("C1.approval", $"commit {last.Id} by implementer '{last.Author}' is the last to change the record, and the record carries an approval. An approval counts when the approver commits it: the implementer proposes a record without an `approval` block, and someone else runs `c-lean change approve {record.Id}` and commits the file.");
         }
     }
 

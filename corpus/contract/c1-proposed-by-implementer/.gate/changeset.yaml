@@ -1,0 +1,17 @@
+commits:
+- id: a1
+  author: agent-bot
+  paths:
+  - changes/c1.yaml
+- id: a2
+  author: marc
+  paths:
+  - changes/c1.yaml
+- id: b3
+  author: agent-bot
+  paths:
+  - app/orders.py
+lines:
+- path: app/orders.py
+  start: 10
+  end: 20

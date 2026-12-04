@@ -29,4 +29,7 @@ internal sealed record CheckInput(Config Config, Architecture Architecture, Chan
 
     /// <summary>The repository's own rules from .gate/rules, each with what it is judged on.</summary>
     public IReadOnlyList<RuleEvidence> Custom { get; init; } = [];
+
+    /// <summary>The repository's own fitness functions from .gate/fitness, each with what it measured.</summary>
+    public IReadOnlyList<FitnessEvidence> Fitness { get; init; } = [];
 }

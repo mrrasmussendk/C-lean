@@ -17,16 +17,20 @@ internal static class Guide
               c-lean doctor                show which packages are installed and whether their versions agree
             """),
         ("Work on a change", """
-              c-lean change new <id>       start the change record changes/<id>.yaml
+              c-lean change new <id>       propose a change: start the record changes/<id>.yaml (an agent may)
+              c-lean change list           the records, those that wait for a human first
+              c-lean change show <id>      what a record commits the change to
               c-lean change approve <id>   approve it, by someone who is not an implementer
               c-lean check                 check the change against its base branch
               c-lean check --file <path>   check one file, right after an edit
               c-lean rules                 every rule in words, and how this repository has it set
               c-lean rule new <ID>         start a rule of your own in .gate/rules/<ID>.yaml
+              c-lean fitness new <ID>      start a fitness function of your own in .gate/fitness/<ID>.yaml
+              c-lean fitness               measure every fitness function of this repository now
               c-lean explain <rule ID>     what a rule asks for, and how to fix a finding
             """),
         ("More", """
-              c-lean check --stage rules|delta|tests|trace|judge [--base <ref>] [--offline]
+              c-lean check --stage rules|fitness|delta|tests|trace|judge [--base <ref>] [--offline]
               c-lean stats | instructions | hook | tests nightly | tests prune | judge mint | conflict "<text>"
             """),
     ];
@@ -105,7 +109,14 @@ internal static class Guide
             : $"note: gate-{language} is not installed. Run the gate's install.sh; it installs the package of every language whose toolchain is on this machine.";
 
     public static string AfterNewChange(string id) =>
-        $"Next: fill in `acceptance` and `delta` in that file, have it approved with `c-lean change approve {id}`, then run `c-lean check`.";
+        $"Next: fill in `actor`, `acceptance` and `delta` in that file and commit it. It is a proposal until someone who is not an implementer runs `c-lean change approve {id}` and commits the approval; implementation starts after that.";
+
+    /// <summary>What the approver still does: the approval is text until they commit it, and a new edge must be in the model.</summary>
+    public static IReadOnlyList<string> AfterApproval(string approver, IReadOnlyList<Model.ComponentEdge> unmodelled) =>
+    [
+        $"approved as {approver}. Commit the file yourself: the gate counts an approval only when the last commit that changed the record is not an implementer's.",
+        .. unmodelled.Select(edge => $"Also add `{{from: {edge.From}, to: {edge.To}}}` to `edges` in {Layout.Architecture}, in the same commit: the record adds that edge and the model does not allow it yet."),
+    ];
 
     /// <summary>Colours for a person watching a terminal, none for anyone else.</summary>
     public static Pen Pen() => Surroundings.Watched() ? Cli.Pen.Colours : Cli.Pen.Plain;

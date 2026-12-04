@@ -17,6 +17,8 @@ internal static class Commands
             "check" => CheckCommand.Run(arguments),
             "change new" => ChangeCommands.New(arguments, rest),
             "change approve" => ChangeCommands.Approve(arguments, rest),
+            "change list" => ChangeStatus.List(arguments),
+            "change show" => ChangeStatus.Show(arguments, rest),
             "tests prune" => PruneCommand.Run(arguments),
             "tests nightly" => PruneCommand.Nightly(arguments),
             "judge mint" => MintCommand.Run(arguments),
@@ -30,6 +32,8 @@ internal static class Commands
             "version" => Guide.Version(),
             "rules" => RuleCatalogue.Run(arguments),
             "rule new" => RuleScaffold.New(arguments, rest),
+            "fitness" => FitnessCommands.Run(arguments),
+            "fitness new" => FitnessCommands.New(arguments, rest),
             _ => UnknownCommand(command),
         };
     }
@@ -48,5 +52,5 @@ internal static class Commands
         arguments.Contains("--help") || arguments.Contains("-h") ? "help" : arguments.Contains("--version") ? "version" : "";
 
     private const int TwoWords = 2;
-    private static readonly IReadOnlyList<string> TwoWord = ["change", "tests", "judge", "rule"];
+    private static readonly IReadOnlyList<string> TwoWord = ["change", "tests", "judge", "rule", "fitness"];
 }

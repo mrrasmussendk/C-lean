@@ -1,0 +1,4 @@
+description: The implementer proposes the record and nobody has approved it. Writing the proposal is allowed (no HD02); the change waits.
+exit: 1
+rules:
+- C1.approval

@@ -183,19 +183,40 @@ A repository adds rules of its own, one file per rule in `.gate/rules/<ID>.yaml`
 
 Exactly one of `pattern` and `command` is given. A rule of a repository is judged on the lines the change touched, in files that are not excluded. A rule file that is incomplete, or a command that exits above 1 or prints a line in another form, fails the gate (exit 2). `.gate/` is a protected path.
 
+### Fitness functions of a repository
+
+A repository adds fitness functions of its own, one file per function in `.gate/fitness/<ID>.yaml`. A rule judges the lines a change touched; a fitness function judges the whole code with one number. The core runs them, in the stage `fitness`.
+
+| Key | Meaning |
+| --- | --- |
+| `id` | The ID, formed like a rule ID. Equal to the file name, and not the ID of a rule of this spec or of the repository |
+| `definition` | One sentence: what must hold |
+| `severity` | block, warn, report or off |
+| `command` | A program, run in the repository root. It exits 0 and prints the measurement, a number, as the last line of its output |
+| `max`, `min` | Fixed limits: the measurement must not be above `max`, and not below `min` |
+| `ratchet` | `down`: the measurement must not be above the measurement of the base of the change. `up`: not below it |
+| `unit` | What the number counts, for the report. Optional |
+| `files` | Globs. The function is measured only when the change touches a matching file. Optional |
+| `timeout_seconds` | The command is stopped after this long. Default 300 |
+| `fix` | What to do when a limit is broken |
+
+At least one of `max`, `min` and `ratchet` is given. For a ratchet the command is also run in a checkout of the base; a base in which it does not exit 0 and print a number is not compared. A broken limit is a finding at the function's severity; a limit that holds is a finding at report level that carries the measurement. A file that is incomplete, or a command that exits other than 0 or prints no number, fails the gate (exit 2). `.gate/` is a protected path.
+
 ## Contracts
 
 The six contracts are implemented once, in the core, and work only on graphs, hashes and reports. They are the part of the gate that no existing tool was found to ship.
 
 ### C1 Change record
 
-Every change carries a `change.yaml`, written and approved before implementation starts.
+Every change carries a `change.yaml`, written and approved before implementation starts. Anyone writes it, the implementer included: until it is approved it is a proposal. Only someone who is not the implementer approves it.
 
 - **Reason:** exactly one, from a fixed taxonomy (feature, fix, refactor, dependency, performance, compliance), plus the actor who asked for it.
 - **Architecture delta:** edges added and edges removed (C2).
 - **Declared test changes:** existing tests the change will modify or delete, each with a reason (HD03).
 - A change that needs two reasons is two changes. The core rejects a record with more than one.
 - Approval is recorded by someone other than the implementer. The implementer cannot edit the record after approval.
+- **Proposal:** the implementer may create the record of its own change and change it while it carries no approval. An approval counts only when the last commit that changed the record is not the implementer's, so an approval block the implementer wrote, or a record it changed after approval, blocks.
+- **Order:** the commit that carries the approval precedes every implementation commit (C2).
 
 ### C2 Architecture delta
 
@@ -249,7 +270,7 @@ The judge is advisory in this version. The contract exists so its verdicts are r
 
 ### C6 Hardening
 
-- **Protected paths:** `gate.yaml`, `architecture.yaml`, approved `change.yaml` files, baselines, ignore lists, the lockfile, the conformance corpus, CI definitions and linter severity settings. The core compares the change's paths against the list and blocks on a match from the implementer identity.
+- **Protected paths:** `gate.yaml`, `architecture.yaml`, approved `change.yaml` files (the record a change proposes is open to the implementer until it is approved; every other record is not), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions and linter severity settings. The core compares the change's paths against the list and blocks on a match from the implementer identity.
 - **Suppressions:** the only accepted form is HD01. Compiler-level and linter-level disable switches are violations.
 - **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
 - **Hooks:** agent hooks give fast feedback only. CI is the gate, because hooks can fail open.
@@ -292,15 +313,19 @@ The installer and the core are one binary, `c-lean`, so there is one thing to ve
 | Command | What it does |
 | --- | --- |
 | `c-lean init` | Detects languages, installs the native package for each at a pinned version, writes `gate.yaml`, generates `architecture.yaml` from the current graph for a human to edit, adds the CI job, the protected-path rules and the agent hooks |
-| `c-lean check` | Runs every stage on the current change. `--stage rules`, `delta`, `tests`, `trace` or `judge` runs one |
-| `c-lean change new` | Creates a `change.yaml` skeleton |
-| `c-lean change approve` | Records approval. Refused for the implementer identity |
+| `c-lean check` | Runs every stage on the current change. `--stage rules`, `fitness`, `delta`, `tests`, `trace` or `judge` runs one |
+| `c-lean change new` | Creates a `change.yaml` skeleton: a proposal, which the implementer may write |
+| `c-lean change list` | Prints every change record with where it stands, those that wait for approval first |
+| `c-lean change show <id>` | Prints what a record commits the change to |
+| `c-lean change approve` | Prints the record and records approval. Refused for the implementer identity |
 | `c-lean tests prune` | Prints the deletion candidates from the latest nightly kill matrix |
 | `c-lean judge mint` | Mints verdicts for unjudged hashes. CI only |
 | `c-lean conflict "<text>"` | Files a conflict record and exits with code 3 |
 | `c-lean explain <rule ID>` | Prints the rule's definition, default and fix guidance |
 | `c-lean rules` | Prints every rule with its definition and the limit and severity this repository has set |
 | `c-lean rule new <ID>` | Writes `.gate/rules/<ID>.yaml`, a rule of the repository that is complete and switched off |
+| `c-lean fitness new <ID>` | Writes `.gate/fitness/<ID>.yaml`, a fitness function of the repository that is complete and switched off |
+| `c-lean fitness` | Measures every fitness function of the repository now. Exit 1 when one breaks a fixed limit |
 | `c-lean doctor` | Reports version skew between core, native packages, spec and corpus |
 
 **Exit codes**

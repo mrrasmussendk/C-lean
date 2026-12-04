@@ -9,16 +9,20 @@ internal static class HD02
     {
         var config = input.Config;
         var touched = input.Change.Commits
-            .Where(commit => ByImplementer(config, commit))
+            .Where(config.Implements)
             .SelectMany(commit => commit.Paths.Select(path => (commit, path)));
         return touched
-            .Where(touch => Glob.MatchesAny(config.Protected, touch.path))
+            .Where(touch => Glob.MatchesAny(config.Protected, touch.path) && !Proposed(input, touch.path))
             .Select(touch => Finding(touch.commit, touch.path))
             .ToList();
     }
 
-    public static bool ByImplementer(Config config, Commit commit) =>
-        config.Implementers.Any(implementer => commit.Author.Contains(implementer));
+    /// <summary>
+    /// The implementer may write the change record of its own change, as a proposal: C1 then requires that a
+    /// human committed its approval last. A record the change deletes is not a proposal and stays protected.
+    /// </summary>
+    private static bool Proposed(CheckInput input, string path) =>
+        input.Records.Any(record => record.Path == path);
 
     private static Finding Finding(Commit commit, string path)
     {

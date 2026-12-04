@@ -59,7 +59,7 @@ internal static class InitCommand
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         var architecture = Documents.Read(Path.Combine(root, Layout.Architecture), Parse.ConfigText.Architecture);
-        var block = Instructions.Block(InputReader.Config(root), architecture, RuleFiles.Load(root));
+        var block = Instructions.Block(InputReader.Config(root), architecture, InputReader.Extensions(root));
         foreach (var file in Layout.AgentInstructions)
         {
             WriteSection(root, file, block);

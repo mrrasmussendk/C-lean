@@ -1,0 +1,7 @@
+id: APP-LINES
+definition: The application code must stay under the limit in lines
+severity: warn
+command: tools/app-lines
+unit: lines
+min: 50
+fix: Move code out of the application into a component of its own.

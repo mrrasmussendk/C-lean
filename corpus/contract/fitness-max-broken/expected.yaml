@@ -1,0 +1,4 @@
+description: A fitness function measures 20 lines against a limit of 10.
+exit: 1
+rules:
+- APP-LINES

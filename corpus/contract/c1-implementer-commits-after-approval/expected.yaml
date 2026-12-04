@@ -1,0 +1,4 @@
+description: A human approved the proposal and the implementer changed the record file again, leaving an approval in it.
+exit: 1
+rules:
+- C1.approval

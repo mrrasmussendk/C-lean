@@ -9,8 +9,25 @@ internal static class Instructions
     public const string End = "<!-- gate:end -->";
 
     /// <summary>The generated section. It is rebuilt from the configuration, so it cannot drift from what the gate enforces.</summary>
-    public static string Block(Config config, Architecture architecture, IReadOnlyList<CustomRule> custom) =>
-        string.Join('\n', [Begin, .. Workflow(config), .. Rules(config), .. Own(custom), .. Model(architecture), End]) + "\n";
+    public static string Block(Config config, Architecture architecture, Extensions extensions) =>
+        string.Join('\n', [Begin, .. Workflow(config), .. Rules(config), .. Own(extensions.Rules), .. Measured(extensions.Fitness), .. Model(architecture), End]) + "\n";
+
+    /// <summary>The fitness functions this repository adds under .gate/fitness, when it has any that are on.</summary>
+    private static IReadOnlyList<string> Measured(IReadOnlyList<FitnessFunction> fitness)
+    {
+        var enforced = fitness.Where(function => function.Severity != Severities.Off).ToList();
+        return enforced.Count == 0 ? [] :
+        [
+            "### Fitness functions of this repository",
+            "",
+            "Each is a number measured on the whole code at every `c-lean check`. `c-lean fitness` measures them now; `c-lean explain <ID>` says how to fix one.",
+            "",
+            "| Fitness function | Requirement | Effect |",
+            "| --- | --- | --- |",
+            .. enforced.Select(function => $"| {function.Id} | {function.Definition} | {function.Severity.Name} |"),
+            "",
+        ];
+    }
 
     /// <summary>The rules this repository adds under .gate/rules, when it has any that are on.</summary>
     private static IReadOnlyList<string> Own(IReadOnlyList<CustomRule> custom)
@@ -37,9 +54,9 @@ internal static class Instructions
         "",
         "### How to work",
         "",
-        "1. A change starts from an approved change record in `changes/`. If there is none for your task, stop and ask for one (`c-lean change new <id>`, approved by a human). One change has one reason.",
+        "1. A change starts from an approved change record in `changes/`. If there is none for your task, propose one: run `c-lean change new <id>`, fill in the reason, the actor who asked, the acceptance criteria, the edges and the tests it will touch, and commit that file alone. Then stop and ask a human to run `c-lean change approve <id>`. Never write an `approval` block yourself, and do not implement before the approval is committed. One change has one reason.",
         "2. After every edit the file is checked and the findings come back to you. Fix the code, not the check.",
-        "3. Never edit these paths; a human owns them: " + string.Join(", ", config.Protected.Select(path => $"`{path}`")) + ".",
+        "3. Never edit these paths; a human owns them: " + string.Join(", ", config.Protected.Select(path => $"`{path}`")) + ". The one exception is the change record you propose in step 1, until it is approved.",
         "4. Never suppress, disable or route around a rule. No linter or compiler disable switches.",
         $"5. If a rule and the task cannot both be satisfied, or a finding survives {Attempts.Limit} edits, stop and run `c-lean conflict \"<rule and why>\"`. That is the sanctioned exit; working around the rule is not.",
         "6. Do not modify or delete an existing test unless the change record declares it. A new test must fail for a fault no existing test catches.",

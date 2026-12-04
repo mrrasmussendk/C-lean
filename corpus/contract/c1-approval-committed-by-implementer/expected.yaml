@@ -1,0 +1,4 @@
+description: The record names a human approver and its digest is right, but the implementer committed it. An approval counts only when a human commits it.
+exit: 1
+rules:
+- C1.approval
