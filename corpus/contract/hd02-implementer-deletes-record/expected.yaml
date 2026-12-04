@@ -1,0 +1,4 @@
+description: The implementer deletes the record of an earlier change. Only the record a change proposes is open to the implementer.
+exit: 1
+rules:
+- HD02

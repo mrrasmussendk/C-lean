@@ -1,0 +1,4 @@
+#!/bin/sh
+# Prints the number of lines of the application code.
+echo "counting lines"
+cat app/*.py | wc -l

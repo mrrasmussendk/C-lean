@@ -11,10 +11,15 @@ internal static class ExplainCommand
     public static int Run(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
         var entry = RuleTable.Entries.FirstOrDefault(rule => words.Contains(rule.Id));
-        var own = entry is null ? RuleFiles.Load(Options.Value(arguments, Options.RootOption, Options.Here)).FirstOrDefault(rule => words.Contains(rule.Id)) : null;
-        if (own is not null)
+        var extensions = entry is null ? InputReader.Extensions(Options.Value(arguments, Options.RootOption, Options.Here)) : new Extensions([], []);
+        if (extensions.Rules.FirstOrDefault(rule => words.Contains(rule.Id)) is { } own)
         {
             return Explain(own);
+        }
+
+        if (extensions.Fitness.FirstOrDefault(function => words.Contains(function.Id)) is { } fitness)
+        {
+            return Explain(fitness);
         }
 
         entry = entry
@@ -22,6 +27,15 @@ internal static class ExplainCommand
         Surroundings.Print($"{entry.Id}: {entry.Definition}");
         Surroundings.Print($"default: {entry.Default}, severity: {entry.Severity.Name}");
         Surroundings.Print($"fix: {entry.Guidance}");
+        return C6Hardening.Passed;
+    }
+
+    /// <summary>A fitness function of the repository, from its file under .gate/fitness.</summary>
+    private static int Explain(FitnessFunction function)
+    {
+        Surroundings.Print($"{function.Id}: {function.Definition}");
+        Surroundings.Print($"severity: {function.Severity.Name}, limit: {Rules.Fitness.Limits(function)}, measured by: {function.Command}, defined in: {Layout.Fitness}/{function.Id}.yaml");
+        Surroundings.Print($"fix: {function.Fix}");
         return C6Hardening.Passed;
     }
 

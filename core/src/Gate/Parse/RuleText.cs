@@ -6,8 +6,8 @@ namespace Gate.Parse;
 /// <summary>Reads one rule file of .gate/rules, and says what is wrong with one that cannot be used.</summary>
 internal static class RuleText
 {
-    private const string IdForm = "^[A-Z][A-Z0-9-]*$";
-    private static readonly IReadOnlyList<string> Severities = ["block", "warn", "report", "off"];
+    public const string IdForm = "^[A-Z][A-Z0-9-]*$";
+    public static readonly IReadOnlyList<string> Severities = ["block", "warn", "report", "off"];
 
     public static CustomRule Rule(string text)
     {

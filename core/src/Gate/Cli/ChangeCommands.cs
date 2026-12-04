@@ -1,11 +1,12 @@
 using Gate.Collect;
 using Gate.Contracts;
 using Gate.Effects;
+using Gate.Model;
 using Gate.Parse;
 
 namespace Gate.Cli;
 
-/// <summary>`c-lean change new`, `c-lean change approve` and `c-lean conflict`.</summary>
+/// <summary>`c-lean change new`, `c-lean change approve` and `c-lean conflict`. Anyone starts a record; only a human approves one.</summary>
 internal static class ChangeCommands
 {
     private const string ApprovalKey = "\napproval:";
@@ -30,20 +31,19 @@ internal static class ChangeCommands
         var approver = GitChange.UserName(root);
         if (InputReader.Config(root).Implementers.Contains(approver))
         {
-            Surroundings.PrintError($"c-lean: approval refused: git user.name is '{approver}', which gate.yaml lists under `implementers`. A change record is approved by someone other than the implementer.");
+            Surroundings.PrintError($"c-lean: approval refused: git user.name is '{approver}', which gate.yaml lists under `implementers`. An implementer proposes a change record; someone else approves it. Commit the record without an approval and ask a human to run `c-lean change approve {Id(words)}`.");
             return C6Hardening.Blocked;
         }
 
-        var path = Path.Combine(root, Layout.Record(Id(words)));
-        if (!Files.Exists(path))
+        var path = ChangeStatus.Existing(root, Id(words)).Path;
+        var body = Files.Read(path).Split(ApprovalKey)[0].TrimEnd();
+        var record = ChangeText.Record(path, body);
+        Files.Write(path, $"{body}{ApprovalKey}\n  approver: {approver}\n  at: {Surroundings.Today()}\n  digest: {C1ChangeRecord.Digest(record)}\n");
+        foreach (var line in ChangeStatus.Summary(record).Concat(Guide.AfterApproval(approver, Unmodelled(root, record))))
         {
-            throw new GateFailure($"{path}: there is no such change record. `c-lean change new {Id(words)}` creates it.");
+            Surroundings.Print(line);
         }
 
-        var body = Files.Read(path).Split(ApprovalKey)[0].TrimEnd();
-        var digest = C1ChangeRecord.Digest(ChangeText.Record(path, body));
-        Files.Write(path, $"{body}{ApprovalKey}\n  approver: {approver}\n  at: {Surroundings.Today()}\n  digest: {digest}\n");
-        Surroundings.Print($"approved {path} as {approver}");
         return C6Hardening.Passed;
     }
 
@@ -56,6 +56,10 @@ internal static class ChangeCommands
         return C6Hardening.ConflictFiled;
     }
 
-    private static string Id(IReadOnlyList<string> words) =>
-        words.Count > 0 ? words[0] : throw new GateFailure("the change id is missing. Usage: c-lean change new <id> | c-lean change approve <id>");
+    /// <summary>The edges the record adds that architecture.yaml does not allow yet: the approver adds them to the model.</summary>
+    private static IReadOnlyList<ComponentEdge> Unmodelled(string root, ChangeRecord record) =>
+        record.Delta.Add.Except(Documents.Read(Path.Combine(root, Layout.Architecture), ConfigText.Architecture).Edges).ToList();
+
+    public static string Id(IReadOnlyList<string> words) =>
+        words.Count > 0 ? words[0] : throw new GateFailure("the change id is missing. Usage: c-lean change new|show|approve <id>");
 }

@@ -26,6 +26,10 @@ internal sealed record Config(
 
     public required IReadOnlyDictionary<string, string> Commands { get; init; }
 
+    /// <summary>Whether a commit was written by an implementer identity, which may propose but never approve or configure.</summary>
+    public bool Implements(Commit commit) =>
+        Implementers.Any(implementer => commit.Author.Contains(implementer));
+
     /// <summary>`paths.excluded`: folders and files the gate leaves alone.</summary>
     public IReadOnlyList<string> Excluded { get; init; } = [];
 }

@@ -14,6 +14,7 @@ internal static class Stages
     public static readonly IReadOnlyList<Stage> Named =
     [
         new("rules", Rules),
+        new("fitness", Fitness.Check),
         new("delta", C2ArchitectureDelta.Check),
         new("tests", C4TestAdmission.Check),
         new("trace", C3TraceCheck.Check),

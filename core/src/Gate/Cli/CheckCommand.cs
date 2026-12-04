@@ -52,7 +52,7 @@ internal static class CheckCommand
         var head = SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages);
         TestBench.RunHead(new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut)), config, new MutationScope(change.Lines, head));
         before.GetAwaiter().GetResult();
-        return InputReader.Read(root, change);
+        return InputReader.Read(root, change, trees.Base);
     }
 
     /// <summary>The base is analyzed and its suite run while the head is being worked on.</summary>

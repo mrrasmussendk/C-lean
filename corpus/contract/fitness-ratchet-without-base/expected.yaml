@@ -1,0 +1,3 @@
+description: A ratchet compares with the base of the change. Offline there is no checkout of the base, so nothing is compared and the measurement is reported.
+exit: 0
+rules: []

@@ -1,0 +1,3 @@
+description: A fitness function limited to files the change does not touch is not measured.
+exit: 0
+rules: []

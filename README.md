@@ -110,15 +110,17 @@ tools/selfhost                        # the gate obeys the gate
 
 ```sh
 c-lean init                             # gate.yaml, a drafted architecture.yaml, CI job, hooks
-c-lean change new add-invoices          # changes/add-invoices.yaml, to fill in
+c-lean change new add-invoices          # changes/add-invoices.yaml, to fill in: a proposal, by anyone
+c-lean change list                      # the records, those that wait for a human first
 c-lean change approve add-invoices      # by someone who is not an implementer identity
 c-lean check --base origin/main         # exit 0 pass, 1 blocked, 2 gate failed, 3 conflict filed
+c-lean fitness                          # measure the repository's own fitness functions now
 c-lean tests nightly                    # full kill matrix; then: c-lean tests prune
 c-lean conflict "SZ01 and the task cannot both be satisfied"
 ```
 
 `c-lean check` runs each native package on the merge base and on the head, then the
-stages `rules`, `delta`, `tests`, `trace` and `judge`. `--stage <name>` runs one.
+stages `rules`, `fitness`, `delta`, `tests`, `trace` and `judge`. `--stage <name>` runs one.
 `--offline` skips git and the native packages and decides on the files already in
 `.gate/` (this is how the contract suite runs).
 
@@ -128,11 +130,47 @@ Files a human owns, all protected from the implementer identity:
 | --- | --- |
 | `gate.yaml` | Languages, implementer identities, thresholds, protected paths |
 | `architecture.yaml` | Components, path globs, allowed edges, effect components, boundaries |
-| `changes/<id>.yaml` | One change record per change (C1), with its approval digest |
+| `changes/<id>.yaml` | One change record per change (C1), with its approval digest. The implementer may propose one; only a human approves it |
 | `.gate/baseline.yaml` | Fingerprints of accepted existing violations: reported, not enforced |
 | `.gate/acks.yaml` | Fingerprints of acknowledged warn-level findings |
 | `.gate/mutation-ignore.yaml`, `.gate/mutation-waivers.yaml` | C4 ignore list and human waivers |
 | `gate.lock` | Pass verdicts of the judge (C5) |
+
+## Proposed by the agent, approved by a human
+
+A change starts from a change record, and the agent may write it. What it cannot do is
+approve it.
+
+1. **The agent proposes.** It runs `c-lean change new <id>`, fills in the reason, who asked,
+   the acceptance criteria, the edges and the tests the change will touch, and commits that
+   file alone. Then it stops and asks. The instructions `c-lean init` writes to `CLAUDE.md`
+   and `AGENTS.md` tell it to.
+2. **A human reads and approves.** `c-lean change list` shows what waits, `c-lean change show
+   <id>` prints one record, and `c-lean change approve <id>` prints what the record commits
+   the change to, signs it with a digest of its fields, and names the edges that still have
+   to go into `architecture.yaml`. The human commits the file.
+3. **The agent implements.** `c-lean check` passes C1 only from here on.
+
+```
+$ c-lean change list
+Change records in changes/: 3, of which 1 wait for a human
+  add-invoices              proposed, waits for approval
+  fix-rounding              approved by marc on 2026-11-30
+  split-orders              approved by marc on 2026-12-01
+```
+
+What keeps the approval a human's:
+
+- `c-lean change approve` refuses when git's `user.name` is listed under `implementers`.
+- An approval block is text anyone could type, so it counts only when the last commit that
+  changed the record is not an implementer's. A record the agent committed with an
+  approval in it, forged or copied, is blocked (`C1.approval`).
+- The digest covers every field. A record edited after approval is blocked (`C1.edited`)
+  until it is approved again; the agent may withdraw the approval and propose anew.
+- The record is the one protected path open to the implementer, and only the record of its
+  own change: touching or deleting another one is still HD02.
+- The record and its approval come before the first implementation commit (`C2.order`), so
+  nothing is built on a proposal nobody has read.
 
 ## Where rules are decided
 
@@ -217,6 +255,72 @@ What holds for both:
   A file that is incomplete or wrong fails the gate with the reason.
 - `.gate/` is a protected path, so a human adds and changes rules, and the implementer
   cannot.
+
+## Adding your own fitness functions
+
+A rule judges lines. A fitness function judges the whole code with one number: the size
+of a bundle, the count of dependency cycles, the seconds a build takes, the share of
+public functions with a test. A repository adds them as plugins too: one file per
+function in `.gate/fitness/`, named after its ID. `c-lean fitness new BUNDLE-SIZE` writes
+a complete, commented file that is switched off until you edit it.
+
+```yaml
+id: BUNDLE-SIZE
+definition: The web bundle must stay under 500 kB
+severity: block                      # block, warn, report or off
+command: tools/bundle-size           # prints the measurement as the last line of its output
+unit: kB
+max: 500
+fix: Load the heavy dependency on demand, or drop it.
+```
+
+The command is a program of yours, in any language. It runs in the repository root, exits
+0 and prints a number as the last line of its output; what it prints before that is
+ignored, so it can build first. Any other exit code, or a last line that is not a number,
+fails the gate and says which.
+
+The number is held to at least one of three limits:
+
+| Key | The measurement must |
+| --- | --- |
+| `max: 500` | not be above 500 |
+| `min: 80` | not be below 80 |
+| `ratchet: down` | not be above what the base of the change measures. `ratchet: up`: not below it |
+
+A ratchet needs no agreed number: it holds the line where the code is now. `c-lean check`
+runs the command in its checkout of the base as well and compares the two. A base that
+cannot be measured, because the command is new or fails there, is not compared.
+
+```yaml
+id: TODO-COUNT
+definition: The number of TODO comments must not grow
+severity: block
+command: tools/count-todos
+unit: comments
+ratchet: down
+fix: Do the work a TODO names, or file it where work is tracked and delete the comment.
+```
+
+```
+block TODO-COUNT .gate/fitness/TODO-COUNT.yaml
+    TODO-COUNT: measured 14 comments, worse than the 12 comments measured on the base of the
+    change (`ratchet: down`: the number may only go down or stay). Do the work a TODO names, ...
+```
+
+What else holds:
+
+- A fitness function is measured in `c-lean check` (stage `fitness`), not in the check after
+  each edit. `files: ["web/**"]` measures it only when the change touches such a file;
+  `timeout_seconds` stops a command that hangs (300 without it).
+- When the limit holds, the measurement is still printed, at report level, so the number
+  is on every check for whoever watches the trend.
+- `c-lean fitness` measures every function now and exits 1 when one breaks its fixed limit.
+  `c-lean rules` lists them, `c-lean explain <ID>` explains one, and the section in
+  `CLAUDE.md` and `AGENTS.md` tells the agent about them.
+- A warn-level finding is acknowledged in `.gate/acks.yaml` like any other; the
+  acknowledgement names the measured value, so a worse one needs a new one.
+- The ID follows the rule for rule IDs, and cannot be the ID of a rule.
+- `.gate/` is a protected path, so a human sets the limits, and the implementer cannot.
 
 ## Opting out of a rule
 
@@ -352,13 +456,15 @@ API with the Python standard library only and reads `ANTHROPIC_API_KEY`.
 
 Built and checked:
 
-- The core and its 52 contract fixtures.
+- The core and its 77 contract fixtures.
 - The three native packages, each passing all 190 corpus cases and its own checks of
   `mutants` and `instrument`.
 - Self-hosting of the core, the harness and each package, with no suppression and no
   baseline.
 - The whole loop on a small repository in each language: suite, mutants, surviving
   mutant reported, traced edge recorded.
+- A change proposed by the implementer identity and approved by a human, and a ratchet
+  measured on the base and the head, on a small Python repository.
 
 Not built, and why:
 

@@ -36,7 +36,8 @@ internal static class RuleCatalogue
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         var config = Files.Exists(Path.Combine(root, Collect.Layout.Config)) ? Collect.InputReader.Config(root) : Collect.InputReader.Unpinned;
-        foreach (var line in Table(config, Guide.Pen()).Concat(Own(Collect.RuleFiles.Load(root), Guide.Pen())))
+        var extensions = Collect.InputReader.Extensions(root);
+        foreach (var line in Table(config, Guide.Pen()).Concat(Own(extensions.Rules, Guide.Pen())).Concat(FitnessCommands.Listed(extensions.Fitness, Guide.Pen())))
         {
             Surroundings.Print(line);
         }
@@ -79,7 +80,7 @@ internal static class RuleCatalogue
         return $"  {rule.Id}  {pen.Paint($"{severity.Name,-SeverityWidth}", Colour(severity))}  {limit,-LimitWidth}  {rule.Definition}{changed}";
     }
 
-    private static string Colour(Severity severity) =>
+    public static string Colour(Severity severity) =>
         severity == Severities.Block ? Art.Red : severity == Severities.Warn ? Art.Yellow : Art.Cyan;
 
     private static IEnumerable<(string Heading, IReadOnlyList<RuleEntry> Rules)> Grouped() =>

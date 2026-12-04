@@ -4,6 +4,9 @@ namespace Gate.Cli;
 internal static class Templates
 {
     public const string ChangeRecord = """
+        # A change record. Anyone may write it, the implementer included: it is a proposal until someone who is
+        # not an implementer runs `c-lean change approve {id}` and commits the approval. Editing it afterwards
+        # voids the approval.
         id: {id}
         # Exactly one of: feature, fix, refactor, dependency, performance, compliance.
         reason: feature
