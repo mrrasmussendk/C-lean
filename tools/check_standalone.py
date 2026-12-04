@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLS = "sh dirname awk tar cat tr chmod cp mv rm mkdir mktemp sed uname basename git env wc grep find sort head tail cut sleep date xcrun".split()
+TOOLS = "sh dirname awk tar gzip cat tr chmod cp mv rm mkdir mktemp sed uname basename git env wc grep find sort head tail cut sleep date xcrun".split()
 
 
 def main(archive):
