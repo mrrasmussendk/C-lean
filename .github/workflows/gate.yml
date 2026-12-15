@@ -1,6 +1,7 @@
 name: gate
 on:
   push:
+    branches: ['**']
     tags-ignore: ['v*'] # The release workflow calls this workflow for these tags.
   pull_request:
   workflow_call:
