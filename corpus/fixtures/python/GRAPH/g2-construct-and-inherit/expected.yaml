@@ -1,4 +1,10 @@
 nodes:
+- id: python:app:app
+  kind: module
+  component: app
+- id: python:boundary:boundary.store
+  kind: module
+  component: boundary
 - id: python:boundary:boundary.store.Store
   kind: abstraction
   component: boundary
@@ -18,6 +24,9 @@ nodes:
   kind: function
   component: app
 edges:
+- from: python:app:app
+  to: python:boundary:boundary.store
+  kind: import
 - from: python:boundary:boundary.store.MemoryStore
   to: python:boundary:boundary.store.Store
   kind: inherit

@@ -6,7 +6,7 @@ from typing import Mapping
 
 from gate_python import signature
 from gate_python.bindings import static_name
-from gate_python.model import ClassInfo, FunctionInfo, FunctionNode, Module
+from gate_python.model import ClassInfo, FunctionInfo, FunctionNode, Module, Program
 from gate_python.syntax import SCOPES, own_nodes
 
 LANGUAGE = "python"
@@ -79,3 +79,11 @@ def _type_text(parameter: ast.arg) -> str:
 
 def _package(module: Module) -> str:
     return module.name.split(".")[0]
+
+
+def module_symbol(module: Module, program: Program) -> str:
+    """Keep classes, modules and same-named package initializers distinct."""
+    symbol = f"{LANGUAGE}:{_package(module)}:{module.name}"
+    if program.paths[module.name] != module.path:
+        return f"{symbol}#file"
+    return f"{symbol}#module" if module.name in program.classes else symbol

@@ -1,4 +1,6 @@
 nodes:
+  - {id: 'csharp:g1-call:./Orders.cs', kind: module, component: app}
+  - {id: 'csharp:g1-call:./effects/Clock.cs', kind: module, component: effects}
   - {id: 'csharp:g1-call:Fixture.Orders', kind: type, component: app}
   - {id: 'csharp:g1-call:Fixture.Orders.Stamp()', kind: function, component: app}
   - {id: 'csharp:g1-call:Fixture.Clock', kind: type, component: effects}

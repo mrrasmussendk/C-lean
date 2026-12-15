@@ -1,4 +1,10 @@
 nodes:
+- id: python:app:app
+  kind: module
+  component: app
+- id: python:effects:effects.clock
+  kind: module
+  component: effects
 - id: python:app:app.stamp()
   kind: function
   component: app
@@ -6,6 +12,9 @@ nodes:
   kind: function
   component: effects
 edges:
+- from: python:app:app
+  to: python:effects:effects.clock
+  kind: import
 - from: python:app:app.stamp()
   to: python:effects:effects.clock.now()
   kind: call

@@ -1,4 +1,6 @@
 nodes:
+  - {id: 'csharp:g3-dependency-injection:./Checkout.cs', kind: module, component: app}
+  - {id: 'csharp:g3-dependency-injection:./boundary/Notifier.cs', kind: module, component: boundary}
   - {id: 'csharp:g3-dependency-injection:Fixture.Checkout', kind: type, component: app}
   - {id: 'csharp:g3-dependency-injection:Fixture.Checkout..ctor(Fixture.INotifier)', kind: function, component: app}
   - {id: 'csharp:g3-dependency-injection:Fixture.Checkout.Finish()', kind: function, component: app}

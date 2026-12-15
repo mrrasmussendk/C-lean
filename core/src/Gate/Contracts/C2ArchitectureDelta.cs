@@ -11,6 +11,7 @@ internal static class C2ArchitectureDelta
     public static IReadOnlyList<Finding> Check(CheckInput input) =>
         [.. Unmapped(input), .. DeltaMismatch(input), .. NotAllowed(input), .. OutOfOrder(input)];
 
+    /// <summary>All production dependencies count, including imports that never invoke a function.</summary>
     public static IReadOnlySet<ComponentEdge> ComponentEdges(Graph graph)
     {
         var components = graph.Nodes.Where(node => !node.Test).GroupBy(node => node.Id).ToDictionary(group => group.Key, group => group.First().Component);
@@ -24,15 +25,17 @@ internal static class C2ArchitectureDelta
     private static IEnumerable<Finding> Unmapped(CheckInput input) =>
         input.Revisions.Head.Graph.Nodes
             .Where(node => !node.Test && node.Kind != "function" && node.Component.Length == 0)
-            .Select(node => Blocking.At("C2.unmapped", new Location(node.File, node.Line), $"type {node.Id} is in {node.File}, which matches the `paths` of no component in {Model}. Add a glob for it to the component it belongs to."));
+            .Select(node => Blocking.At("C2.unmapped", new Location(node.File, node.Line), $"{(node.Kind == "module" ? "module" : "type")} {node.Id} is in {node.File}, which matches the `paths` of no component in {Model}. Add a glob for it to the component it belongs to."));
 
     private static IEnumerable<Finding> DeltaMismatch(CheckInput input)
     {
         var revisions = input.Revisions;
         var declared = new Delta(input.Records.SelectMany(record => record.Delta.Add).ToList(), input.Records.SelectMany(record => record.Delta.Remove).ToList());
         var record = input.Records.Select(change => change.Path).FirstOrDefault(C1ChangeRecord.Directory);
-        var added = ComponentEdges(revisions.Head.Graph).Except(ComponentEdges(revisions.Base.Graph)).ToHashSet();
-        var removed = ComponentEdges(revisions.Base.Graph).Except(ComponentEdges(revisions.Head.Graph)).ToHashSet();
+        var before = ComponentEdges(revisions.Base.Graph);
+        var after = ComponentEdges(revisions.Head.Graph);
+        var added = after.Except(before).ToHashSet();
+        var removed = before.Except(after).ToHashSet();
         return
         [
             .. added.Except(declared.Add).Select(edge => Undeclared(edge, Causes(revisions.Head.Graph, edge), "adds")),

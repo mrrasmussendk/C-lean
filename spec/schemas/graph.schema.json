@@ -38,6 +38,7 @@
             "enum": [
               "type",
               "abstraction",
+              "module",
               "function"
             ]
           },
@@ -99,6 +100,7 @@
           "kind": {
             "enum": [
               "call",
+              "import",
               "construct",
               "inherit",
               "type_reference"

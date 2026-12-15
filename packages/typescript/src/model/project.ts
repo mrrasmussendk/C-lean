@@ -69,6 +69,7 @@ export interface TypeUnit {
 
 export interface SourceUnit {
   path: string;
+  moduleId: string;
   source: ts.SourceFile;
   test: boolean;
   component: string;

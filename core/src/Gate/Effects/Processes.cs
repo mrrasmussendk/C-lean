@@ -19,6 +19,7 @@ internal static class Processes
 {
     public const int TimedOut = 124;
 
+    private const int InputFailed = 125;
     private const int CannotStart = 127;
     private const int MillisecondsPerSecond = 1000;
 
@@ -49,14 +50,15 @@ internal static class Processes
             start.ArgumentList.Add(argument);
         }
 
+        // Only the GitHub API call receives the review credential, under GH_TOKEN.
+        start.Environment.Remove("CLEAN_GITHUB_TOKEN");
         foreach (var variable in call.Variables)
         {
             start.Environment[variable.Key] = variable.Value;
         }
 
         using var process = Process.Start(start) ?? throw new GateFailure($"cannot start {call.Command}");
-        process.StandardInput.Write(call.Input);
-        process.StandardInput.Close();
+        var input = Send(process.StandardInput, call.Input);
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEndAsync();
         var limit = call.TimeoutSeconds > 0 ? (int)(call.TimeoutSeconds * MillisecondsPerSecond) : Timeout.Infinite;
@@ -66,6 +68,26 @@ internal static class Processes
             return new ProcessResult(TimedOut, "", $"{call.Command} was stopped after {call.TimeoutSeconds:0} s");
         }
 
-        return new ProcessResult(process.ExitCode, output.Result, error.Result);
+        return input.Result.Length == 0
+            ? new ProcessResult(process.ExitCode, output.Result, error.Result)
+            : new ProcessResult(InputFailed, output.Result, $"cannot send input to {call.Command}: {input.Result}. {error.Result}");
+    }
+
+    /// <summary>A command may close stdin early. Report the failed delivery to the caller, even if the command exits zero.</summary>
+    private static async Task<string> Send(StreamWriter writer, string input)
+    {
+        try
+        {
+            await using (writer)
+            {
+                await writer.WriteAsync(input);
+            }
+
+            return "";
+        }
+        catch (IOException failure)
+        {
+            return failure.Message;
+        }
     }
 }

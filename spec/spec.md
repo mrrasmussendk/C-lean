@@ -239,6 +239,8 @@ Every change carries a `changes/<id>.yaml` record, written and approved before i
 
 - **Reason:** exactly one, from a fixed taxonomy (feature, fix, refactor, dependency, performance, compliance), plus the actor who asked for it.
 - **Architecture delta:** edges added and edges removed (C2).
+- **Acceptance criteria** may be sentences or entries with a unique `id`, a `description` and `verification.type` of `human` or `test`. A test requires a command. All of these fields participate in the approval digest. Sentence-only records keep their prior digest. The full check and the rules stage run each approved test once. A missing command executable, a nonzero exit or a 120-second timeout blocks. Human items are reported for review.
+- **Verified approvals** are optional. If configured, the full check and the rules stage require a clean checkout and live GitHub reviews of the exact PR head. The reviewer policy at the target tip takes precedence over the proposal. The named approver and enough distinct eligible accounts must approve. See the [review policy](../docs/workflow.md#verified-github-approvals).
 - **Declared test changes:** existing tests the change will modify or delete, each with a reason (HD03).
 - A change that needs two reasons is two changes. The core rejects a record with more than one.
 - Approval is recorded by someone other than the implementer. The implementer cannot edit the record after approval.
@@ -249,8 +251,8 @@ Every change carries a `changes/<id>.yaml` record, written and approved before i
 
 The model is `architecture.yaml` in the repo: components, a mapping from code to components, the allowed edges between them, and which components are effect components and boundaries.
 
-- **Closed world:** every production type is assigned to the first matching component in model order. Put specific path patterns before catch-all components. An unmapped type blocks.
-- **Observed delta:** the dependency graph at head minus the graph at base, from the native extractors.
+- **Closed world:** every production module and type is assigned to the first matching component in model order. Put specific path patterns before catch-all components. An unmapped module or type blocks.
+- **Observed delta:** compare the sets of production component edges at head and at the merge base. Resolved local imports count even when no function is called. Multiple dependencies between the same two components in the same direction count once. See the [native contract](native-contract.md) for resolution limits.
 - **Check:** observed delta must equal the declared delta. An undeclared edge blocks. A declared edge that the change never adds also blocks, so the model cannot drift ahead of the code.
 - **Order:** the commit that changes `architecture.yaml` and the change record precedes every implementation commit in the change.
 
@@ -310,7 +312,7 @@ A native package talks to the core only through the six files below, written to 
 | Artefact | Format | Content |
 | --- | --- | --- |
 | Findings | SARIF 2.1.0 | One result per violation, rule ID from this spec, message in the diagnostic format below |
-| Dependency graph | `graph.json` (schema in this spec) | Nodes: symbol ID, kind, component. Edges: from, to, kind (call, construct, inherit, type reference) |
+| Dependency graph | `graph.json` (schema in this spec) | Nodes: symbol ID, kind, component. Edges: from, to, kind (call, construct, inherit, type reference, import) |
 | Function units | `units.json` (schema in this spec) | Symbol ID, file, line span, SLOC, normalized hash, statement-sequence hashes |
 | Mutation results | Stryker mutation testing report schema | Per mutant: location, status, and which tests cover and kill it |
 | Traces | OpenTelemetry spans (OTLP file export) | Attribute `gate.component` on every span |

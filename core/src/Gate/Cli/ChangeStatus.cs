@@ -26,19 +26,30 @@ internal static class ChangeStatus
         Surroundings.Print(waiting.Count > 0
             ? "`c-lean change show <id>` prints a record; `c-lean change approve <id>` approves it, by someone who is not an implementer."
             : "`c-lean change new <id>` starts a record. An implementer may propose one; a human approves it.");
+        ReviewNotice(config);
         return C6Hardening.Passed;
     }
 
     public static int Show(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
+        var config = InputReader.Config(root);
         var record = Existing(root, ChangeCommands.Id(words));
-        foreach (var line in Summary(record).Append($"  status      {C1ChangeRecord.Status(InputReader.Config(root), record)}"))
+        foreach (var line in Summary(record).Append($"  status      {C1ChangeRecord.Status(config, record)}"))
         {
             Surroundings.Print(line);
         }
 
+        ReviewNotice(config);
         return C6Hardening.Passed;
+    }
+
+    public static void ReviewNotice(Config config)
+    {
+        if (config.Approvals is not null)
+        {
+            Surroundings.Print("These approvals cover proposals. The gate also verifies GitHub reviews of the final PR commit.");
+        }
     }
 
     /// <summary>The record of a change id, or a failure that says how to start one.</summary>
@@ -54,7 +65,7 @@ internal static class ChangeStatus
         record.Path,
         $"  reason      {string.Join(", ", record.Reasons.DefaultIfEmpty("none"))}",
         $"  actor       {(record.Actor.Length > 0 ? record.Actor : "none")}",
-        .. Listed("must do", record.Acceptance),
+        .. Listed("must do", record.Acceptance.Select(C1ChangeRecord.Describe)),
         .. Listed("adds edge", record.Delta.Add.Select(Edge)),
         .. Listed("drops edge", record.Delta.Remove.Select(Edge)),
         .. Listed("edits test", record.DeclaredTests.Except(record.DeletedTests)),

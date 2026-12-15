@@ -12,7 +12,13 @@ internal static class Templates
         reason: feature
         # Who asked for the change.
         actor:
-        # What the change must do, in sentences a reviewer can check: behaviour, limits, features that must remain.
+        # Write sentences for a reviewer or replace [] with items like these.
+        #   - id: total
+        #     description: The invoice includes sales tax
+        #     verification: {type: test, command: tools/verify-invoice}
+        #   - id: layout
+        #     description: The printed total is easy to find
+        #     verification: {type: human}
         acceptance: []
         delta:
           add: []
@@ -27,6 +33,11 @@ internal static class Templates
         spec: 1.0
         languages: [{languages}]
         implementers: [agent-bot]
+        # Optional verified GitHub PR reviews. Use github.com logins and protect the target branch.
+        # approvals:
+        #   repository: owner/project
+        #   reviewers: [alice, bob]
+        #   required: 1
         paths:
           tests: ["**/tests/**", "**/*.Tests/**", "**/*Tests.cs", "**/*.test.ts", "**/*.spec.ts", "**/test_*.py", "**/*_test.py"]
           generated: ["**/generated/**", "**/*.g.cs", "**/*.generated.*"]
@@ -60,38 +71,6 @@ internal static class Templates
           - "**/.eslintrc*"
           - "**/eslint.config.*"
           - "**/Directory.Build.props"
-
-        """;
-
-    public const string Workflow = """
-        name: gate
-        on: [pull_request]
-        jobs:
-          gate:
-            runs-on: ubuntu-latest
-            steps:
-              - uses: actions/checkout@v4
-                with:
-                  fetch-depth: 0
-              # Installs the gate and puts it on the PATH. Pin a tag instead of main once there is one.
-              - uses: mrrasmussendk/C-lean@main
-                with:
-                  languages: "{languages}"
-              # Hooks give fast feedback only. This job is the gate: exit codes 1, 2 and 3 all fail it.
-              - run: c-lean doctor
-              - run: c-lean check --base "origin/${{ github.base_ref }}"
-
-        """;
-
-    public const string Owners = """
-        # Protected paths of the gate. Name a human owner for each so the implementer cannot merge an edit.
-        # /gate.yaml          <owner>
-        # /.c-leanignore      <owner>
-        # /architecture.yaml  <owner>
-        # /gate.lock          <owner>
-        # /.gate/             <owner>
-        # /changes/           <owner>
-        # /.github/           <owner>
 
         """;
 

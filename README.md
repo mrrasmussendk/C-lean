@@ -81,8 +81,11 @@ c-lean check --file src/invoices.py     # fast feedback while editing
 c-lean check --base origin/main         # complete merge decision
 ```
 
-An implementer may propose a change; approval and protected policy belong to a human.
-See the [workflow](docs/workflow.md) for approval ordering, test commands, and hooks.
+The [change record](docs/workflow.md#executable-acceptance-criteria) can pair each
+requirement with a test command or a review by a person. The architecture check
+compares promised and actual dependency changes, including resolved local imports
+in Python, TypeScript and C#. Teams can also [require GitHub reviews](docs/workflow.md#verified-github-approvals)
+of the exact pull request commit before the full gate runs.
 
 ## Choose the right check
 
@@ -135,10 +138,9 @@ their satisfiability. File a conflict when the task and policy cannot both be me
 dotnet build core -c Release
 (cd packages/typescript && npm ci && npm run build)
 # Use Python 3.13+ with PyYAML installed for the harness and Python adapter.
+PYTHONPATH=harness python3 -m unittest discover -s harness/checks -p 'check_*.py'
 harness/bin/gate-corpus core
-python3 core/checks/check_fitness.py
-python3 core/checks/check_cli.py
-python3 core/checks/check_extensions.py
+python3 -m unittest discover -s core/checks -p 'check_*.py'
 python3 tools/check_rule_consistency.py
 harness/bin/gate-corpus python
 harness/bin/gate-corpus typescript

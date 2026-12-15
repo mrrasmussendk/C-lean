@@ -1,7 +1,9 @@
 name: gate
 on:
   push:
+    tags-ignore: ['v*'] # The release workflow calls this workflow for these tags.
   pull_request:
+  workflow_call:
 jobs:
   conformance:
     runs-on: ubuntu-latest
@@ -21,6 +23,7 @@ jobs:
       - run: npm ci && npm run build
         working-directory: packages/typescript
       # The contract suite, then each native package against the conformance corpus.
+      - run: PYTHONPATH=harness python3 -m unittest discover -s harness/checks -p 'check_*.py'
       - run: harness/bin/gate-corpus core
       - run: python3 -m unittest discover -s core/checks -p 'check_*.py'
       - run: dotnet run --project core/checks/Properties.Tests -c Release
@@ -31,19 +34,24 @@ jobs:
       - run: harness/bin/gate-corpus csharp
       # Each package's mutant generator, tracing instrumenter and test runner.
       - run: python3 packages/python/checks/check_mutants.py
+      - run: python3 packages/python/checks/check_modules.py
       - run: python3 packages/python/checks/check_instrument.py
       - run: python3 packages/python/checks/check_unittest.py
       - run: python3 packages/python/checks/check_switch.py
       - run: node packages/typescript/checks/mutants.mjs
+      - run: node packages/typescript/checks/modules.mjs
       - run: node packages/typescript/checks/instrument.mjs
       - run: node packages/typescript/checks/switch.mjs
       - run: packages/csharp/checks/mutants-check
+      - run: packages/csharp/checks/import-check
       - run: packages/csharp/checks/instrument-check
       - run: packages/csharp/checks/switch-check
       # The gate obeys the gate: every part analyzed by its own language's package.
       - run: tools/selfhost
 
   standalone-python:
+    # Release builds already exercise this smoke test on every platform.
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

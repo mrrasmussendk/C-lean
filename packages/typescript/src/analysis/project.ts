@@ -6,7 +6,7 @@ import type { Compilation, Inputs, PackageName } from "../model/inputs";
 import type { Project, SourceUnit } from "../model/project";
 import { effectUses } from "./effects";
 import { matchesAny } from "./glob";
-import { SOURCE_EXTENSION } from "./naming";
+import { moduleId, SOURCE_EXTENSION } from "./naming";
 import { parseArchitecture, parseConfig, parseGlossary } from "./settings";
 import { suppressionsOf } from "./suppressions";
 import { descendants } from "./syntax";
@@ -62,6 +62,7 @@ function sourceUnits(build: Build, relative: string): SourceUnit[] {
   const component = build.components.find((candidate) => matchesAny(candidate.paths, relative));
   return [{
     path: relative,
+    moduleId: moduleId(facts),
     source,
     test,
     component: component?.name ?? "",

@@ -14,7 +14,7 @@ internal static class MintCommand
 
     public static int Run(IReadOnlyList<string> arguments)
     {
-        var input = CheckCommand.Collect(arguments);
+        var input = CheckCommand.Collect([.. arguments, "--stage", "judge"]);
         var judge = input.Config.Judge;
         var missing = Missing(judge);
         if (missing.Length > 0)

@@ -1,4 +1,7 @@
 nodes:
+- id: python:orders:orders
+  kind: module
+  component: app
 - id: python:orders:orders.Order
   kind: type
   component: app

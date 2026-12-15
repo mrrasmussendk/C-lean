@@ -183,6 +183,18 @@ class TheoryChecks(unittest.TestCase):
         self.write("tools/second", "#!/bin/sh\necho 4\nexit 1\n")
         self.invoke("contracts", "test", expected=1)
 
+    def test_closed_contract_input_cannot_pass_with_an_expected_output(self):
+        # A request larger than the pipe buffer guarantees the write cannot finish.
+        op = operation()
+        op["parameters"][0]["domain"] = domain(type="string")
+        op["examples"][0]["arguments"] = ["x" * (2 ** 20)]
+        self.api([], [op])
+        self.write(".gate/contracts.yaml", "implementations: {early: tools/early}\n")
+        self.write("tools/early", "#!/bin/sh\nexec 0<&-\necho 4\n")
+        (self.root / "tools/early").chmod(0o755)
+        result = self.invoke("contracts", "test", expected=1)
+        self.assertIn("cannot send input", result)
+
     def test_shared_contract_validation_and_stage_isolation(self):
         self.api([], [operation()])
         self.write(".gate/contracts.yaml", "implementations: {test: missing-program}\n")

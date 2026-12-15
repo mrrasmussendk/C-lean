@@ -1,15 +1,25 @@
 """Where things are in the repository. Pure path arithmetic."""
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from gate_corpus.model import Case
 
 
+def path_segment(value: str) -> str:
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", value):
+        raise ValueError(f"invalid corpus path component {value!r}")
+    return value
+
+
 @dataclass(frozen=True)
 class Layout:
     repository: Path
     language: str
+
+    def __post_init__(self) -> None:
+        path_segment(self.language)
 
     @property
     def cases(self) -> Path:
@@ -32,7 +42,5 @@ class Layout:
         return self.repository / "spec" / "rules.yaml"
 
     def fixture(self, case: Case) -> Path:
-        return self.repository / "corpus" / "fixtures" / self.language / case.suite / case.case_id
-
-    def out(self, case: Case) -> Path:
-        return self.repository / ".gate" / "corpus-out" / self.language / case.suite / case.case_id
+        root = self.repository / "corpus" / "fixtures" / self.language
+        return root / path_segment(case.suite) / path_segment(case.case_id)

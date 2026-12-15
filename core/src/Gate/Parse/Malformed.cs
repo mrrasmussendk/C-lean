@@ -27,7 +27,7 @@ internal static class Malformed
         message.Split(" LineNumber:")[0].Split(" Line ")[0].TrimEnd(' ', '.');
 
     /// <summary>What is wrong with a gate.yaml that parses, each as `line: reason`.</summary>
-    public static IReadOnlyList<string> Config(string text)
+    public static IReadOnlyList<string> Config(string text, IReadOnlySet<string> customIds)
     {
         var root = Yaml.Root(text);
         var languages = Yaml.Texts(root, "languages");
@@ -38,7 +38,7 @@ internal static class Malformed
         var missing = new[] { "spec", "languages", "implementers", "protected" }
             .Where(key => Yaml.Texts(root, key).Count == 0)
             .Select(key => $"1: `{key}` is missing or empty. Add it; `c-lean init` writes a complete example.");
-        return [.. missing, .. unknown, .. ExtensionShapes(Yaml.Map(root, "packages")), .. ExtensionProblems(config), .. TestProblems(Yaml.Map(root, "tests")), .. RuleProblems(Yaml.Map(root, "rules"))];
+        return [.. missing, .. unknown, .. ExtensionShapes(Yaml.Map(root, "packages")), .. ExtensionProblems(config), .. TestProblems(Yaml.Map(root, "tests")), .. RuleProblems(Yaml.Map(root, "rules"), customIds)];
     }
 
     private static IEnumerable<string> ExtensionShapes(YamlMappingNode packages) =>
@@ -85,9 +85,23 @@ internal static class Malformed
         new[] { "redundancy", "missing_report" }.Where(key => Yaml.Keys(tests).Contains(key) && !RuleText.Severities.Contains(Yaml.Text(tests, key)))
             .Select(key => $"1: tests.{key} must be block, warn, report or off.");
 
-    private static IEnumerable<string> RuleProblems(YamlMappingNode rules) =>
-        Yaml.Keys(rules).Where(id => Yaml.Keys(Yaml.Map(rules, id)).Contains("severity") && !RuleText.Severities.Contains(Yaml.Text(Yaml.Map(rules, id), "severity")))
-            .Select(id => $"1: rules.{id}.severity must be block, warn, report or off.");
+    private static IEnumerable<string> RuleProblems(YamlMappingNode rules, IReadOnlySet<string> customIds)
+    {
+        var registered = RuleTable.Entries.Select(entry => entry.Id)
+            .Concat(customIds.Where(id => Regex.IsMatch(id, RuleText.IdForm))).ToHashSet();
+        foreach (var id in Yaml.Keys(rules))
+        {
+            var setting = Yaml.Map(rules, id);
+            if (!registered.Contains(id))
+            {
+                yield return $"{Line(rules, id)}: rules.{id} must name a registered rule. Remove this entry and run `c-lean rules` for the available IDs. Contracts C1 through C6 cannot be configured here.";
+            }
+            else if (Yaml.Keys(setting).Contains("severity") && !RuleText.Severities.Contains(Yaml.Text(setting, "severity")))
+            {
+                yield return $"{Line(setting, "severity")}: rules.{id}.severity must be block, warn, report or off.";
+            }
+        }
+    }
 
     private static IEnumerable<string> ComponentProblems(YamlMappingNode component)
     {

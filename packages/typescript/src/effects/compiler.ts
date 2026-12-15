@@ -2,6 +2,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as ts from "typescript";
+import { specifiers } from "../analysis/imports";
 import { failure } from "../model/failure";
 import type { Compilation } from "../model/inputs";
 
@@ -25,15 +26,38 @@ export function compile(root: string, sources: readonly string[]): Compilation {
   const configPresent = fs.existsSync(configPath);
   const options = configPresent ? configuredOptions(root, configPath) : DEFAULT_OPTIONS;
   const rootNames = sources.map((source) => path.join(root, source));
+  const program = ts.createProgram({ rootNames, options: { ...options, ...FORCED_OPTIONS } });
   return {
-    program: ts.createProgram({ rootNames, options: { ...options, ...FORCED_OPTIONS } }),
+    program,
     facts: {
+      imports: resolveImports(program),
       configPresent,
       strictNullChecks: options.strictNullChecks ?? options.strict ?? false,
       configFirstLine: configPresent ? fs.readFileSync(configPath, "utf8").split("\n")[0] : "",
       importExtension: importExtensionOf(options),
     },
   };
+}
+
+/** Use the project's module resolver, including paths, package exports and the mode of each import. */
+function resolveImports(program: ts.Program): Map<ts.SourceFile, ts.SourceFile[]> {
+  const options = program.getCompilerOptions();
+  const cache = ts.createModuleResolutionCache(program.getCurrentDirectory(),
+    (name) => ts.sys.useCaseSensitiveFileNames ? name : name.toLowerCase(), options);
+  const checker = program.getTypeChecker();
+  const imports = new Map<ts.SourceFile, ts.SourceFile[]>();
+  for (const name of program.getRootFileNames()) {
+    const source = program.getSourceFile(name);
+    if (!source) continue;
+    const targets = specifiers(source, checker).flatMap((literal) => {
+      const mode = program.getModeForUsageLocation(source, literal);
+      const resolved = ts.resolveModuleName(literal.text, name, options, ts.sys, cache, undefined, mode).resolvedModule;
+      const target = resolved && program.getSourceFile(resolved.resolvedFileName);
+      return target ? [target] : [];
+    });
+    imports.set(source, targets);
+  }
+  return imports;
 }
 
 /** `.ts` when the project imports TypeScript files by their own name, `.js` under Node's ESM resolution, else none. */

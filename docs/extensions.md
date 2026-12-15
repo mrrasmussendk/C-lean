@@ -219,8 +219,9 @@ What else holds:
 
 ## Opting out of a rule
 
-Every rule can be switched off on its own in `gate.yaml`, next to the limit and severity
-it can already be given:
+The `rules` keys in `gate.yaml` must identify built-in rules or repository rules
+registered under `.gate/rules/`. An unknown ID or a contract ID such as `C4.failing`
+is a configuration error (exit 2). To switch off a rule, set its severity to `off`.
 
 ```yaml
 rules:

@@ -1,4 +1,6 @@
 nodes:
+  - {id: 'csharp:g2-construct-and-inherit:./Shop.cs', kind: module, component: app}
+  - {id: 'csharp:g2-construct-and-inherit:./boundary/Gateway.cs', kind: module, component: boundary}
   - {id: 'csharp:g2-construct-and-inherit:Fixture.Shop', kind: type, component: app}
   - {id: 'csharp:g2-construct-and-inherit:Fixture.Shop.Open()', kind: function, component: app}
   - {id: 'csharp:g2-construct-and-inherit:Fixture.IGateway', kind: abstraction, component: boundary}

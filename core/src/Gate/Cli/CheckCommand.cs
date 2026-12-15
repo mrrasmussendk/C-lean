@@ -39,21 +39,32 @@ internal static class CheckCommand
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         var stage = Options.Value(arguments, "--stage", Stages.All);
+        var config = InputReader.Config(root);
         if (Options.Has(arguments, "--offline"))
         {
+            if (stage is Stages.All or "rules" && config.Approvals is not null)
+            {
+                throw new GateFailure("Verified approvals require an online GitHub review check. Run without --offline.");
+            }
+
             return Input(root, InputReader.OfflineChange(root), "", stage);
         }
 
-        var config = InputReader.Config(root);
-        var mergeBase = GitChange.MergeBase(root, Options.Value(arguments, "--base", "origin/main"));
+        var baseRef = Options.Value(arguments, "--base", "origin/main");
+        var mergeBase = GitChange.MergeBase(root, baseRef);
         var change = GitChange.Read(root, mergeBase) with { History = History(root, mergeBase) };
+        var reviewed = stage is Stages.All or "rules" ? GitHubReviews.Require(root, baseRef, change, config) : null;
+
         var trees = (Base: GitChange.Tree(root, "base", mergeBase), Head: GitChange.Tree(root, "head", "HEAD"));
         var before = Task.Run(() => AnalyzeBase(new Bench(root, trees.Base, Path.Combine(root, Layout.BaseOut)), config));
         NativeRunner.AnalyzeHead(root, config);
         var head = SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages);
         TestBench.RunHead(new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut)), config, new MutationScope(change.Lines, head));
         before.GetAwaiter().GetResult();
-        return Input(root, change, trees.Base, stage);
+        GitHubReviews.CheckRevision(root, reviewed);
+        var input = Input(root, change, trees.Base, stage);
+        GitHubReviews.CheckRevision(root, reviewed);
+        return input;
     }
 
     /// <summary>Collect repository extensions only for the stages that consume them.</summary>
@@ -62,6 +73,7 @@ internal static class CheckCommand
         var input = InputReader.Read(root, change);
         return input with
         {
+            Acceptance = stage is Stages.All or "rules" ? AcceptanceFiles.Evidence(root, input) : [],
             Behavior = stage is Stages.All or "contracts" ? ContractFiles.Evidence(root) : [],
             Policies = stage is Stages.All or "policy" ? FitnessFiles.Load(root) : [],
             Api = stage is Stages.All or "compatibility" ? ApiFiles.Read(root, baseTree) : new([], []),

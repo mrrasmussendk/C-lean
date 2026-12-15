@@ -37,5 +37,7 @@ internal sealed record CheckInput(Config Config, Architecture Architecture, Chan
 
     public IReadOnlyList<Finding> Behavior { get; init; } = [];
 
+    public IReadOnlyList<Finding> Acceptance { get; init; } = [];
+
     public ApiRevision Api { get; init; } = new([], []);
 }

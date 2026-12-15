@@ -28,11 +28,13 @@ internal static class InterchangeText
     public static IReadOnlyList<Unit> Units(string json) =>
         Json.Items(Root(json), "units").Select(Unit).ToList();
 
-    public static IReadOnlyList<Span> Spans(string otlp) =>
+    /// <summary>Native reports omit traceId and form one trace per file.</summary>
+    public static IReadOnlyList<Trace> Traces(string otlp) =>
         Json.Items(Root(otlp), "resourceSpans")
             .SelectMany(resource => Json.Items(resource, "scopeSpans"))
             .SelectMany(scope => Json.Items(scope, "spans"))
-            .Select(Span).ToList();
+            .GroupBy(span => Json.Text(span, "traceId"))
+            .Select(group => new Trace(group.Select(Span).ToList())).ToList();
 
     public static IReadOnlyList<TestRun> Tests(string junit) =>
         junit.Length == 0 ? [] : Results(XDocument.Parse(junit));

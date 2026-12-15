@@ -1,4 +1,5 @@
 nodes:
+  - {id: 'csharp:g4-generics:./Catalog.cs', kind: module, component: app}
   - {id: 'csharp:g4-generics:Fixture.Item', kind: type, component: app}
   - {id: 'csharp:g4-generics:Fixture.Catalog', kind: type, component: app}
   - {id: 'csharp:g4-generics:Fixture.Catalog.Filter(System.Collections.Generic.List<Fixture.Item>)', kind: function, component: app}

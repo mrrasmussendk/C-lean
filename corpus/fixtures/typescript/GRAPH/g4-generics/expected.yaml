@@ -1,4 +1,5 @@
 nodes:
+  - {id: "typescript:-:catalog", kind: module, component: app}
   - {id: "typescript:-:catalog.Item", kind: abstraction, component: app}
   - {id: "typescript:-:catalog.byName(Array<Item>)", kind: function, component: app}
   - {id: "typescript:-:catalog.byName.<lambda>1(?)", kind: function, component: app}

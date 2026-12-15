@@ -102,6 +102,7 @@ def _outcomes(recorder: Recorder) -> list[Outcome]:
     """Every test that ran or failed, in the order it started; skipped tests are left out."""
     failed = {test.id(): (FAILURE, detail) for test, detail in recorder.failures}
     failed |= {test.id(): (ERROR, detail) for test, detail in recorder.errors}
+    failed |= {test.id(): (FAILURE, "Unexpected success") for test in recorder.unexpectedSuccesses}
     skipped = {test.id() for test, _ in recorder.skipped}
     names = [name for name in dict.fromkeys([*recorder.seconds, *failed]) if name not in skipped]
     return [Outcome(name, recorder.seconds.get(name, 0.0), *failed.get(name, ("", ""))) for name in names]

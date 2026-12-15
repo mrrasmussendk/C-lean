@@ -90,9 +90,13 @@ export interface Module {
 /** The extensions of TypeScript sources: `.ts`, `.tsx`, and `.mts` and `.cts` for a fixed module format. */
 export const SOURCE_EXTENSION = /\.(?:[cm]?ts|tsx)$/;
 
-export function typeId(module: Module, qualified: string): string {
+export function moduleId(module: Module): string {
   const modulePath = module.path.replace(SOURCE_EXTENSION, "");
-  return `${LANGUAGE}:${module.packageName}:${modulePath}.${qualified}`;
+  return `${LANGUAGE}:${module.packageName}:${modulePath}`;
+}
+
+export function typeId(module: Module, qualified: string): string {
+  return `${moduleId(module)}.${qualified}`;
 }
 
 /**

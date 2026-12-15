@@ -83,7 +83,9 @@ still collect shared native evidence, which may run tests and mutation work. A s
 passing says nothing about stages you omitted. Keep `c-lean check` without `--stage`
 in CI.
 
-Offline checks still run command rules, fitness commands and shared contract examples for their selected stages.
+Offline checks still run approved acceptance commands, command rules, fitness commands
+and shared contract examples for their selected stages. With [verified GitHub approvals](workflow.md#verified-github-approvals)
+enabled, the full check and the rules stage require a live review lookup and reject `--offline`.
 API compatibility requires `.gate/base/api.json` when the head declares an API.
 See [evidence-backed checks](theory.md) for each new stage and its limits.
 They cannot judge fitness ratchets without a base checkout. `c-lean fitness` likewise

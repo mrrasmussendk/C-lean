@@ -22,7 +22,7 @@ internal static class InitCommand
 
         var config = Templates.Config.Replace("{languages}", string.Join(", ", languages)).Replace("{packages}", Packages(root, languages)).Replace("{rules}", RuleCatalogue.Yaml());
         WriteMissing(root, Layout.Config, config);
-        WriteMissing(root, ".github/workflows/gate.yml", Templates.Workflow.Replace("{languages}", string.Join(",", languages.Where(LanguageFiles.BuiltIn.ContainsKey).DefaultIfEmpty("none"))));
+        WriteMissing(root, ".github/workflows/gate.yml", GitHubTemplates.Workflow.Replace("{languages}", string.Join(",", languages.Where(LanguageFiles.BuiltIn.ContainsKey).DefaultIfEmpty("none"))));
         WriteFixedFiles(root);
         MakeStrict(root, tree);
         if (!Files.Exists(Path.Combine(root, Layout.Architecture)))
@@ -47,7 +47,7 @@ internal static class InitCommand
     /// <summary>The files whose text does not depend on the repository: the owners, the hooks and the ignore lists.</summary>
     private static void WriteFixedFiles(string root)
     {
-        WriteMissing(root, ".github/CODEOWNERS", Templates.Owners);
+        WriteMissing(root, ".github/CODEOWNERS", GitHubTemplates.Owners);
         WriteMissing(root, ".claude/settings.json", Templates.Hooks);
         WriteMissing(root, ".opencode/plugins/c-lean.js", Templates.OpenCodePlugin);
         WriteMissing(root, ".gate/.gitignore", Templates.Ignored);

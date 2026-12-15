@@ -26,6 +26,8 @@ internal sealed record Config(
 
     public required JudgeSettings Judge { get; init; }
 
+    public ReviewPolicy? Approvals { get; init; }
+
     public required IReadOnlyDictionary<string, string> Commands { get; init; }
 
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Extensions { get; init; } =

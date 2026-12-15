@@ -16,9 +16,30 @@ internal static class ChangeText
             Delta = new Delta(ConfigText.Edges(delta, "add"), ConfigText.Edges(delta, "remove")),
             DeclaredTests = TestNames(tests, "modify").Concat(TestNames(tests, "delete")).ToList(),
             DeletedTests = TestNames(tests, "delete"),
-            Acceptance = Yaml.Texts(root, "acceptance"),
+            Acceptance = AcceptanceText.Criteria(root),
             Approval = Approval(Yaml.Map(root, "approval")),
         };
+    }
+
+    /// <summary>Replace only the approval, even when later fields contain criteria or tests.</summary>
+    public static string Proposal(string text)
+    {
+        var root = Yaml.Root(text);
+        if (root.Style == YamlDotNet.Core.Events.MappingStyle.Flow)
+        {
+            throw new YamlDotNet.Core.YamlException("use a block mapping for the change record before approving");
+        }
+
+        var keys = root.Children.Keys.ToList();
+        var index = keys.FindIndex(key => key is YamlScalarNode { Value: "approval" });
+        if (index < 0)
+        {
+            return text.TrimEnd();
+        }
+
+        var start = (int)keys[index].Start.Index;
+        var end = index + 1 < keys.Count ? (int)keys[index + 1].Start.Index : text.Length;
+        return text.Remove(start, end - start).TrimEnd();
     }
 
     public static ChangeSet ChangeSet(string text)
@@ -45,7 +66,7 @@ internal static class ChangeText
         Yaml.Maps(tests, key).Select(entry => Yaml.Text(entry, "test")).ToList();
 
     private static Approval? Approval(YamlMappingNode map) =>
-        Yaml.Text(map, "approver").Length == 0
+        string.IsNullOrWhiteSpace(Yaml.Text(map, "approver"))
             ? null
             : new Approval(Yaml.Text(map, "approver"), Yaml.Text(map, "at"), Yaml.Text(map, "digest"));
 

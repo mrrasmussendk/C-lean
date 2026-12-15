@@ -50,7 +50,7 @@ internal static class TestSelection
     {
         var ids = graph.Nodes.Select(node => node.Id).ToHashSet();
         return !graph.CallsComplete ? "call graph completeness is not established (dynamic dispatch, callbacks or external code may be unresolved)"
-            : graph.Nodes.Any(node => node.Id.Length == 0) || graph.Edges.Any(edge => edge.Kind is not ("call" or "construct" or "inherit" or "type_reference")) ? "invalid graph identifiers or dependency kind"
+            : graph.Nodes.Any(node => node.Id.Length == 0) || graph.Edges.Any(edge => edge.Kind is not ("call" or "construct" or "inherit" or "type_reference" or "import")) ? "invalid graph identifiers or dependency kind"
             : ids.Count != graph.Nodes.Count ? "duplicate symbol IDs"
             : graph.Edges.Any(edge => !ids.Contains(edge.From) || !ids.Contains(edge.To)) ? "unresolved dependency endpoint"
             : "";

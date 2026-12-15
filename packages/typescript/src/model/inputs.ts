@@ -40,6 +40,8 @@ export interface Inputs {
 }
 
 export interface CompilerFacts {
+  /** Resolved file dependencies, before generated and excluded files are filtered out. */
+  imports: ReadonlyMap<ts.SourceFile, readonly ts.SourceFile[]>;
   configPresent: boolean;
   strictNullChecks: boolean;
   configFirstLine: string;

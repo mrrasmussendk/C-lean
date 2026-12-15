@@ -1,10 +1,16 @@
 using Gate.Cli;
+using Gate.Collect;
 using Gate.Contracts;
 using Gate.Effects;
 
 try
 {
     return Commands.Run(args);
+}
+catch (ReviewDenied failure)
+{
+    Surroundings.PrintError($"block C1.review {failure.Message}");
+    return C6Hardening.Blocked;
 }
 catch (GateFailure failure)
 {

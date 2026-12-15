@@ -1,4 +1,4 @@
-/** Extracts the dependency graph: nodes for functions and types, edges resolved by the type checker. */
+/** Extracts dependencies between modules, functions and types in the analyzed project. */
 import * as ts from "typescript";
 import type { Project, SourceUnit } from "../model/project";
 import { ancestors, descendants } from "./syntax";
@@ -47,14 +47,44 @@ export function graphOf(project: Project): Graph {
     functions: new Map(project.files.flatMap((unit) => unit.functions.map((fn) => [fn.node, fn.id] as const))),
     types: new Map(project.files.flatMap((unit) => unit.types.map((type) => [type.node, type.id] as const))),
   };
-  const edges = project.files.flatMap((unit) => descendants(unit.source).flatMap((node) => edgesAt(node, index)));
-  const distinct =
-    new Map(edges.filter((edge) => edge.from !== edge.to).map(
-      (edge) => [`${edge.from} ${edge.to} ${edge.kind}`, edge]));
+  const declarations = project.files.flatMap(nodesOf);
+  const modules = moduleNodes(project.files, declarations);
+  const edges = [
+    ...importEdges(project, modules),
+    ...project.files.flatMap((unit) => descendants(unit.source).flatMap((node) => edgesAt(node, index))),
+  ];
+  const distinct = new Map(edges.filter((edge) => edge.from !== edge.to).map(
+    (edge) => [JSON.stringify([edge.from, edge.to, edge.kind]), edge]));
   return {
-    nodes: project.files.flatMap(nodesOf).sort((left, right) => compare(left.id, right.id)),
-    edges: [...distinct.keys()].sort(compare).flatMap((key) => distinct.get(key) ?? []),
+    nodes: [...declarations, ...modules.values()].sort((left, right) => compare(left.id, right.id)),
+    edges: [...distinct.values()].sort((left, right) =>
+      compare(left.from, right.from) || compare(left.to, right.to) || compare(left.kind, right.kind)),
   };
+}
+
+/** A dotted file name can share an ID with a declaration. Preserve declaration IDs in that case. */
+function moduleNodes(files: readonly SourceUnit[], declarations: GraphNode[]): Map<ts.SourceFile, GraphNode> {
+  const taken = new Set(declarations.map((node) => node.id));
+  const modules = new Map<ts.SourceFile, GraphNode>();
+  for (const file of files) {
+    let id = file.moduleId;
+    for (let count = 1; taken.has(id);) id = `${file.moduleId}#${++count}`;
+    taken.add(id);
+    modules.set(file.source, {
+      id, kind: "module", component: file.component, file: file.path, line: 1, test: file.test,
+      public: true, effect: false,
+    });
+  }
+  return modules;
+}
+
+/** Both endpoints must be analyzed sources. This also excludes generated files, dependencies and declarations. */
+function importEdges(project: Project, modules: ReadonlyMap<ts.SourceFile, GraphNode>): GraphEdge[] {
+  return [...modules].flatMap(([source, node]) =>
+    (project.compiler.imports.get(source) ?? []).flatMap((target) => {
+      const imported = modules.get(target);
+      return imported ? [{ from: node.id, to: imported.id, kind: "import" }] : [];
+    }));
 }
 
 function compare(left: string, right: string): number {

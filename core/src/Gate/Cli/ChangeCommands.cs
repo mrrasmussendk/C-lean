@@ -28,23 +28,35 @@ internal static class ChangeCommands
     public static int Approve(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
-        var approver = GitChange.UserName(root);
-        if (InputReader.Config(root).Implementers.Contains(approver))
+        var config = InputReader.Config(root);
+        var approver = config.Approvals is { } policy ? GitHubReviews.Approver(root, policy) : GitChange.UserName(root);
+        if (config.Implementers.Contains(approver))
         {
             Surroundings.PrintError($"c-lean: approval refused: git user.name is '{approver}', which gate.yaml lists under `implementers`. An implementer proposes a change record; someone else approves it. Commit the record without an approval and ask a human to run `c-lean change approve {Id(words)}`.");
             return C6Hardening.Blocked;
         }
 
-        var path = ChangeStatus.Existing(root, Id(words)).Path;
-        var body = Files.Read(path).Split(ApprovalKey)[0].TrimEnd();
-        var record = ChangeText.Record(path, body);
-        Files.Write(path, $"{body}{ApprovalKey}\n  approver: {approver}\n  at: {Surroundings.Today()}\n  digest: {C1ChangeRecord.Digest(record)}\n");
+        var record = ChangeStatus.Existing(root, Id(words));
+        var approved = Documents.Read(record.Path, text => ApprovedRecord(record, text, approver));
+        Files.Write(record.Path, approved);
         foreach (var line in ChangeStatus.Summary(record).Concat(Guide.AfterApproval(approver, Unmodelled(root, record))))
         {
             Surroundings.Print(line);
         }
 
+        ChangeStatus.ReviewNotice(config);
         return C6Hardening.Passed;
+    }
+
+    private static string ApprovedRecord(ChangeRecord record, string text, string approver)
+    {
+        var body = ChangeText.Proposal(text);
+        var login = approver.Replace("'", "''");
+        var digest = C1ChangeRecord.Digest(record);
+        var approved = $"{body}{ApprovalKey}\n  approver: '{login}'\n  at: {Surroundings.Today()}\n  digest: {digest}\n";
+        var parsed = ChangeText.Record(record.Path, approved);
+        return parsed.Approval?.Approver == approver && parsed.Approval.Digest == digest && C1ChangeRecord.Digest(parsed) == digest
+            ? approved : throw new GateFailure($"Cannot preserve the change record and approval in {record.Path}. Check its YAML and your identity.");
     }
 
     public static int Conflict(IReadOnlyList<string> arguments, IReadOnlyList<string> words)

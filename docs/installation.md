@@ -99,8 +99,9 @@ compiles the core ahead of time, so the resulting executable requires no install
 .NET host or runtime. Normal source development still uses `dotnet build core -c Release`.
 
 `.github/workflows/release.yml` builds and tests all four platform archives. Manual runs
-produce downloadable workflow artifacts; pushing a `v*` tag publishes the tested files
-as release assets. The smoke test hides dotnet, Node and npm, then installs the archive,
+produce downloadable workflow artifacts. A `v*` tag publishes release assets only after
+the tagged commit passes the shared conformance workflow and every platform smoke test.
+The smoke test hides dotnet, Node and npm, then installs the archive,
 initializes a Python project, runs file/full checks, and executes the core contract corpus.
 The ordinary CI workflow also runs the Linux standalone smoke test.
 

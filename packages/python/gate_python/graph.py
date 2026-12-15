@@ -1,15 +1,16 @@
-"""Extracts the dependency graph: a node per type and function, and the edges between them."""
+"""Extracts the dependency graph between local modules, types and functions."""
 
 import ast
 from itertools import chain
 from typing import Any
 
 from gate_python import effect_uses, scopes
-from gate_python.bindings import canonical
-from gate_python.model import CLASS, FUNCTION, Analysis, ClassInfo, Edge, FunctionInfo, Program, Scope
+from gate_python.bindings import canonical, imported_paths
+from gate_python.model import CLASS, FUNCTION, Analysis, ClassInfo, Edge, FunctionInfo, Module, Program, Scope
 from gate_python.privates import is_private
 from gate_python.resolve import qualified_of, target_of
 from gate_python.rule_table import SPEC_VERSION
+from gate_python.symbols import module_symbol
 from gate_python.syntax import body_nodes, decorator_names, parsed_expressions
 
 LANGUAGE = "python"
@@ -20,13 +21,19 @@ CALL = "call"
 CONSTRUCT = "construct"
 INHERIT = "inherit"
 TYPE_REFERENCE = "type_reference"
+IMPORT = "import"
 
 
 def edges_of(program: Program) -> frozenset[Edge]:
     """Edges between nodes under the root, each once and none from a node to itself."""
     from_functions = [edge for function in program.all_functions for edge in _function_edges(function, program)]
     from_types = [edge for info in program.classes.values() for edge in _type_edges(info, program)]
-    return frozenset(edge for edge in [*from_functions, *from_types] if edge.source != edge.target)
+    from_modules = [
+        Edge(module_symbol(module, program), module_symbol(program.modules[target], program), IMPORT)
+        for module in program.modules.values()
+        for target in imported_paths(module, program)
+    ]
+    return frozenset(edge for edge in chain(from_functions, from_types, from_modules) if edge.source != edge.target)
 
 
 def _function_edges(function: FunctionInfo, program: Program) -> list[Edge]:
@@ -97,6 +104,7 @@ def _type_edges(info: ClassInfo, program: Program) -> list[Edge]:
 def document(analysis: Analysis, edges: frozenset[Edge]) -> dict[str, Any]:
     program = analysis.program
     nodes = [
+        *(_module_node(module, program) for module in program.modules.values()),
         *(_type_node(info, program) for info in program.classes.values()),
         *(_function_node(function, program) for function in program.all_functions),
     ]
@@ -113,6 +121,18 @@ def document(analysis: Analysis, edges: frozenset[Edge]) -> dict[str, Any]:
 
 def _edge_order(edge: Edge) -> tuple[str, str, str]:
     return (edge.source, edge.target, edge.kind)
+
+
+def _module_node(module: Module, program: Program) -> dict[str, Any]:
+    return {
+        "id": module_symbol(module, program),
+        "kind": "module",
+        "component": module.component,
+        "file": module.path,
+        "line": 1,
+        "test": module.test,
+        "public": False,
+    }
 
 
 def _type_node(info: ClassInfo, program: Program) -> dict[str, Any]:

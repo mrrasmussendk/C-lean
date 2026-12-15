@@ -1,4 +1,5 @@
 nodes:
+  - {id: "typescript:-:widget", kind: module, component: app}
   - {id: "typescript:-:widget.Widget", kind: type, component: app}
   - {id: "typescript:-:widget.label()", kind: function, component: app}
 edges:

@@ -16,6 +16,7 @@ internal static class ConfigText
         {
             Tests = Tests(Yaml.Map(root, "tests")),
             Judge = Judge(Yaml.Map(root, "judge")),
+            Approvals = ReviewText.Policy(root),
             Commands = Commands(Yaml.Map(root, "packages")),
             Extensions = Extensions(Yaml.Map(root, "packages")),
             Excluded = Yaml.Texts(Yaml.Map(root, "paths"), "excluded"),

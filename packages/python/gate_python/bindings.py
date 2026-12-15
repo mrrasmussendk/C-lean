@@ -9,7 +9,6 @@ from gate_python.syntax import own_nodes
 
 BUILTINS = frozenset(dir(builtins))
 MAX_HOPS = 8
-PACKAGE_PATH = "__init__.py"
 STAR = "*"
 
 
@@ -22,7 +21,9 @@ def bound_names(node: ast.AST, module: Module) -> list[tuple[str, str]]:
         case ast.Import(names=names):
             return [_plain_import(alias) for alias in names]
         case ast.ImportFrom(names=names):
-            return [(alias.asname or alias.name, f"{_origin(node, module)}.{alias.name}") for alias in names]
+            origin = _origin(node, module)
+            prefix = f"{origin}." if origin else ""
+            return [(alias.asname or alias.name, prefix + alias.name) for alias in names]
         case ast.FunctionDef(name=name) | ast.AsyncFunctionDef(name=name) | ast.ClassDef(name=name):
             return [(name, f"{module.name}.{name}")]
         case ast.Name(id=name, ctx=ast.Store()):
@@ -81,11 +82,35 @@ def _plain_import(alias: ast.alias) -> tuple[str, str]:
 def _origin(node: ast.ImportFrom, module: Module) -> str:
     if node.level == 0:
         return node.module or ""
-    package = module.name.split(".")
-    if not module.path.endswith(PACKAGE_PATH):
-        package = package[:-1]
+    package = module.path.split("/")[:-1]
     base = package[: len(package) - (node.level - 1)]
     return ".".join([*base, *([node.module] if node.module else [])])
+
+
+def imported_paths(module: Module, program: Program) -> set[str]:
+    """Files named by static imports in any scope, including unused and side-effect imports."""
+    paths = {path for node in ast.walk(module.tree) for path in _imported(node, module, program)}
+    return paths - {"", module.path}
+
+
+def _imported(node: ast.AST, module: Module, program: Program) -> list[str]:
+    if isinstance(node, ast.Import):
+        return [_module_path(alias.name, program) for alias in node.names]
+    if not isinstance(node, ast.ImportFrom) or node.level > len(module.path.split("/")):
+        return []
+    origin = _origin(node, module)
+    parent = _module_path(origin, program)
+    # A name imported from a package may itself name a submodule. Otherwise the
+    # dependency is on the file exporting it, including for a star import.
+    prefix = f"{origin}." if origin else ""
+    return [_module_path(prefix + alias.name, program) or parent for alias in node.names]
+
+
+def _module_path(name: str, program: Program) -> str:
+    """Prefer root-relative imports, then check the conventional src/ layout."""
+    if name in program.paths or in_root(name, program):
+        return program.paths.get(name, "")
+    return program.paths.get(f"src.{name}", "")
 
 
 def static_name(node: ast.expr, table: Mapping[str, str]) -> str:

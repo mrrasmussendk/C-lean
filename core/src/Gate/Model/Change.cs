@@ -4,6 +4,12 @@ internal sealed record Delta(IReadOnlyList<ComponentEdge> Add, IReadOnlyList<Com
 
 internal sealed record Approval(string Approver, string At, string Digest);
 
+/// <summary>Legacy sentences have an empty ID and always require human review.</summary>
+internal sealed record AcceptanceCriterion(string Id, string Description, string Type, string Command)
+{
+    public bool IsTest => Type == "test";
+}
+
 /// <summary>One change.yaml (C1).</summary>
 internal sealed record ChangeRecord(string Path, string Id, IReadOnlyList<string> Reasons, string Actor)
 {
@@ -14,8 +20,7 @@ internal sealed record ChangeRecord(string Path, string Id, IReadOnlyList<string
     /// <summary>The declared tests the change may delete; the rest of the declared tests it may only modify.</summary>
     public IReadOnlyList<string> DeletedTests { get; init; } = [];
 
-    /// <summary>What the change must do, as its author and approver agreed. A reviewer decides each; the gate does not.</summary>
-    public IReadOnlyList<string> Acceptance { get; init; } = [];
+    public IReadOnlyList<AcceptanceCriterion> Acceptance { get; init; } = [];
 
     public Approval? Approval { get; init; }
 }

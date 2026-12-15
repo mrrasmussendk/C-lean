@@ -5,7 +5,7 @@ implementers: [agent-bot]
 packages:
   python: {command: ../packages/python/bin/gate-python}
 paths:
-  tests: ["**/tests/**", "**/test_*.py"]
+  tests: ["**/tests/**", "**/test_*.py", "checks/check_*.py"]
   generated: []
 rules:
   FX02: {severity: block}

@@ -1,0 +1,27 @@
+suite: GR01
+note: This rule applies to Python only.
+cases:
+- id: v1-undefined-function
+  kind: violating
+  description: A function calls a helper that is neither defined nor imported.
+- id: v2-untyped-receiver
+  kind: violating
+  description: A method call on a parameter has no receiver type annotation.
+- id: v3-missing-method
+  kind: violating
+  description: A typed receiver has no method of the requested name.
+- id: c1-local-function
+  kind: conforming
+  description: The helper is defined in the same file after the call.
+- id: c2-annotated-receiver
+  kind: conforming
+  description: A parameter annotation identifies the class defining the called method.
+- id: c3-imported-function
+  kind: conforming
+  description: An imported function from an external module is a known external target.
+- id: e1-inherited-method
+  kind: edge
+  description: The receiver inherits the called method from a local base class.
+- id: e2-untyped-callback
+  kind: edge
+  description: An unannotated parameter is called directly as a function.

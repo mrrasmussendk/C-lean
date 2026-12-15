@@ -97,8 +97,8 @@ silences nothing. A compiler or linter disable switch (`#pragma warning disable`
 
 ## Symbol IDs
 
-`<language>:<package>:<fully qualified name>(<parameter types>)`, parameter types
-comma-separated without spaces, the parenthesised part only on functions.
+Declaration IDs use `<language>:<package>:<fully qualified name>`. Functions append
+their parameter types in parentheses, separated by commas without spaces.
 
 - C#: package is the assembly name. `csharp:Shop.Core:Shop.Core.Orders.Total(System.Int32,System.String)`
   A generic method carries its arity after its name (`` First`1(T) ``). The top-level
@@ -116,21 +116,65 @@ comma-separated without spaces, the parenthesised part only on functions.
 - Anonymous functions: the enclosing symbol's name, then `<lambda>` and the 1-based
   index in source order within that symbol: `...Orders.total.<lambda>1()`.
 
+Module IDs identify source files. Paths are relative to `--root`.
+
+| Adapter | Source file | Module ID |
+| --- | --- | --- |
+| C# | `src/Orders.cs` in assembly `Shop.Core` | `csharp:Shop.Core:./src/Orders.cs` |
+| TypeScript | `src/orders.ts` in package `shop` | `typescript:shop:src/orders` |
+| Python | `shop/orders.py` | `python:shop:shop.orders` |
+| Python | `shop/__init__.py` | `python:shop:shop` |
+
+C# keeps the extension and prefixes the path with `./` to distinguish files from
+types. TypeScript drops the extension and appends `#2`, `#3`, etc. to resolve ID
+collisions, preserving existing declaration IDs. Python uses the dotted module
+path, retaining `__init__` only at the root. A module sharing a class ID gets
+`#module`. If two files share a dotted name, the adapter resolves imports to
+one file and appends `#file` to the other file's ID.
+
 ## Graph (`graph.json`)
 
-Schema: `spec/schemas/graph.schema.json`.
+The [graph schema](schemas/graph.schema.json) requires `spec`, `language`, `nodes`
+and `edges`. Every node has a unique `id`, a `kind`, a `component`, a `file` and a
+1-based `line`. Sort nodes by `id` and edges by (`from`, `to`, `kind`). Each edge
+must connect two distinct node IDs and each triple occurs once.
 
-- A node per type (`type`), per interface, protocol or abstract type (`abstraction`),
-  and per function, defined under `--root`. Nothing for external symbols.
-- Edges between those nodes only: `call`, `construct`, `inherit` (including
-  implementing an abstraction), `type_reference` (parameter, return, field, generic
-  argument, and source-level references such as `nameof`). No self edges. Each
-  (from, to, kind) once. A `type_reference` is from the function, or from the type
-  for a field.
-- `effect` is true on a function that directly calls an effect API (see FX01).
-- Nodes are sorted by `id`; edges by (`from`, `to`, `kind`).
-- Python only: a call whose target cannot be resolved to a node or to an imported
-  external symbol is a GR01 finding.
+- Emit one `module` node at line 1 of every analyzed source file, including files
+  with only imports or constants. It carries the file's component and test flag.
+- Emit declaration nodes for types (`type`), interfaces, protocols and abstract
+  types (`abstraction`), and functions (`function`). Set `effect` on a function
+  that directly calls an effect API (FX01).
+- Declaration edges record `call`, `construct`, `inherit` (including implementing
+  an abstraction) and `type_reference`. A type reference originates at the
+  function for a parameter, return type or source reference such as `nameof`,
+  and at the enclosing type for a field. Include generic arguments.
+- In Python, an unresolved call target that is outside the graph and has no
+  imported external binding produces GR01.
+
+### Static imports
+
+An `import` edge points from the importing file's module to the referenced
+file's module, even when no imported member is used. Emit only dependencies
+resolved to analyzed local files. External, generated and excluded files have
+no nodes. An import and a call between the same files can both appear.
+
+- **C#** uses Roslyn to resolve explicit `using` directives, including global
+  directives, type aliases and `using static`. Type imports point to local
+  declaring files. A namespace import needs a single source file defining
+  its direct types. Omit ambiguous namespaces and compiler-generated usings.
+- **TypeScript** uses the project's module resolution settings for static,
+  side-effect and type-only imports, re-exports, import types and literal
+  `import()` and `require()` calls. Skip computed specifiers and calls to a
+  locally bound `require`.
+- **Python** resolves `import` and `from ... import ...` in any scope, including
+  relative imports. Prefer root-relative names, then the conventional `src/`
+  layout. For `from pkg import item`, target the local submodule `pkg.item`
+  when present, otherwise the file exporting the name. Star imports target
+  the source module. Runtime import helpers are outside this model.
+
+C2 counts imports between production components in the architecture delta.
+Exported-path checks also consider imports from tests. Import edges alone
+provide no evidence that a function ran or that the call graph is complete.
 
 ## Units (`units.json`)
 
@@ -183,10 +227,16 @@ literals is not a clock read.
 
 ## Corpus
 
-- Neutral cases: `corpus/cases/<SUITE>.yaml`.
+- Neutral cases: `corpus/cases/<SUITE>.yaml`. A full run requires a nonempty
+  suite for each native rule applicable to the language in `spec/rules.yaml`,
+  plus `HASH` and `GRAPH`. A named selection fails if any suite is unknown,
+  inapplicable or missing. Case IDs must be unique within a suite and consist
+  of a single path component.
 - Fixture for a case: `corpus/fixtures/<language>/<SUITE>/<case id>/`, holding the
   source files and `expected.yaml`. A fixture may hold its own `gate.yaml` or
   `architecture.yaml`; otherwise `corpus/defaults/` is used. `--today` is 2026-01-01.
+- Each analysis writes to a fresh temporary directory. The harness checks all
+  three output files before comparing the case, then removes that directory.
 - `expected.yaml` for a rule case: `findings: [{rule: SZ01, file: orders.py, line: 3}]`
   or `findings: []`. The harness compares the unsuppressed findings whose rule is in
   the case's `rules` (default: the case's own rule), as a set of (rule, file, line).

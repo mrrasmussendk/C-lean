@@ -2,23 +2,24 @@
 
 from pathlib import Path
 
-from gate_corpus import compare, parse
+from gate_corpus import compare, parse, schema
 from gate_corpus.effects import files, process
 from gate_corpus.layout import Layout
 from gate_corpus.model import Case, Outcome
 
-SUITE_KINDS = ("equal", "different", "graph")
+SPECIAL_SUITES = {"GRAPH": {"graph"}, "HASH": {"equal", "different"}}
 
 
 def run_case(layout: Layout, case: Case) -> Outcome:
     fixture = layout.fixture(case)
     if not files.exists(fixture / "expected.yaml"):
-        return Outcome(case, (f"there is no {fixture / 'expected.yaml'}; every case needs a fixture with its expected result",), str(fixture))
-    out = files.fresh_directory(layout.out(case))
-    failure = process.analyze(_analysis(layout, fixture), fixture, out)
-    if failure:
-        return Outcome(case, (failure,), str(fixture))
-    return Outcome(case, tuple(_problems(case, fixture, out)), str(fixture))
+        return Outcome(case, ("every fixture must include an expected.yaml file",), str(fixture))
+    with files.output_directory() as directory:
+        out = Path(directory)
+        failure = process.analyze(_analysis(layout, fixture), fixture, out)
+        if failure:
+            return Outcome(case, (failure,), str(fixture))
+        return Outcome(case, tuple(_problems(case, fixture, out, layout.language)), str(fixture))
 
 
 def _analysis(layout: Layout, fixture: Path) -> process.Analysis:
@@ -32,25 +33,36 @@ def _own_or_default(fixture: Path, defaults: Path, name: str) -> Path:
     return own if files.exists(own) else defaults / name
 
 
-def _problems(case: Case, fixture: Path, out: Path) -> list[str]:
-    expected = files.load_yaml(fixture / "expected.yaml")
-    if case.kind == "graph":
-        return compare.graph_problems(parse.graph_of(expected), parse.graph_of(files.load_json(out / "graph.json")))
-    if case.kind in SUITE_KINDS:
-        units = files.load_json(out / "units.json")
-        left, right = parse.hashes_named(units, "left"), parse.hashes_named(units, "right")
-        return compare.hash_problems(bool(expected["equal"]), left, right)
-    actual = parse.sarif_findings(files.load_json(out / "findings.sarif"))
-    return compare.finding_problems(case, parse.expected_findings(expected), actual)
+def _problems(case: Case, fixture: Path, out: Path, language: str) -> list[str]:
+    # Every successful analysis owes all three documents, even for a single-rule case.
+    try:
+        name = "findings.sarif"
+        actual = parse.sarif_findings(files.load_json(out / name), language)
+        name = "graph.json"
+        graph = parse.native_graph(schema.native_document(out / name, language))
+        name = "units.json"
+        units = schema.native_document(out / name, language)
+        name = "expected.yaml"
+        expected = files.load_yaml(fixture / name)
+        if case.kind == "graph":
+            return compare.graph_problems(parse.graph_of(expected), graph)
+        if case.kind in SPECIAL_SUITES["HASH"]:
+            left, right = parse.hashes_named(units, "left"), parse.hashes_named(units, "right")
+            return compare.hash_problems(parse.expected_equal(expected, case), left, right)
+        return compare.finding_problems(case, parse.expected_findings(expected, case), actual)
+    except KeyError as error:
+        return [f"{name}: missing required field {error}"]
+    except (OSError, ValueError, TypeError, RecursionError) as error:
+        return [f"{name}: {error}"]
 
 
 def header_problems(layout: Layout) -> list[str]:
     rules = files.load_yaml(layout.rules)["rules"]
-    native = [rule for rule, row in rules.items() if _applies(row, layout.language)]
+    native = [rule for rule, row in rules.items() if applies(row, layout.language)]
     return [problem for rule in native for problem in _header(layout, rule, str(rules[rule]["definition"]))]
 
 
-def _applies(row: dict[str, object], language: str) -> bool:
+def applies(row: dict[str, object], language: str) -> bool:
     languages = row.get("languages", [language])
     return row["owner"] == "native" and isinstance(languages, list) and language in languages
 
@@ -63,6 +75,8 @@ def _header(layout: Layout, rule: str, definition: str) -> list[str]:
 
 
 def minimum_problems(suite: str, cases: list[Case]) -> list[str]:
-    if any(case.kind in SUITE_KINDS for case in cases):
-        return []
-    return compare.minimum_problems(suite, cases)
+    if not cases:
+        return [f"{suite}: suite has no cases"]
+    allowed = SPECIAL_SUITES.get(suite, set(compare.REQUIRED_KINDS))
+    invalid = [f"{suite}/{case.case_id}: invalid kind {case.kind!r}" for case in cases if case.kind not in allowed]
+    return invalid if suite in SPECIAL_SUITES else invalid + compare.minimum_problems(suite, cases)

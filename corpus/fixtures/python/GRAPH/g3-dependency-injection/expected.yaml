@@ -1,4 +1,13 @@
 nodes:
+- id: python:boundary:boundary.notifier
+  kind: module
+  component: boundary
+- id: python:main:main
+  kind: module
+  component: app
+- id: python:service:service
+  kind: module
+  component: app
 - id: python:boundary:boundary.notifier.Notifier
   kind: abstraction
   component: boundary
@@ -24,6 +33,15 @@ nodes:
   kind: function
   component: app
 edges:
+- from: python:main:main
+  to: python:boundary:boundary.notifier
+  kind: import
+- from: python:main:main
+  to: python:service:service
+  kind: import
+- from: python:service:service
+  to: python:boundary:boundary.notifier
+  kind: import
 - from: python:boundary:boundary.notifier.EmailNotifier
   to: python:boundary:boundary.notifier.Notifier
   kind: inherit

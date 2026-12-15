@@ -20,10 +20,17 @@ internal static class C1ChangeRecord
         }
 
         var problems = Problems(input.Config, records[0]).Concat(CommitProblems(input, records[0])).Select(problem => Blocking.At(problem.Rule, new Location(records[0].Path, 0), problem.Message));
-        return [.. problems, .. records[0].Acceptance.Select(criterion => Criterion(records[0], criterion))];
+        var human = records[0].Acceptance.Where(criterion => !criterion.IsTest);
+        return [.. problems, .. human.Select(criterion => Criterion(records[0], Describe(criterion)))];
     }
 
-    /// <summary>An acceptance criterion is shown on every check, for the reviewer. Whether it is met is a human's call.</summary>
+    /// <summary>Show the exact command and the requirement together before approval and in the evidence.</summary>
+    public static string Describe(AcceptanceCriterion criterion) =>
+        criterion.Id.Length == 0 ? criterion.Description
+        : criterion.IsTest ? $"{criterion.Id} [test] {criterion.Description} (`{criterion.Command}`)"
+        : $"{criterion.Id} [human] {criterion.Description}";
+
+    /// <summary>Sentences and explicit human criteria remain review reminders.</summary>
     private static Finding Criterion(ChangeRecord record, string criterion) =>
         new("C1.acceptance", Severities.Report, new Location(record.Path, 0), $"C1.acceptance: the change must satisfy: {criterion}. A reviewer confirms this before merge; the gate does not decide it.")
         {
@@ -39,7 +46,14 @@ internal static class C1ChangeRecord
     {
         var delta = record.Delta;
         var modified = record.DeclaredTests.Except(record.DeletedTests).ToList();
-        var fields = new[] { [record.Id], record.Reasons, [record.Actor], Edges(delta.Add), Edges(delta.Remove), modified, record.DeletedTests, record.Acceptance };
+        var descriptions = record.Acceptance.Select(item => item.Description).ToList();
+        var fields = new[] { [record.Id], record.Reasons, [record.Actor], Edges(delta.Add), Edges(delta.Remove), modified, record.DeletedTests, descriptions };
+        if (record.Acceptance.Any(item => item.Id.Length > 0))
+        {
+            // Extra length-framed fields bind verification to each position, preserving old sentence-only digests.
+            fields = [.. fields, .. record.Acceptance.Select(item => new[] { item.Id, item.Type, item.Command })];
+        }
+
         var text = string.Concat(fields.Select(field => $"[{field.Count}]" + string.Concat(field.Select(value => $"{value.Length}:{value}"))));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
     }

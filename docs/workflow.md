@@ -46,7 +46,7 @@ approve it.
    and `AGENTS.md` tell it to.
 2. **A human reads and approves.** `c-lean change list` shows what waits, `c-lean change show
    <id>` prints one record, and `c-lean change approve <id>` prints what the record commits
-   the change to, signs it with a digest of its fields, and names the edges that still have
+   the change to, records a digest of its fields, and names the edges that still have
    to go into `architecture.yaml`. The human commits the file.
 3. **The agent implements.** `c-lean check` passes C1 only from here on.
 
@@ -58,18 +58,119 @@ Change records in changes/: 3, of which 1 wait for a human
   split-orders              approved by marc on 2026-12-01
 ```
 
-What keeps the approval a human's:
+The default policy uses local Git metadata. It helps detect accidental edits and
+implementer commits. A Git author name can be changed, so the digest alone cannot
+authenticate a reviewer.
 
 - `c-lean change approve` refuses when git's `user.name` is listed under `implementers`.
 - An approval block is text anyone could type, so it counts only when the last commit that
   changed the record is not an implementer's. A record the agent committed with an
   approval in it, forged or copied, is blocked (`C1.approval`).
-- The digest covers every field. A record edited after approval is blocked (`C1.edited`)
+- The digest covers the fields C-Lean checks, including the verification command. A record edited after approval is blocked (`C1.edited`)
   until it is approved again; the agent may withdraw the approval and propose anew.
 - The record is the one protected path open to the implementer, and only the record of its
   own change: touching or deleting another one is still HD02.
 - The record and its approval come before the first implementation commit (`C2.order`), so
   nothing is built on a proposal nobody has read.
+
+## Executable acceptance criteria
+
+A change can combine automated checks and human judgment. For example, put the
+following in `changes/add-invoices.yaml` before approval.
+
+```yaml
+acceptance:
+  - id: total
+    description: Adding 20 kr. of tax to 80 kr. gives a total of 100 kr.
+    verification: {type: test, command: tools/verify-invoice}
+  - id: layout
+    description: Customers can locate the tax amount on the printed invoice.
+    verification: {type: human}
+```
+
+The project supplies the executable `tools/verify-invoice`. It must exit zero when
+the example passes. Use a single executable with space-separated arguments.
+The gate starts it in the repository root, without a shell. Put quoting, pipelines
+or setup in a script. A failed, missing or timed-out command blocks with
+`C1.acceptance`. Each command has a 120-second limit. Run repository code only
+in a trusted checkout or an isolated CI worker with minimal permissions.
+
+`c-lean change show add-invoices` displays the command alongside the requirement.
+Changing an ID, description, verification type or command invalidates approval.
+The full check and `--stage rules` run tests after the record passes C1, including
+with saved evidence in local approval mode. A plain sentence still works as a
+review reminder and existing sentence-only approvals remain valid.
+
+## Verified GitHub approvals
+
+To require independent review on github.com, add a policy to `gate.yaml` on
+the protected target branch. Use the actual repository and individual GitHub
+logins. Reviewers must be distinct and separate from `implementers`.
+
+```yaml
+approvals:
+  repository: owner/project
+  reviewers: [alice, bob]
+  required: 1
+```
+
+1. The proposal reviewer signs in with `gh auth login`, reads the record and runs
+   `c-lean change approve <id>`. The gate gets the reviewer's GitHub login from
+   `gh api user`. Commit the record before starting implementation.
+2. Open a pull request. The named reviewer must approve its latest commit on
+   GitHub. Increase `required` for additional reviewers. The count includes the
+   named reviewer. The PR author and bot accounts cannot contribute. For each
+   reviewer the latest decision counts, so a dismissal or request for changes
+   cancels an earlier approval. Comments alone do not change a decision.
+3. Run `CLEAN_PR_NUMBER=42 c-lean check --base origin/main` in a clean checkout
+   of the PR head, after fetching the target branch. Use the correct PR number
+   and target ref. The gate checks the repository, open state, head SHA and
+   target SHA against GitHub. The target tip supplies the reviewer policy even
+   if the PR removes or weakens it. When first enabling review, the proposed
+   policy applies if the target has none.
+
+Use a current GitHub CLI with `gh api --paginate --slurp`. Missing credentials,
+unavailable review data and stale approvals prevent a pass. A new commit needs
+fresh review. The full gate and the rules stage require online verification.
+Other stages can still provide early feedback. The local approval entry records
+the proposal. GitHub independently establishes who reviewed the finished code.
+
+### CI and branch protection
+
+New projects get a workflow from `c-lean init`. For an existing workflow, run
+on `pull_request` and `pull_request_review` (submitted, edited and dismissed).
+Grant only `contents: read` and `pull-requests: read`. Check out
+`${{ github.event.pull_request.head.sha }}` with `fetch-depth: 0` and
+`persist-credentials: false`. Use the following step after installing C-Lean.
+
+```yaml
+- run: c-lean check --base "$CLEAN_BASE"
+  env:
+    CLEAN_BASE: ${{ github.event.pull_request.base.sha }}
+    CLEAN_PR_NUMBER: ${{ github.event.pull_request.number }}
+    CLEAN_GITHUB_TOKEN: ${{ github.token }}
+```
+
+C-Lean forwards this dedicated credential only to its GitHub CLI calls. Avoid
+other credentials in the job. Protect the target branch in GitHub, require the
+gate and PR reviews, dismiss stale approvals, and require code owner review for
+policy and workflow files. Restrict direct pushes and pin actions to trusted
+revisions. C-Lean does not change repository settings. `init` keeps existing
+workflows and CODEOWNERS files.
+
+## Dependencies without calls
+
+An import can couple two components even when it never invokes a function.
+For example, adding `import "../pay/register"` in the invoice app creates an
+`app → pay` dependency if that file resolves locally. If this is the first
+such dependency, the proposal must declare it in `delta.add` and the model must
+allow it. Removing the last dependency requires `delta.remove`. Adding another
+call across an existing edge leaves the component graph unchanged.
+
+Python static imports, TypeScript literal imports and re-exports, and resolvable
+C# using directives contribute to this check. Computed module names and ambiguous
+namespace imports can remain unresolved. The [native contract](../spec/native-contract.md)
+describes the language-specific limits.
 
 ## Failures
 
@@ -102,10 +203,10 @@ The agent should meet the rules before and while it writes, not at merge.
 The hook gives fast feedback only; if the gate fails inside the hook the edit is not
 held up. CI is the gate.
 
-## No other tools
+## Project test commands
 
-The gate assumes nothing is installed besides itself, each language's own toolchain
-and the project's own test command. It does not call Stryker, mutmut, a coverage tool,
+The default local workflow uses C-Lean, Git, each language's toolchain and the
+project's own test commands. Verified reviews also require the GitHub CLI. It does not call Stryker, mutmut, a coverage tool,
 an OpenTelemetry SDK, ESLint or an indexer.
 
 ```yaml
@@ -127,6 +228,10 @@ whole code and writes the kill matrix that `c-lean tests prune` reads. Candidate
 for review, never automatic deletion. New tests with no unique mutant kill are advisory
 by default (`tests.redundancy: report`); `block` enables strict admission. See
 [the theory and limits](theory.md#treat-mutation-evidence-as-evidence).
+
+The suite command must write JUnit XML or TRX to `$GATE_JUNIT`. If it exits
+unsuccessfully without reporting a failed test, the gate returns a tooling error
+(exit 2). A reported test failure on the head blocks the change under `C4.failing`.
 
 Each package compiles all mutants into the checkout behind a switch (`GATE_MUTANT`), so
 the core builds once, with tracing in the same build, and then runs one test process

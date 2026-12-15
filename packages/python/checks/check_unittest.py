@@ -27,6 +27,21 @@ def cases(report: Path) -> dict[str, list[str]]:
     return {f"{case.get('classname')}.{case.get('name')}": [child.tag for child in case] for case in found}
 
 
+def check_unexpected_success(directory: Path, report: Path) -> None:
+    (directory / "test_expected.py").write_text(
+        "import unittest\n"
+        "class Example(unittest.TestCase):\n"
+        "    @unittest.expectedFailure\n"
+        "    def test_fixed(self):\n"
+        "        self.assertTrue(True)\n"
+    )
+    result = run_tests({"GATE_JUNIT": str(report)}, ["--start", str(directory)])
+    assert result.returncode == 1, result.stderr
+    assert cases(report) == {"test_expected.Example.test_fixed": ["failure"]}, cases(report)
+    root = ElementTree.parse(report).getroot()
+    assert root.get("failures") == "1" and root.findtext("testcase/failure") == "Unexpected success"
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as scratch:
         report = Path(scratch) / "nested" / "junit.xml"
@@ -51,7 +66,8 @@ def main() -> int:
         nowhere = run_tests({"GATE_JUNIT": str(report)}, ["--start", "no_such_directory"])
         assert nowhere.returncode == 2 and nowhere.stderr.startswith("gate-python: no_such_directory: test discovery failed"), nowhere.stderr
         assert "Traceback" not in unset.stderr + nowhere.stderr, "a stack trace was printed"
-    print("check_unittest: ok, exit codes 1/0/1/2/2, 4 testcases with failure, error and import error, skipped omitted")
+        check_unexpected_success(Path(scratch), report)
+    print("check_unittest: ok, failures, errors, import errors and unexpected successes reported, skipped omitted")
     return 0
 
 

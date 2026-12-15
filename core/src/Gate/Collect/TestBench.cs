@@ -25,7 +25,7 @@ internal sealed record TestCall(Selection Tests, double Limit)
     public string Built { get; init; } = "";
 }
 
-internal sealed record TestOutcome(bool TimedOut, string Junit, string Error);
+internal sealed record TestOutcome(int ExitCode, string Junit, string Error);
 
 /// <summary>
 /// Runs the project's own test command: for the suite, per mutant, and instrumented.
@@ -54,7 +54,7 @@ internal static class TestBench
         HasMutationReport = false,
         Mutants = [],
         Tests = [],
-        Spans = [],
+        Traces = [],
     };
 
     /// <summary>The head of a change, or the whole code for the nightly run: suite, traces and the kill matrix.</summary>
@@ -105,7 +105,7 @@ internal static class TestBench
         var limit = Limit(suite);
         var results = Runnable(suite, plans).Select(plan => Try(turn, plan, limit)).ToList();
         var edges = Instrument(turn);
-        RunTests(turn, new TestCall(TestSelection.Everything, 0));
+        Suite(turn, "");
         Files.Write(Path.Combine(turn.Bench.Out, turn.Language, "traces.json"), Traces.Otlp(Traces.Edges(Files.Read(edges))));
         return results;
     }
@@ -138,13 +138,21 @@ internal static class TestBench
         }
     }
 
-    /// <summary>The suite's JUnit XML. A command that leaves none cannot be used: the gate fails rather than pass.</summary>
+    /// <summary>A test failure belongs to C4. A command failure without a failed test is a tooling error.</summary>
     private static string Suite(Turn turn, string reachedFile)
     {
         var outcome = RunTests(turn, new TestCall(TestSelection.Everything, 0) { Reached = reachedFile });
-        return outcome.Junit.Length > 0
-            ? outcome.Junit
-            : throw new GateFailure($"gate.yaml: the test command `{turn.Command}` wrote no JUnit XML or TRX to the path in $GATE_JUNIT. It must run the tests and write their results there. Its output:\n      {Tail(outcome.Error)}");
+        if (outcome.Junit.Length == 0)
+        {
+            throw new GateFailure($"gate.yaml: the test command `{turn.Command}` wrote no JUnit XML or TRX to the path in $GATE_JUNIT. It must run the tests and write their results there. Its output:\n      {Tail(outcome.Error)}");
+        }
+
+        if (outcome.ExitCode != 0 && !Readable(outcome.Junit).Any(test => test.Failed))
+        {
+            throw new GateFailure($"gate.yaml: the test command `{turn.Command}` exited with code {outcome.ExitCode} but $GATE_JUNIT reported no failed test. Check the test runner and its output:\n      {Tail(outcome.Error)}");
+        }
+
+        return outcome.Junit;
     }
 
     /// <summary>Asks the package for the mutants; with `--switch` a package that can also compiles them into the checkout.</summary>
@@ -188,10 +196,10 @@ internal static class TestBench
     {
         var tests = Readable(outcome.Junit);
         var killers = tests.Where(test => test.Failed).Select(test => test.Name).ToList();
-        return new MutantResult(plan, outcome.TimedOut ? Mutation.Timeout : Mutation.Status(tests), killers);
+        return new MutantResult(plan, outcome.ExitCode == Processes.TimedOut ? Mutation.Timeout : Mutation.Status(tests), killers);
     }
 
-    /// <summary>The tests of a mutant's run. A mutant can break the run so badly that it leaves half a file; that is no test.</summary>
+    /// <summary>A failed command can leave a partial report. It provides no evidence of a test failure.</summary>
     private static IReadOnlyList<TestRun> Readable(string junit)
     {
         try
@@ -221,7 +229,7 @@ internal static class TestBench
         var result = Processes.Run(new ProcessCall("sh", ["-c", turn.Command], turn.Bench.Tree) { Variables = variables, TimeoutSeconds = call.Limit });
         var text = Files.Read(junit);
         Files.Remove(junit);
-        return new TestOutcome(result.ExitCode == Processes.TimedOut, text, result.Error + result.Output);
+        return new TestOutcome(result.ExitCode, text, result.Error + result.Output);
     }
 
     private static IReadOnlyList<string> Protected(string root) =>

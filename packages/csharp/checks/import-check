@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Verify Roslyn-resolved imports without any calls, including a project reference."""
+
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+PACKAGE = Path(__file__).resolve().parents[1]
+DEFAULTS = PACKAGE.parents[1] / "corpus" / "defaults"
+SOURCES = {
+    "App.csproj": '<Project><ItemGroup><ProjectReference Include="boundary/Lib.csproj"/></ItemGroup></Project>',
+    "boundary/Lib.csproj": "<Project/>",
+    "boundary/Store.cs": "namespace Shared; public class Store {}",
+    "boundary/Tools.cs": "namespace Shared; public static class Tools {}",
+    "boundary/Other.cs": "namespace Shared; public class Other {}",
+    "boundary/Result.cs": "namespace Unique; public class Result {}",
+    "boundary/Auto.g.cs": "namespace Shared; public class Auto {}",
+    "Foo.cs": "namespace Foo; public class cs {}",
+    "Imports.cs": """
+        global using static Shared.Tools;
+        using Alias = Shared.Store;
+        using Again = global::Shared.Store;
+        using Generated = Shared.Auto;
+        using External = System.String;
+        using Unresolved = Missing.Type;
+    """,
+    "Names.cs": "using Unique; using Shared; using System;",
+    "Nested.cs": "namespace Shared; using Stores = System.Collections.Generic.List<Shared.Store>;",
+    "tests/Test.cs": "using Alias = Shared.Other;",
+}
+
+
+def graph_of(root):
+    for path, text in SOURCES.items():
+        file = root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    out = root / "out"
+    subprocess.run([
+        PACKAGE / "bin" / "gate-csharp", "analyze", "--root", root, "--out", out,
+        "--config", DEFAULTS / "gate.yaml", "--architecture", DEFAULTS / "architecture.yaml",
+        "--today", "2026-01-01",
+    ], check=True)
+    return json.loads((out / "graph.json").read_text(encoding="utf-8"))
+
+
+def main():
+    with tempfile.TemporaryDirectory() as work:
+        graph = graph_of(Path(work))
+    modules = {node["id"]: node for node in graph["nodes"] if node["kind"] == "module"}
+    expected = {path for path in SOURCES if path.endswith(".cs") and not path.endswith(".g.cs")}
+    assert {node["file"] for node in modules.values()} == expected, modules
+    assert modules["csharp:App:./tests/Test.cs"]["test"]
+    assert modules["csharp:Lib:./boundary/Store.cs"]["component"] == "boundary"
+    assert "csharp:App:./Foo.cs" in modules
+    assert any(node["id"] == "csharp:App:Foo.cs" and node["kind"] == "type" for node in graph["nodes"])
+    imports = [(modules[edge["from"]]["file"], modules[edge["to"]]["file"])
+               for edge in graph["edges"] if edge["kind"] == "import"]
+    assert sorted(imports) == [
+        ("Imports.cs", "boundary/Store.cs"),
+        ("Imports.cs", "boundary/Tools.cs"),
+        ("Names.cs", "boundary/Result.cs"),
+        ("Nested.cs", "boundary/Store.cs"),
+        ("tests/Test.cs", "boundary/Other.cs"),
+    ], imports
+    print("import-check: OK")
+
+
+if __name__ == "__main__":
+    main()

@@ -51,6 +51,35 @@ class CliChecks(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn('APP-LINES', result.stdout)
 
+    def test_only_registered_rules_can_be_overridden(self):
+        config = self.root / 'gate.yaml'
+        original = config.read_text()
+        for rule in ('C1.record', 'C3.edge', 'C4.failing', 'C6', 'SZ99', 'APP-LINES'):
+            with self.subTest(rule=rule):
+                config.write_text(original.replace('rules: {}', f'rules:\n  {rule}: {{severity: off}}'))
+                result = self.run_gate('check', '--offline')
+                self.assertEqual(2, result.returncode, result.stdout)
+                self.assertIn(f'rules.{rule}', result.stderr)
+
+    def test_registered_rule_opt_out_still_filters_findings(self):
+        rules = self.root / '.gate/rules'
+        rules.mkdir()
+        (rules / 'NO-TODO.yaml').write_text(
+            'id: NO-TODO\ndefinition: Resolve TODOs\nseverity: block\nfiles: ["**"]\npattern: TODO\nmessage: Fix it\n')
+        # This fixture declares lines 10 through 20 as changed.
+        (self.root / 'app/orders.py').write_text('\n' * 9 + '# TODO\n')
+        shutil.copyfile(REPOSITORY / 'corpus/contract/native-blocking-finding/.gate/out/python/findings.sarif',
+                        self.root / '.gate/out/python/findings.sarif')
+        result = self.run_gate('check', '--offline', '--stage', 'rules')
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn('block SZ01', result.stdout)
+        self.assertIn('block NO-TODO', result.stdout)
+        config = self.root / 'gate.yaml'
+        config.write_text(config.read_text().replace(
+            'rules: {}', 'rules:\n  SZ01: {severity: off}\n  NO-TODO: {severity: off}'))
+        result = self.run_gate('check', '--offline', '--stage', 'rules')
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_custom_commands_only_run_in_their_stage(self):
         rules = self.root / '.gate/rules'
         rules.mkdir()

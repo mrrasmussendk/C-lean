@@ -1,0 +1,1 @@
+findings: [{rule: GR01, file: invoice.py, line: 7}]

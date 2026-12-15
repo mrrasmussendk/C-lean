@@ -8,48 +8,124 @@ Document = dict[str, Any]
 
 
 def cases_of(document: Document) -> list[Case]:
-    suite = str(document["suite"])
-    return [_case(suite, row) for row in document["cases"]]
+    suite = _text(document, "suite")
+    return [_case(suite, row) for row in _rows(document, "cases")]
 
 
 def _case(suite: str, row: Document) -> Case:
-    rules = tuple(str(rule) for rule in row.get("rules", [suite]))
-    return Case(suite, str(row["id"]), str(row["kind"]), rules)
+    name = _text(row, "id")
+    rules = row.get("rules", [suite])
+    if not isinstance(rules, list) or not all(isinstance(rule, str) and rule.strip() for rule in rules):
+        raise ValueError(f"{name}: rules must be a list of rule IDs")
+    if suite not in rules:
+        raise ValueError(f"{name}: rules must include {suite}")
+    return Case(suite, name, _text(row, "kind"), tuple(rules))
 
 
-def expected_findings(document: Document) -> frozenset[Finding]:
-    rows = document.get("findings", [])
-    return frozenset(Finding(str(r["rule"]), str(r["file"]), int(r["line"])) for r in rows)
+def _rows(document: Document, field: str) -> list[Document]:
+    rows = document[field]
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError(f"{field} must be an array of objects")
+    return rows
 
 
-def sarif_findings(document: Document) -> frozenset[Finding]:
-    results = [result for run in document["runs"] for result in run.get("results", [])]
-    return frozenset(_sarif_finding(result) for result in results if not result.get("suppressions"))
+def _text(document: Document, field: str) -> str:
+    value = document[field]
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a nonempty string")
+    return value
+
+
+def _line(value: object) -> int:
+    if type(value) is not int or value < 1:
+        raise ValueError("finding line must be a positive integer")
+    return value
+
+
+def expected_findings(document: Document, case: Case) -> frozenset[Finding]:
+    rows = _rows(document, "findings")
+    findings = frozenset(Finding(_text(r, "rule"), _text(r, "file"), _line(r["line"])) for r in rows)
+    rules = {finding.rule for finding in findings}
+    if case.kind == "violating" and case.suite not in rules:
+        raise ValueError(f"violating case must expect a {case.suite} finding")
+    if case.kind == "conforming" and case.suite in rules:
+        raise ValueError(f"conforming case must not expect a {case.suite} finding")
+    return findings
+
+
+def expected_equal(document: Document, case: Case) -> bool:
+    equal = case.kind == "equal"
+    if document["equal"] is not equal:
+        raise ValueError(f"{case.kind} case must specify equal: {str(equal).lower()}")
+    return equal
+
+
+def sarif_findings(document: Document, language: str) -> frozenset[Finding]:
+    runs = _rows(document, "runs")
+    if document["version"] != "2.1.0" or len(runs) != 1:
+        raise ValueError("expected SARIF 2.1.0 with exactly one run")
+    if runs[0]["tool"]["driver"]["name"] != f"gate-{language}":
+        raise ValueError(f"expected tool.driver.name gate-{language}")
+    findings: set[Finding] = set()
+    for result in _rows(runs[0], "results"):
+        finding = _sarif_finding(result)
+        if not result.get("suppressions"):
+            findings.add(finding)
+    return frozenset(findings)
 
 
 def _sarif_finding(result: Document) -> Finding:
-    location = result["locations"][0]["physicalLocation"]
-    uri = str(location["artifactLocation"]["uri"])
-    return Finding(str(result["ruleId"]), uri, int(location["region"]["startLine"]))
+    if result["level"] not in ("error", "warning", "note"):
+        raise ValueError("expected level error, warning or note")
+    if result.get("suppressions", []) not in ([], [{"kind": "inSource"}]):
+        raise ValueError("expected an inSource suppression or none")
+    _text(result["message"], "text")
+    _text(result["partialFingerprints"], "gate/v1")
+    locations = _rows(result, "locations")
+    if not locations:
+        raise ValueError("finding has no location")
+    location = locations[0]["physicalLocation"]
+    uri = _text(location["artifactLocation"], "uri")
+    return Finding(_text(result, "ruleId"), uri, _line(location["region"]["startLine"]))
 
 
 def graph_of(document: Document) -> Graph:
-    nodes = frozenset(_node(row) for row in document.get("nodes", []))
-    edges = frozenset(_edge(row) for row in document.get("edges", []))
-    return Graph(nodes, edges)
+    nodes = [_node(row) for row in _rows(document, "nodes")]
+    edges = [_edge(row) for row in _rows(document, "edges")]
+    symbols = {node.symbol for node in nodes}
+    if len(nodes) != len(symbols):
+        raise ValueError("duplicate node ID")
+    if len(edges) != len(set(edges)):
+        raise ValueError("duplicate edge (from, to, kind)")
+    for edge in edges:
+        if edge.source == edge.target or not {edge.source, edge.target} <= symbols:
+            raise ValueError(f"edge must connect two distinct graph nodes: {edge.source} -> {edge.target}")
+    return Graph(frozenset(nodes), frozenset(edges))
+
+
+def native_graph(document: Document) -> Graph:
+    graph = graph_of(document)
+    nodes = [node["id"] for node in document["nodes"]]
+    edges = [(edge["from"], edge["to"], edge["kind"]) for edge in document["edges"]]
+    if nodes != sorted(nodes):
+        raise ValueError("nodes must be sorted by id")
+    if edges != sorted(edges):
+        raise ValueError("edges must be sorted by (from, to, kind)")
+    return graph
 
 
 def _node(row: Document) -> Node:
-    return Node(str(row["id"]), str(row["kind"]), str(row["component"]))
+    if not isinstance(row["component"], str):
+        raise ValueError("component must be a string")
+    return Node(_text(row, "id"), _text(row, "kind"), row["component"])
 
 
 def _edge(row: Document) -> Edge:
-    return Edge(str(row["from"]), str(row["to"]), str(row["kind"]))
+    return Edge(_text(row, "from"), _text(row, "to"), _text(row, "kind"))
 
 
 def hashes_named(document: Document, name: str) -> list[str]:
-    units = document.get("units", [])
-    return [str(unit["hash"]) for unit in units if _function_name(str(unit["id"])) == name]
+    return [unit["hash"] for unit in document["units"] if _function_name(unit["id"]) == name]
 
 
 def _function_name(symbol: str) -> str:

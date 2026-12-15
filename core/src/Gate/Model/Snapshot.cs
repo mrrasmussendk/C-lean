@@ -71,6 +71,9 @@ internal sealed record MutantResult(MutantPlan Plan, string Status, IReadOnlyLis
 
 internal sealed record Span(string Id, string Parent, string Component);
 
+/// <summary>Spans sharing an OTLP trace ID in one language's report. Span IDs are local to this trace.</summary>
+internal sealed record Trace(IReadOnlyList<Span> Spans);
+
 /// <summary>Everything the native packages wrote for one revision, all languages merged.</summary>
 internal sealed record Snapshot(IReadOnlyList<Finding> Findings, Graph Graph, IReadOnlyList<Unit> Units)
 {
@@ -80,5 +83,5 @@ internal sealed record Snapshot(IReadOnlyList<Finding> Findings, Graph Graph, IR
 
     public required IReadOnlyList<TestRun> Tests { get; init; }
 
-    public required IReadOnlyList<Span> Spans { get; init; }
+    public required IReadOnlyList<Trace> Traces { get; init; }
 }

@@ -39,6 +39,7 @@ internal static class Stages
     [
         .. input.Revisions.Head.Findings,
         .. C1ChangeRecord.Check(input),
+        .. input.Acceptance,
         .. HD02.Check(input),
         .. HD03.Check(input),
         .. DU01.Check(input),

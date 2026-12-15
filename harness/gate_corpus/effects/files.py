@@ -1,7 +1,7 @@
 """File system access for the harness. The only module that reads or writes files."""
 
 import json
-import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -16,9 +16,14 @@ def repository() -> Path:
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
-    with path.open(encoding="utf-8") as handle:
-        loaded = yaml.safe_load(handle)
-    return loaded if isinstance(loaded, dict) else {}
+    try:
+        with path.open(encoding="utf-8") as handle:
+            loaded = yaml.safe_load(handle)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
+    if not isinstance(loaded, dict):
+        raise ValueError(f"{path}: expected a YAML mapping")
+    return loaded
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -39,10 +44,8 @@ def exists(path: Path) -> bool:
     return path.exists()
 
 
-def fresh_directory(path: Path) -> Path:
-    shutil.rmtree(path, ignore_errors=True)
-    path.mkdir(parents=True)
-    return path
+def output_directory() -> tempfile.TemporaryDirectory[str]:
+    return tempfile.TemporaryDirectory(prefix="gate-corpus-")
 
 
 def rule_files(package_dir: Path, rule: str) -> list[Path]:

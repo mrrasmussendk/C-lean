@@ -40,14 +40,18 @@ internal static class InputReader
             throw new GateFailure($"{path}: the file does not exist. Run `c-lean init` in the repository root, or pass --root.");
         }
 
-        Documents.Require(path, Malformed.Config);
+        var customIds = Files.In(Path.Combine(root, Layout.Rules))
+            .Where(file => file.EndsWith(".yaml"))
+            .Select(file => Path.GetFileNameWithoutExtension(file))
+            .ToHashSet(StringComparer.Ordinal);
+        Documents.Require(path, text => Malformed.Config(text, customIds));
         return Documents.Read(path, ConfigText.Config);
     }
 
     public static ChangeSet OfflineChange(string root) =>
         Documents.Read(Path.Combine(root, Layout.ChangeSet), ChangeText.ChangeSet);
 
-    private static IReadOnlyList<ChangeRecord> Records(string root, ChangeSet change) =>
+    public static IReadOnlyList<ChangeRecord> Records(string root, ChangeSet change) =>
         change.Commits.SelectMany(commit => commit.Paths)
             .Where(path => path.StartsWith(C1ChangeRecord.Directory) && path.EndsWith(".yaml"))
             .Distinct()

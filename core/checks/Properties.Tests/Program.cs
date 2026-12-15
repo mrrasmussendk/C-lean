@@ -15,7 +15,7 @@ void Assert(bool holds, string relation)
     if (!holds) throw new Exception($"seed={seed}; case={context}; relation={relation}");
 }
 Snapshot Snapshot(Graph graph, IReadOnlyList<Unit>? units = null) => new([], graph, units ?? [])
-{ HasMutationReport = false, Mutants = [], Tests = [], Spans = [] };
+{ HasMutationReport = false, Mutants = [], Tests = [], Traces = [] };
 var pure = new ValueDomain("number", false, null, null, null);
 ApiOperation Operation(ValueDomain input, ValueDomain output) => new("calculate", [new("amount", true, input)], output);
 var narrow = pure with { Min = 0, Max = 100 };
@@ -76,6 +76,14 @@ for (var sample = 0; sample < 200; sample++)
     var snapshot = Snapshot(testGraph, [unit]);
     var selected = TestSelection.Reaching(snapshot, [new("src/main", 1, 1)]);
     Assert(selected.Names.SequenceEqual(["test"]), "complete reverse reachability selects test");
+    var imports = testGraph with
+    {
+        Nodes = [.. testGraph.Nodes, new("x:p:src/main", "module", "core", "src/main"),
+            new("x:p:tests/other", "module", "tests", "tests/other") { Test = true }],
+        Edges = [.. testGraph.Edges, new("x:p:tests/other", "x:p:src/main", "import")],
+    };
+    var withImports = TestSelection.Reaching(snapshot with { Graph = imports }, [new("src/main", 1, 1)]);
+    Assert(withImports.Names.SequenceEqual(selected.Names), "module imports preserve complete call-based test selection");
     var incomplete = TestSelection.Reaching(snapshot with { Graph = testGraph with { CallsComplete = false } }, [new("src/main", 1, 1)]);
     Assert(incomplete.Names.Count == 0 && incomplete.Reason.Contains("completeness"), "lost completeness expands to full suite");
     Assert(TestSelection.Reaching(snapshot, [new("deleted", 1, 1)]).Names.Count == 0, "unmapped changes fall back");
