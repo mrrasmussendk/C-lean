@@ -108,7 +108,17 @@ if [ "$1" = broken ]; then echo "wrong amount" >&2; exit 7; fi
         self.invoke(0, "check", "--offline")
         self.assertEqual(["total", "&&", "echo", "extra"], self.marker.read_text().splitlines())
 
+    def test_default_runs_valid_acceptance_tests_without_approval(self):
+        self.propose(TEST)
+        self.assertIn("passed (exit 0)", self.invoke(0, "check", "--offline"))
+        self.assertEqual(["total"], self.marker.read_text().splitlines())
+
+    def require_approval(self):
+        with (self.root / "gate.yaml").open("a") as config:
+            config.write("\nrequire_human_approval: true\n")
+
     def test_unapproved_or_implementer_authored_approval_never_runs(self):
+        self.require_approval()
         self.propose(TEST)
         self.assertIn("C1.approval", self.invoke(1, "check", "--offline"))
         self.invoke(0, "change", "approve", "c1")
@@ -124,6 +134,7 @@ if [ "$1" = broken ]; then echo "wrong amount" >&2; exit 7; fi
         self.assertFalse(self.marker.exists())
 
     def test_verification_details_and_legacy_conversion_invalidate_approval(self):
+        self.require_approval()
         self.propose(TEST + HUMAN)
         self.invoke(0, "change", "approve", "c1")
         original = self.path.read_text()

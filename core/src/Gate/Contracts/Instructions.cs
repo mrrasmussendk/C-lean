@@ -54,9 +54,12 @@ internal static class Instructions
         "",
         "### How to work",
         "",
-        "1. A change starts from an approved change record in `changes/`. If there is none for your task, propose one: run `c-lean change new <id>`, fill in the reason, the actor who asked, the acceptance criteria, the edges and the tests it will touch, and commit that file alone. Then stop and ask a human to run `c-lean change approve <id>`. Never write an `approval` block yourself, and do not implement before the approval is committed. One change has one reason.",
+        "1. Start with one change record in `changes/`. If there is none for your task, run `c-lean change new <id>`, fill in one reason, the actor who asked, the acceptance criteria, the edges and the tests it will touch, and commit that file alone. "
+            + (config.RequireHumanApproval
+                ? "Wait for a human to run `c-lean change approve <id>` and commit the approval before you implement. Never write an `approval` block yourself."
+                : "Human approval is optional. Start implementation once the record is committed."),
         "2. After every edit the file is checked and the findings come back to you. Fix the code, not the check.",
-        "3. Never edit these paths; a human owns them: " + string.Join(", ", config.Protected.Select(path => $"`{path}`")) + ". The one exception is the change record you propose in step 1, until it is approved.",
+        "3. Never edit these paths; a human owns them: " + string.Join(", ", config.Protected.Select(path => $"`{path}`")) + ". You may create your own change record as described in step 1.",
         "4. Never suppress, disable or route around a rule. No linter or compiler disable switches.",
         $"5. If a rule and the task cannot both be satisfied, or a finding survives {Attempts.Limit} edits, stop and run `c-lean conflict \"<rule and why>\"`. That is the sanctioned exit; working around the rule is not.",
         $"6. Do not modify or delete an existing test unless the change record declares it. Unique mutant-kill evidence for new tests has severity {config.Tests.Redundancy} (`tests.redundancy`). A missing unique sampled kill does not prove a test is redundant; preserve specification, regression and property coverage.",

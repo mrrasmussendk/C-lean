@@ -16,8 +16,9 @@ internal static class ChangeStatus
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         var config = InputReader.Config(root);
         var records = Files.In(Path.Combine(root, Layout.Records)).Where(path => path.EndsWith(Extension)).Select(path => Existing(root, Path.GetFileNameWithoutExtension(path))).ToList();
-        var waiting = records.Where(record => !C1ChangeRecord.Approved(config, record)).ToList();
-        Surroundings.Print($"Change records in {Layout.Records}/: {records.Count}, of which {waiting.Count} wait for a human");
+        var waiting = records.Where(record => config.RequireHumanApproval && !C1ChangeRecord.Approved(config, record)).ToList();
+        var policy = config.RequireHumanApproval ? $"{waiting.Count} waiting for approval" : "human approval optional";
+        Surroundings.Print($"Change records in {Layout.Records}/: {records.Count} ({policy})");
         foreach (var record in waiting.Concat(records.Except(waiting)))
         {
             Surroundings.Print($"  {record.Id,-IdWidth}  {C1ChangeRecord.Status(config, record)}");
@@ -25,7 +26,7 @@ internal static class ChangeStatus
 
         Surroundings.Print(waiting.Count > 0
             ? "`c-lean change show <id>` prints a record; `c-lean change approve <id>` approves it, by someone who is not an implementer."
-            : "`c-lean change new <id>` starts a record. An implementer may propose one; a human approves it.");
+            : "`c-lean change new <id>` starts a record. Commit it before implementation.");
         ReviewNotice(config);
         return C6Hardening.Passed;
     }

@@ -9,9 +9,8 @@ namespace Gate.Collect;
 internal static class InputReader
 {
     /// <summary>The shared check input. The CLI adds repository extension evidence for the selected stages.</summary>
-    public static CheckInput Read(string root, ChangeSet change)
+    public static CheckInput Read(string root, ChangeSet change, (string Base, string Head) trees, Config config)
     {
-        var config = Config(root);
         Documents.Require(Path.Combine(root, Layout.Architecture), Malformed.Architecture);
         var architecture = Documents.Read(Path.Combine(root, Layout.Architecture), ConfigText.Architecture);
         SnapshotReader.Require(Path.Combine(root, Layout.HeadOut), config.Languages);
@@ -20,7 +19,7 @@ internal static class InputReader
             SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages));
         return new CheckInput(config, architecture, change, revisions)
         {
-            Records = Records(root, change),
+            Records = Records(root, change, trees),
             Protected = Protected(root),
         };
     }
@@ -51,12 +50,16 @@ internal static class InputReader
     public static ChangeSet OfflineChange(string root) =>
         Documents.Read(Path.Combine(root, Layout.ChangeSet), ChangeText.ChangeSet);
 
-    public static IReadOnlyList<ChangeRecord> Records(string root, ChangeSet change) =>
+    public static IReadOnlyList<ChangeRecord> Records(string root, ChangeSet change, (string Base, string Head) trees) =>
         change.Commits.SelectMany(commit => commit.Paths)
             .Where(path => path.StartsWith(C1ChangeRecord.Directory) && path.EndsWith(".yaml"))
             .Distinct()
             .Where(path => Files.Exists(Path.Combine(root, path)))
-            .Select(path => Documents.Read(Path.Combine(root, path), text => ChangeText.Record(path, text)))
+            .Select(path => Documents.Read(Path.Combine(root, path), text => ChangeText.Record(path, text) with
+            {
+                ExistsAtBase = trees.Base.Length > 0 && Files.Exists(Path.Combine(trees.Base, path)),
+                Uncommitted = trees.Head.Length > 0 && text != Files.Read(Path.Combine(trees.Head, path)),
+            }))
             .ToList();
 
     public static ProtectedData Protected(string root) =>

@@ -5,7 +5,7 @@ flowchart LR
     Change[Code change] --> Native[Language analyzers]
     Native --> Data[Findings, graph and test data]
     Plugins[Repository rules and fitness commands] --> Core
-    Policy[Configuration and approved change record] --> Core
+    Policy[Configuration and change record] --> Core
     Data --> Core[C-Lean core]
     Core --> Result{Decision}
     Result -->|0| Pass[May merge]
@@ -65,8 +65,10 @@ call graphs run the full test suite. [Configure these checks](docs/theory.md).
 
 ```mermaid
 flowchart LR
-    Propose[Create and commit proposal] --> Approve[Human approves and commits]
-    Approve --> Implement[Implement the change]
+    Record[Commit change record] --> Required{Human approval required?}
+    Required -->|No, default| Implement[Implement the change]
+    Required -->|Yes| Approve[Human approves and commits]
+    Approve --> Implement
     Implement --> Fast[Check edited files]
     Fast --> Implement
     Implement --> Full[Full check in CI]
@@ -74,12 +76,18 @@ flowchart LR
 ```
 
 ```sh
-c-lean change new add-invoices          # fill in and commit the proposal
-c-lean change show add-invoices         # read what is being approved
-c-lean change approve add-invoices      # non-implementer; commit approval afterwards
+c-lean change new add-invoices          # fill in and commit the record before coding
+c-lean change show add-invoices         # review scope and approval status
 c-lean check --file src/invoices.py     # fast feedback while editing
 c-lean check --base origin/main         # complete merge decision
 ```
+
+**Human approval is optional by default**, including for existing repositories without
+the setting. Set `require_human_approval: true` in `gate.yaml` to require a non-implementer
+to run `c-lean change approve <id>` and commit the approval before implementation.
+Set it to `false` to opt out of local approval. A configured GitHub review policy
+still requires approval. Run `c-lean instructions` after switching modes.
+See the [workflow](docs/workflow.md) for protected paths, test commands and hooks.
 
 The [change record](docs/workflow.md#executable-acceptance-criteria) can pair each
 requirement with a test command or a review by a person. The architecture check

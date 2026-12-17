@@ -20,16 +20,16 @@ This review covers all built-in rule IDs and their principal interactions.
 | DU01, TS03, FR02, FR03 | Removing duplication can add helper functions | Extract shared behaviour, not a chain of forwarding wrappers. DU01 concerns production; TS03 applies the same model to tests with its own limit. Shared helpers have real callers; FR03 counts production functions with exactly one caller. |
 | DC01, TS01, TS02, TS03 | Tests call helpers, while dead-code rules require production references | DC01 applies to production symbols, not test helpers. An assertion in a directly called same-file helper satisfies TS01. Assert on production behaviour, not only a stub's configured value. Joint case: `TS01/e1-helper`. |
 | DC02, DC03, NM01 | Constants and domain names can be obscured by excessive explanation or computed replacements | Use domain names and named constants, including constant tables. Prose explaining intent is not commented-out code. Renaming a constant to the glossary's term does not require replacing useful data with computation. |
-| HD01, HD02, HD03 | Suppression, test changes and new policy files can resemble forbidden gate edits | A suppression needs its complete approved metadata. Existing test edits must be declared in an approved change record. Gate configuration remains protected. An implementer may propose its own unapproved record; that is the explicit HD02 exception, not permission to approve it or edit another record. |
+| HD01, HD02, HD03 | Suppression, test changes and new policy files can resemble forbidden gate edits | A suppression needs its complete approved metadata. Declare existing test edits in the change record and deletions in `tests.delete`. HD02 allows implementers to create their own record. Gate configuration and existing records stay protected. |
 | GR01, FX01, CP01 | Resolved calls and effect isolation can require knowledge across components | Annotate collaborator types, map effect APIs to effect components, and pass the needed collaborator directly. Imported external symbols are distinct from unresolved local calls. GR01 is Python-specific; runtime trace evidence complements the static graph. |
 
 ## Contracts and rule policy
 
 | Interaction | Resolution |
 | --- | --- |
-| C1/C2 vs HD02 | The implementer may write an unapproved proposal; a non-implementer commits approval and any model change before implementation. |
+| C1/C2 vs HD02 | Commit the record and any model change before implementation. Either `require_human_approval: true` or a GitHub review policy requires a non-implementer to commit approval first. |
 | C4 vs TS01/TS02 | An assertion is necessary but does not prove a new test adds value. Test admission checks survivors and runtime, and reports absent marginal mutant kills by default. `tests.redundancy: block` opts into strict admission. A lack of unique sampled kills does not prove a specification, regression or property test is redundant. |
-| C4 pruning vs HD03 | `tests prune` only lists candidates. Deleting a test is a separate declared, approved change. |
+| C4 pruning vs HD03 | `tests prune` only lists candidates. Declare any test deletion in the record before implementation. |
 | C5 vs deterministic rules | The judge remains advisory and cannot override deterministic blocking findings. |
 | C6 vs severity | Warnings block until acknowledged; report findings do not. Baselines deliberately downgrade matching findings. Off applies to individual rules, not a claim that omitted contracts passed. |
 | Selected stages vs complete gate | A stage is a diagnostic scope. Only the complete CI check evaluates the full policy. |

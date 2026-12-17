@@ -22,6 +22,10 @@ internal sealed record ChangeRecord(string Path, string Id, IReadOnlyList<string
 
     public IReadOnlyList<AcceptanceCriterion> Acceptance { get; init; } = [];
 
+    public bool ExistsAtBase { get; init; }
+
+    public bool Uncommitted { get; init; }
+
     public Approval? Approval { get; init; }
 }
 

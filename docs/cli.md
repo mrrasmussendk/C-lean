@@ -13,10 +13,10 @@ list their subcommands. Help never executes the requested operation.
 | `init` | Write missing setup files, draft architecture, configure hooks |
 | `doctor` | Check installed adapters and spec major versions |
 | `check` | Run the complete check or a selected scope |
-| `change new <id>` | Create an unapproved proposal |
-| `change list` | List records, pending approvals first |
+| `change new <id>` | Create a change record to commit before implementation |
+| `change list` | List records, showing pending approvals first when required |
 | `change show <id>` | Read a record and its approval status |
-| `change approve <id>` | Approve as a non-implementer; commit the approval next |
+| `change approve <id>` | Record a non-implementer’s approval, then commit it. Optional by default |
 | `rules` | List built-in rules and repository extensions |
 | `explain <ID>` | Read a definition and fix guidance |
 | `rule new <ID>` | Create a custom rule, initially off |
@@ -32,6 +32,12 @@ list their subcommands. Help never executes the requested operation.
 | `instructions` | Refresh generated sections in agent instructions |
 | `hook` | Process an agent edit event from stdin |
 | `version` | Print core and specification versions |
+
+The [change workflow](workflow.md#choose-whether-to-require-human-approval) uses the
+top-level `require_human_approval` setting in `gate.yaml`. Set it to `true` to require
+approval or `false` to opt out. Omitting it is equivalent to `false`. A configured
+GitHub review policy still requires approval. Run
+`c-lean instructions` to refresh the agent guidance after a change.
 
 ## Options
 
@@ -83,7 +89,7 @@ still collect shared native evidence, which may run tests and mutation work. A s
 passing says nothing about stages you omitted. Keep `c-lean check` without `--stage`
 in CI.
 
-Offline checks still run approved acceptance commands, command rules, fitness commands
+Offline checks still run acceptance commands from valid records, command rules, fitness commands
 and shared contract examples for their selected stages. With [verified GitHub approvals](workflow.md#verified-github-approvals)
 enabled, the full check and the rules stage require a live review lookup and reject `--offline`.
 API compatibility requires `.gate/base/api.json` when the head declares an API.

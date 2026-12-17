@@ -9,37 +9,46 @@ namespace Gate.Cli;
 /// <summary>`c-lean change new`, `c-lean change approve` and `c-lean conflict`. Anyone starts a record; only a human approves one.</summary>
 internal static class ChangeCommands
 {
-    private const string ApprovalKey = "\napproval:";
-
     public static int New(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
-        var path = Path.Combine(Options.Value(arguments, Options.RootOption, Options.Here), Layout.Record(Id(words)));
+        var root = Options.Value(arguments, Options.RootOption, Options.Here);
+        var id = Id(words);
+        var path = Path.Combine(root, Layout.Record(id));
         if (Files.Exists(path))
         {
             throw new GateFailure($"{path}: a change record with this id exists. Choose another id.");
         }
 
-        Files.Write(path, Templates.ChangeRecord.Replace("{id}", Id(words)));
+        var config = Files.Exists(Path.Combine(root, Layout.Config)) ? InputReader.Config(root) : InputReader.Unpinned;
+        Files.Write(path, Templates.ChangeRecord.Replace("{id}", id.Replace("'", "''")));
         Surroundings.Print($"wrote {path}");
-        Surroundings.Print(Guide.AfterNewChange(Id(words)));
+        Surroundings.Print(Guide.AfterNewChange(id, config));
         return C6Hardening.Passed;
     }
 
     public static int Approve(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
+        var id = Id(words);
         var config = InputReader.Config(root);
         var approver = config.Approvals is { } policy ? GitHubReviews.Approver(root, policy) : GitChange.UserName(root);
+        if (string.IsNullOrWhiteSpace(approver))
+        {
+            throw new GateFailure("Set git user.name before approving a change.");
+        }
+
         if (config.Implementers.Contains(approver))
         {
-            Surroundings.PrintError($"c-lean: approval refused: git user.name is '{approver}', which gate.yaml lists under `implementers`. An implementer proposes a change record; someone else approves it. Commit the record without an approval and ask a human to run `c-lean change approve {Id(words)}`.");
+            Surroundings.PrintError($"c-lean: approval refused: git user.name is '{approver}', which gate.yaml lists under `implementers`. An implementer proposes a change record; someone else approves it. Commit the record without an approval and leave approval to a non-implementer.");
             return C6Hardening.Blocked;
         }
 
-        var record = ChangeStatus.Existing(root, Id(words));
-        var approved = Documents.Read(record.Path, text => ApprovedRecord(record, text, approver));
-        Files.Write(record.Path, approved);
-        foreach (var line in ChangeStatus.Summary(record).Concat(Guide.AfterApproval(approver, Unmodelled(root, record))))
+        var record = ChangeStatus.Existing(root, id);
+        var unmodelled = Unmodelled(root, record);
+        var approval = new Approval(approver, Surroundings.Today(), C1ChangeRecord.Digest(record));
+        var updated = Documents.Read(record.Path, text => Signed(record.Path, text, approval));
+        Files.Write(record.Path, updated);
+        foreach (var line in ChangeStatus.Summary(record).Concat(Guide.AfterApproval(approver, unmodelled)))
         {
             Surroundings.Print(line);
         }
@@ -48,15 +57,12 @@ internal static class ChangeCommands
         return C6Hardening.Passed;
     }
 
-    private static string ApprovedRecord(ChangeRecord record, string text, string approver)
+    private static string Signed(string path, string text, Approval approval)
     {
-        var body = ChangeText.Proposal(text);
-        var login = approver.Replace("'", "''");
-        var digest = C1ChangeRecord.Digest(record);
-        var approved = $"{body}{ApprovalKey}\n  approver: '{login}'\n  at: {Surroundings.Today()}\n  digest: {digest}\n";
-        var parsed = ChangeText.Record(record.Path, approved);
-        return parsed.Approval?.Approver == approver && parsed.Approval.Digest == digest && C1ChangeRecord.Digest(parsed) == digest
-            ? approved : throw new GateFailure($"Cannot preserve the change record and approval in {record.Path}. Check its YAML and your identity.");
+        var updated = ChangeText.WithApproval(text, approval);
+        var signed = ChangeText.Record(path, updated);
+        return signed.Approval == approval && C1ChangeRecord.Digest(signed) == approval.Digest
+            ? updated : throw new GateFailure($"{path}: the approval could not be saved without changing the record.");
     }
 
     public static int Conflict(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
@@ -73,5 +79,6 @@ internal static class ChangeCommands
         record.Delta.Add.Except(Documents.Read(Path.Combine(root, Layout.Architecture), ConfigText.Architecture).Edges).ToList();
 
     public static string Id(IReadOnlyList<string> words) =>
-        words.Count > 0 ? words[0] : throw new GateFailure("the change id is missing. Usage: c-lean change new|show|approve <id>");
+        words.Count > 0 && !string.IsNullOrWhiteSpace(words[0]) && !words[0].Any(c => c is '/' or '\\' || char.IsControl(c))
+            ? words[0] : throw new GateFailure("Use a nonempty change id without path separators or control characters.");
 }

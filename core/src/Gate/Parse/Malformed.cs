@@ -38,7 +38,9 @@ internal static class Malformed
         var missing = new[] { "spec", "languages", "implementers", "protected" }
             .Where(key => Yaml.Texts(root, key).Count == 0)
             .Select(key => $"1: `{key}` is missing or empty. Add it; `c-lean init` writes a complete example.");
-        return [.. missing, .. unknown, .. ExtensionShapes(Yaml.Map(root, "packages")), .. ExtensionProblems(config), .. TestProblems(Yaml.Map(root, "tests")), .. RuleProblems(Yaml.Map(root, "rules"), customIds)];
+        var approval = Yaml.Keys(root).Where(key => key == "require_human_approval" && Yaml.Text(root, key) is not ("true" or "false"))
+            .Select(key => $"{Line(root, key)}: `{key}` must be true or false.");
+        return [.. missing, .. approval, .. unknown, .. ExtensionShapes(Yaml.Map(root, "packages")), .. ExtensionProblems(config), .. TestProblems(Yaml.Map(root, "tests")), .. RuleProblems(Yaml.Map(root, "rules"), customIds)];
     }
 
     private static IEnumerable<string> ExtensionShapes(YamlMappingNode packages) =>

@@ -235,17 +235,17 @@ The six contracts are implemented once, in the core, and work only on graphs, ha
 
 ### C1 Change record
 
-Every change carries a `changes/<id>.yaml` record, written and approved before implementation starts. Anyone writes it, the implementer included: until it is approved it is a proposal. Only someone who is not the implementer approves it.
+Every change carries one `changes/<id>.yaml` record committed before implementation starts. The implementer may write it. The top-level `gate.yaml` setting `require_human_approval` defaults to `false`. Either `true` or a configured GitHub review policy requires approval.
 
 - **Reason:** exactly one, from a fixed taxonomy (feature, fix, refactor, dependency, performance, compliance), plus the actor who asked for it.
 - **Architecture delta:** edges added and edges removed (C2).
-- **Acceptance criteria** may be sentences or entries with a unique `id`, a `description` and `verification.type` of `human` or `test`. A test requires a command. All of these fields participate in the approval digest. Sentence-only records keep their prior digest. The full check and the rules stage run each approved test once. A missing command executable, a nonzero exit or a 120-second timeout blocks. Human items are reported for review.
+- **Acceptance criteria** may be sentences or entries with a unique `id`, a `description` and `verification.type` of `human` or `test`. A test requires a command. All of these fields participate in the approval digest. Sentence-only records keep their prior digest. The full check and the rules stage run each test once after the record passes C1. A missing command executable, a nonzero exit or a 120-second timeout blocks. Human items are reported for review.
 - **Verified approvals** are optional. If configured, the full check and the rules stage require a clean checkout and live GitHub reviews of the exact PR head. The reviewer policy at the target tip takes precedence over the proposal. The named approver and enough distinct eligible accounts must approve. See the [review policy](../docs/workflow.md#verified-github-approvals).
 - **Declared test changes:** existing tests the change will modify or delete, each with a reason (HD03).
 - A change that needs two reasons is two changes. The core rejects a record with more than one.
-- Approval is recorded by someone other than the implementer. The implementer cannot edit the record after approval.
-- **Proposal:** the implementer may create the record of its own change and change it while it carries no approval. An approval counts only when the last commit that changed the record is not the implementer's, so an approval block the implementer wrote, or a record it changed after approval, blocks.
-- **Order:** the commit that carries the approval precedes every implementation commit (C2).
+- **Optional approval** allows implementation once the record is committed. Approval metadata does not affect the merge decision.
+- **Required approval** needs a non-implementer as the approver and a matching digest of the declared fields. The last commit touching the record must be by a non-implementer.
+- **Order** requires the record and any required approval before every implementation commit (C2).
 
 ### C2 Architecture delta
 
@@ -299,7 +299,7 @@ The judge is advisory in this version. The contract exists so its verdicts are r
 
 ### C6 Hardening
 
-- **Protected paths:** `gate.yaml`, `architecture.yaml`, approved `changes/<id>.yaml` files (the record a change proposes is open to the implementer until it is approved; every other record is not), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions and linter severity settings. The core compares the change's paths against the list and blocks on a match from the implementer identity.
+- **Protected paths:** `gate.yaml`, `architecture.yaml`, existing `changes/<id>.yaml` files (the implementer may create the current record), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions and linter severity settings. The core compares the change's paths against the list and blocks on a match from the implementer identity.
 - **Suppressions:** the only accepted form is HD01. Compiler-level and linter-level disable switches are violations.
 - **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
 - **Hooks:** agent hooks give fast feedback only. CI is the gate, because hooks can fail open.
@@ -343,7 +343,7 @@ The CLI is `c-lean`; `install.sh` installs the core and available native package
 | --- | --- |
 | `c-lean init` | Detects bundled languages, records installed package versions, writes `gate.yaml`, generates `architecture.yaml` from the current graph for a human to edit, adds the CI job, the protected-path rules and the agent hooks |
 | `c-lean check` | Runs every stage on the current change. `--stage <name>` runs one; `check --help` lists all stages |
-| `c-lean change new` | Creates a `changes/<id>.yaml` skeleton: a proposal, which the implementer may write |
+| `c-lean change new` | Creates a `changes/<id>.yaml` skeleton that the implementer may fill in |
 | `c-lean change list` | Prints every change record with where it stands, those that wait for approval first |
 | `c-lean change show <id>` | Prints what a record commits the change to |
 | `c-lean change approve` | Prints the record and records approval. Refused for the implementer identity |

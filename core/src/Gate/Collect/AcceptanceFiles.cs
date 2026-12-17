@@ -4,7 +4,7 @@ using Gate.Model;
 
 namespace Gate.Collect;
 
-/// <summary>Execute only the commands of one approved change record. Human criteria stay in C1.</summary>
+/// <summary>Execute only the commands of one valid change record. Human criteria stay in C1.</summary>
 internal static class AcceptanceFiles
 {
     private const int TimeoutSeconds = 120;
@@ -22,7 +22,7 @@ internal static class AcceptanceFiles
         var location = new Location(record.Path, 0);
         return record.Acceptance.Where(item => item.IsTest)
             .Select(item => valid ? Verify(root, location, item)
-                : new Finding("C1.acceptance", Severities.Block, location, $"{item.Id} was not run. Resolve the change record and approval findings first."))
+                : new Finding("C1.acceptance", Severities.Block, location, $"{item.Id} was not run. Resolve the change record findings first."))
             .ToList();
     }
 

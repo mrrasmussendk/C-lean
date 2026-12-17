@@ -47,7 +47,7 @@ internal static class CheckCommand
                 throw new GateFailure("Verified approvals require an online GitHub review check. Run without --offline.");
             }
 
-            return Input(root, InputReader.OfflineChange(root), "", stage);
+            return Input(root, InputReader.Read(root, InputReader.OfflineChange(root), ("", ""), config), "", stage);
         }
 
         var baseRef = Options.Value(arguments, "--base", "origin/main");
@@ -62,15 +62,16 @@ internal static class CheckCommand
         TestBench.RunHead(new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut)), config, new MutationScope(change.Lines, head));
         before.GetAwaiter().GetResult();
         GitHubReviews.CheckRevision(root, reviewed);
-        var input = Input(root, change, trees.Base, stage);
+        var effective = reviewed is null ? config : config with { RequireHumanApproval = true };
+        var input = Input(root, InputReader.Read(root, change, trees, effective), trees.Base, stage);
         GitHubReviews.CheckRevision(root, reviewed);
         return input;
     }
 
     /// <summary>Collect repository extensions only for the stages that consume them.</summary>
-    private static CheckInput Input(string root, ChangeSet change, string baseTree, string stage)
+    private static CheckInput Input(string root, CheckInput input, string baseTree, string stage)
     {
-        var input = InputReader.Read(root, change);
+        var change = input.Change;
         return input with
         {
             Acceptance = stage is Stages.All or "rules" ? AcceptanceFiles.Evidence(root, input) : [],

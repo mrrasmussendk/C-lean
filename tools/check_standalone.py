@@ -71,6 +71,8 @@ def main(archive):
         config_path = project / "gate.yaml"
         config = yaml.safe_load(config_path.read_text())
         assert config["languages"] == ["python"], config
+        assert config["require_human_approval"] is False, config
+        assert "c-lean change approve" not in (project / "AGENTS.md").read_text()
         config["tests"]["commands"] = {"python": "gate-python unittest --start tests"}
         config_path.write_text(yaml.safe_dump(config, sort_keys=False))
         workflow = (project / ".github/workflows/gate.yml").read_text()
@@ -88,6 +90,8 @@ def main(archive):
         record_path.write_text(yaml.safe_dump(record, sort_keys=False))
         run("git", "add", "changes/standalone.yaml", cwd=project)
         run("git", "commit", "-qm", "Propose standalone smoke change", cwd=project)
+        run(gate, "check", "--base", "baseline", "--stage", "rules", "--root", project)
+        # A non-implementer can still approve voluntarily.
         run(gate, "change", "approve", "standalone", "--root", project)
         run("git", "add", "changes/standalone.yaml", cwd=project)
         run("git", "commit", "-qm", "Approve standalone smoke change", cwd=project)

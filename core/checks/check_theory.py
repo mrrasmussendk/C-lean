@@ -195,6 +195,18 @@ class TheoryChecks(unittest.TestCase):
         result = self.invoke("contracts", "test", expected=1)
         self.assertIn("cannot send input", result)
 
+    def test_contract_early_exit_with_more_input_than_a_pipe_can_buffer(self):
+        op = operation()
+        op["parameters"][0]["domain"] = domain(type="string")
+        op["examples"][0]["arguments"] = ["x" * (2 * 1024 * 1024)]
+        self.api([], [op])
+        self.write(".gate/contracts.yaml", "implementations: {early: tools/early}\n")
+        self.write("tools/early", "#!/bin/sh\necho 5\nexit 7\n")
+        (self.root / "tools/early").chmod(0o755)
+        output = self.invoke("contracts", "test", expected=1)
+        self.assertIn("early failed", output)
+        self.assertIn("exit 7", output)
+
     def test_shared_contract_validation_and_stage_isolation(self):
         self.api([], [operation()])
         self.write(".gate/contracts.yaml", "implementations: {test: missing-program}\n")

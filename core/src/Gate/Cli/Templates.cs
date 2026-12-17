@@ -4,10 +4,9 @@ namespace Gate.Cli;
 internal static class Templates
 {
     public const string ChangeRecord = """
-        # A change record. Anyone may write it, the implementer included: it is a proposal until someone who is
-        # not an implementer runs `c-lean change approve {id}` and commits the approval. Editing it afterwards
-        # voids the approval.
-        id: {id}
+        # Commit this record before implementation. Human approval is optional unless
+        # gate.yaml enables require_human_approval or verified GitHub reviews.
+        id: '{id}'
         # Exactly one of: feature, fix, refactor, dependency, performance, compliance.
         reason: feature
         # Who asked for the change.
@@ -33,7 +32,10 @@ internal static class Templates
         spec: 1.0
         languages: [{languages}]
         implementers: [agent-bot]
-        # Optional verified GitHub PR reviews. Use github.com logins and protect the target branch.
+        # Set to true to require a non-implementer's approval before implementation.
+        # Run `c-lean instructions` after changing this setting.
+        require_human_approval: false
+        # Configuring GitHub reviews also requires approval, regardless of the flag. Use github.com logins and protect the target branch.
         # approvals:
         #   repository: owner/project
         #   reviewers: [alice, bob]

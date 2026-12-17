@@ -3,6 +3,8 @@
 import re
 from dataclasses import dataclass
 
+from yaml import MappingNode
+
 from gate_python import textlines, yamltree
 from gate_python.model import Component, Config, InputError, Inputs, Problem, SourceFile
 from gate_python.rule_table import BY_ID, LEVELS, OFF, ROWS
@@ -19,7 +21,7 @@ def config_of(inputs: Inputs) -> Config:
     rules = [_known(entry) for entry in yamltree.members(yamltree.child(gate, "rules"))]
     architecture = yamltree.document(inputs.architecture)
     return Config(
-        tests=yamltree.texts(yamltree.child(paths, "tests")),
+        tests=_test_paths(gate, paths),
         generated=yamltree.texts(yamltree.child(paths, "generated")) + _excluded(paths, inputs),
         limits={row.rule: row.limit for row in ROWS} | dict(pair for entry in rules for pair in _limit(entry)),
         severities={row.rule: row.severity for row in ROWS}
@@ -65,6 +67,14 @@ def _known(entry: Entry) -> Entry:
             entry, f"names the rule '{rule}', which spec/rules.yaml does not define. Use a rule ID from the spec"
         )
     return entry
+
+
+def _test_paths(gate: Entry, paths: Entry) -> tuple[str, ...]:
+    """Legacy flat configs list test globs. A top-level mapping holds test commands and budgets."""
+    tests = yamltree.child(paths, "tests")
+    if paths is gate and tests is not None and isinstance(tests.node, MappingNode):
+        return ()
+    return yamltree.texts(tests)
 
 
 def _excluded(paths: Entry, inputs: Inputs) -> tuple[str, ...]:

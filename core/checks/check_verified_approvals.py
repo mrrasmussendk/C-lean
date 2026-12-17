@@ -203,6 +203,18 @@ class VerifiedApprovals(unittest.TestCase):
         self.api[REVIEWS] = [[]]
         self.check()
 
+    def test_target_review_policy_still_checks_digest_when_head_opts_out(self):
+        self.approved_change()
+        config = yaml.safe_load(self.config.read_text())
+        del config["approvals"]
+        config["require_human_approval"] = False
+        self.config.write_text(yaml.safe_dump(config))
+        self.record.write_text(self.record.read_text().replace("actor: customer", "actor: someone-else"))
+        self.head = self.commit("Change a signed field and remove the policy")
+        self.api[PULL]["head"]["sha"] = self.head
+        self.api[REVIEWS] = [[self.review()]]
+        self.check()
+
     def test_stricter_target_tip_takes_precedence_over_the_merge_base(self):
         self.approved_change()
         self.git("switch", "--quiet", "baseline")

@@ -18,11 +18,10 @@ internal static class HD02
     }
 
     /// <summary>
-    /// The implementer may write the change record of its own change, as a proposal: C1 then requires that a
-    /// human committed its approval last. A record the change deletes is not a proposal and stays protected.
+    /// The implementer may write its own new change record. Existing and deleted records stay protected.
     /// </summary>
     private static bool Proposed(CheckInput input, string path) =>
-        input.Records.Any(record => record.Path == path);
+        input.Records.Any(record => record.Path == path && !record.ExistsAtBase);
 
     private static Finding Finding(Commit commit, string path)
     {

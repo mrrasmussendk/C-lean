@@ -12,11 +12,13 @@ internal static class ConfigText
     public static Config Config(string text)
     {
         var root = Yaml.Root(text);
+        var approvals = ReviewText.Policy(root);
         return new Config(Yaml.Text(root, "spec"), Yaml.Texts(root, "languages"), Yaml.Texts(root, "implementers"), Rules(root), Yaml.Texts(root, "protected").Append(IgnoreFile).Distinct().ToList())
         {
+            RequireHumanApproval = approvals is not null || Yaml.Flag(root, "require_human_approval"),
             Tests = Tests(Yaml.Map(root, "tests")),
             Judge = Judge(Yaml.Map(root, "judge")),
-            Approvals = ReviewText.Policy(root),
+            Approvals = approvals,
             Commands = Commands(Yaml.Map(root, "packages")),
             Extensions = Extensions(Yaml.Map(root, "packages")),
             Excluded = Yaml.Texts(Yaml.Map(root, "paths"), "excluded"),

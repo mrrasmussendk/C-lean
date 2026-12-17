@@ -105,8 +105,11 @@ internal static class Guide
             ? "note: gate-csharp is not installed. Install it with `dotnet tool install --global C-Lean.CSharp`, or run the gate's install.sh."
             : $"note: gate-{language} is not installed. Run the gate's install.sh; it installs the package of every language whose toolchain is on this machine.";
 
-    public static string AfterNewChange(string id) =>
-        $"Next: fill in `actor`, `acceptance` and `delta` in that file and commit it. It is a proposal until someone who is not an implementer runs `c-lean change approve {id}` and commits the approval; implementation starts after that.";
+    public static string AfterNewChange(string id, Model.Config config) =>
+        "Fill in the reason, actor, acceptance criteria, delta and test changes. Commit the record before implementation. "
+        + (config.RequireHumanApproval
+            ? $"Wait for a non-implementer to run `c-lean change approve {id}` and commit the approval."
+            : "Human approval is optional. You can implement after committing the record.");
 
     /// <summary>What the approver still does: the approval is text until they commit it, and a new edge must be in the model.</summary>
     public static IReadOnlyList<string> AfterApproval(string approver, IReadOnlyList<Model.ComponentEdge> unmodelled) =>

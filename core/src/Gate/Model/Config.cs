@@ -22,6 +22,8 @@ internal sealed record Config(
     IReadOnlyDictionary<string, RuleSetting> Rules,
     IReadOnlyList<string> Protected)
 {
+    public bool RequireHumanApproval { get; init; }
+
     public required TestSettings Tests { get; init; }
 
     public required JudgeSettings Judge { get; init; }

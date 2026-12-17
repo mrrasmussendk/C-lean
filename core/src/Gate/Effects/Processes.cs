@@ -58,9 +58,9 @@ internal static class Processes
         }
 
         using var process = Process.Start(start) ?? throw new GateFailure($"cannot start {call.Command}");
-        var input = Send(process.StandardInput, call.Input);
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEndAsync();
+        var input = Send(process.StandardInput, call.Input);
         var limit = call.TimeoutSeconds > 0 ? (int)(call.TimeoutSeconds * MillisecondsPerSecond) : Timeout.Infinite;
         if (!process.WaitForExit(limit))
         {
@@ -70,7 +70,7 @@ internal static class Processes
 
         return input.Result.Length == 0
             ? new ProcessResult(process.ExitCode, output.Result, error.Result)
-            : new ProcessResult(InputFailed, output.Result, $"cannot send input to {call.Command}: {input.Result}. {error.Result}");
+            : new ProcessResult(InputFailed, output.Result, $"cannot send input to {call.Command} (exit {process.ExitCode}): {input.Result}. {error.Result}");
     }
 
     /// <summary>A command may close stdin early. Report the failed delivery to the caller, even if the command exits zero.</summary>

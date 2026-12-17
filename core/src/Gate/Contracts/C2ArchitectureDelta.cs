@@ -62,7 +62,7 @@ internal static class C2ArchitectureDelta
         var listed = string.Join("; ", causes.Take(ShownCauses).Select(cause => cause.Text));
         var more = causes.Count > ShownCauses ? $" and {causes.Count - ShownCauses} more" : "";
         var where = verb == "adds" ? "in" : "that was in";
-        return Blocking.At("C2.undeclared", new Location(first.File, first.Line), $"the change {verb} component edge {Show(edge)} and the change record does not declare it. The dependency {where} the code: {listed}{more}. Undo it, or run `c-lean conflict` so a human can declare it.");
+        return Blocking.At("C2.undeclared", new Location(first.File, first.Line), $"the change {verb} component edge {Show(edge)} and the change record does not declare it. The dependency {where} the code: {listed}{more}. Undo it, or declare it in the record before implementation.");
     }
 
     private static Finding Unobserved(string record, ComponentEdge edge, string key) =>
@@ -71,17 +71,17 @@ internal static class C2ArchitectureDelta
     private static IEnumerable<Finding> NotAllowed(CheckInput input) =>
         input.Records.SelectMany(record => record.Delta.Add)
             .Except(input.Architecture.Edges)
-            .Select(edge => Blocking.At("C2.model", new Location(Model, 0), $"the change record declares edge {Show(edge)} and `edges` in {Model} has no `{{from: {edge.From}, to: {edge.To}}}`. The human who approves the record adds it to the model in the same commit."));
+            .Select(edge => Blocking.At("C2.model", new Location(Model, 0), $"the change record declares edge {Show(edge)} and `edges` in {Model} has no `{{from: {edge.From}, to: {edge.To}}}`. The policy owner must add it to the model before implementation."));
 
     /// <summary>The commits that change the model and the record precede every implementation commit: every commit that touches an unprotected path.</summary>
     private static IEnumerable<Finding> OutOfOrder(CheckInput input)
     {
         var commits = input.Change.Commits;
         var guarded = input.Config.Protected;
-        var firstImplementation = commits.TakeWhile(commit => commit.Paths.All(path => Glob.MatchesAny(guarded, path))).Count();
+        var firstImplementation = commits.TakeWhile(commit => commit.Paths.All(path => IsDeclaration(path) || Glob.MatchesAny(guarded, path))).Count();
         return commits.Skip(firstImplementation)
             .Where(commit => commit.Paths.Any(IsDeclaration))
-            .Select(commit => Blocking.At("C2.order", new Location(Model, 0), $"commit {commit.Id} by '{commit.Author}' changes {string.Join(", ", commit.Paths.Where(IsDeclaration))} after an earlier commit already changed implementation files. The commit that changes the model and the record must come first: declare, then implement."));
+            .Select(commit => Blocking.At("C2.order", new Location(Model, 0), $"commit {commit.Id} by '{commit.Author}' changes {string.Join(", ", commit.Paths.Where(IsDeclaration))} in or after the first implementation commit. The commit that changes the model and the record must come first: declare, then implement."));
     }
 
     private static bool IsDeclaration(string path) =>

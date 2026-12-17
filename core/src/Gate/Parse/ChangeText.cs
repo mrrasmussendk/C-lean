@@ -1,4 +1,6 @@
 using Gate.Model;
+using YamlDotNet.Core;
+using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
 
 namespace Gate.Parse;
@@ -21,25 +23,30 @@ internal static class ChangeText
         };
     }
 
-    /// <summary>Replace only the approval, even when later fields contain criteria or tests.</summary>
-    public static string Proposal(string text)
+    /// <summary>Use top-level YAML boundaries so renewing an approval never drops later fields.</summary>
+    public static string WithApproval(string text, Approval approval)
     {
-        var root = Yaml.Root(text);
-        if (root.Style == YamlDotNet.Core.Events.MappingStyle.Flow)
+        var parser = new Parser(new StringReader(text));
+        parser.Consume<StreamStart>();
+        parser.Consume<DocumentStart>();
+        var mapping = parser.Consume<MappingStart>();
+        var name = approval.Approver.Replace("'", "''");
+        var entry = $"approval: {{approver: '{name}', at: '{approval.At}', digest: {approval.Digest}}}";
+        while (!parser.Accept<MappingEnd>(out _))
         {
-            throw new YamlDotNet.Core.YamlException("use a block mapping for the change record before approving");
+            var key = parser.Consume<Scalar>();
+            parser.SkipThisAndNestedEvents();
+            if (key.Value == "approval")
+            {
+                var separator = mapping.Style == MappingStyle.Flow ? ", " : "\n";
+                return text[..(int)key.Start.Index] + entry + separator + text[(int)parser.Current!.Start.Index..];
+            }
         }
 
-        var keys = root.Children.Keys.ToList();
-        var index = keys.FindIndex(key => key is YamlScalarNode { Value: "approval" });
-        if (index < 0)
-        {
-            return text.TrimEnd();
-        }
-
-        var start = (int)keys[index].Start.Index;
-        var end = index + 1 < keys.Count ? (int)keys[index + 1].Start.Index : text.Length;
-        return text.Remove(start, end - start).TrimEnd();
+        var end = (int)parser.Current!.Start.Index;
+        return mapping.Style == MappingStyle.Flow
+            ? text.Insert((int)mapping.Start.Index + 1, entry + ", ")
+            : text[..end].TrimEnd('\r', '\n') + "\n" + entry + "\n" + text[end..];
     }
 
     public static ChangeSet ChangeSet(string text)

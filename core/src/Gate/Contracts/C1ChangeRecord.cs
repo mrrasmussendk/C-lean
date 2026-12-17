@@ -1,4 +1,4 @@
-// C1 Change record: every change carries one approved change.yaml with exactly one reason.
+// C1 Change record: every change carries one change record with exactly one reason.
 using System.Security.Cryptography;
 using System.Text;
 using Gate.Model;
@@ -16,12 +16,18 @@ internal static class C1ChangeRecord
         var records = input.Records;
         if (records.Count != 1)
         {
-            return [Blocking.At("C1.record", new Location(Directory, 0), $"the change touches {records.Count} change records under {Directory} ({string.Join(", ", records.Select(record => record.Path).DefaultIfEmpty("none"))}), required exactly 1. A change that has none needs `c-lean change new <id>` and an approval before implementation; a change that needs two is two changes.")];
+            return [Blocking.At("C1.record", new Location(Directory, 0), $"the change touches {records.Count} change records under {Directory} ({string.Join(", ", records.Select(record => record.Path).DefaultIfEmpty("none"))}), required exactly 1. A change that has none needs `c-lean change new <id>` committed before implementation; a change that needs two is two changes.")];
         }
 
-        var problems = Problems(input.Config, records[0]).Concat(CommitProblems(input, records[0])).Select(problem => Blocking.At(problem.Rule, new Location(records[0].Path, 0), problem.Message));
-        var human = records[0].Acceptance.Where(criterion => !criterion.IsTest);
-        return [.. problems, .. human.Select(criterion => Criterion(records[0], Describe(criterion)))];
+        var record = records[0];
+        var problems = Problems(record);
+        if (input.Config.RequireHumanApproval)
+        {
+            problems = problems.Concat(ApprovalProblems(input.Config, record)).Concat(CommitProblems(input, record));
+        }
+
+        return [.. problems.Select(problem => Blocking.At(problem.Rule, new Location(record.Path, 0), problem.Message)),
+            .. record.Acceptance.Where(criterion => !criterion.IsTest).Select(criterion => Criterion(record, Describe(criterion)))];
     }
 
     /// <summary>Show the exact command and the requirement together before approval and in the evidence.</summary>
@@ -32,7 +38,7 @@ internal static class C1ChangeRecord
 
     /// <summary>Sentences and explicit human criteria remain review reminders.</summary>
     private static Finding Criterion(ChangeRecord record, string criterion) =>
-        new("C1.acceptance", Severities.Report, new Location(record.Path, 0), $"C1.acceptance: the change must satisfy: {criterion}. A reviewer confirms this before merge; the gate does not decide it.")
+        new("C1.acceptance", Severities.Report, new Location(record.Path, 0), $"C1.acceptance: the change must satisfy: {criterion}. The gate does not verify this criterion.")
         {
             Fingerprint = $"C1.acceptance|{record.Path}|{criterion}",
         };
@@ -64,26 +70,22 @@ internal static class C1ChangeRecord
 
     /// <summary>Where a record stands, in words, for the list a human reads before approving.</summary>
     public static string Status(Config config, ChangeRecord record) =>
-        record.Approval is not { } approval ? "proposed, waits for approval"
+        record.Approval is not { } approval ? (config.RequireHumanApproval ? "proposed, waits for approval" : "approval optional")
         : Approved(config, record) ? $"approved by {approval.Approver} on {approval.At}"
+        : !config.RequireHumanApproval ? "invalid approval, approval optional"
         : config.Implementers.Contains(approval.Approver) ? $"approval by implementer '{approval.Approver}' does not count, waits for approval"
         : $"edited after {approval.Approver} approved it on {approval.At}, waits for a new approval";
 
-    private static IEnumerable<(string Rule, string Message)> Problems(Config config, ChangeRecord record)
+    private static IEnumerable<(string Rule, string Message)> Problems(ChangeRecord record)
     {
         if (record.Reasons.Count != 1 || !Taxonomy.Contains(record.Reasons[0]))
         {
             yield return ("C1.reason", $"`reason` holds {record.Reasons.Count} values ({string.Join(", ", record.Reasons.DefaultIfEmpty("none"))}), required exactly 1 of {string.Join(", ", Taxonomy)}. A change with two reasons is two changes.");
         }
 
-        if (record.Actor.Length == 0)
+        if (string.IsNullOrWhiteSpace(record.Actor))
         {
             yield return ("C1.actor", "`actor` is empty. Name who asked for the change.");
-        }
-
-        foreach (var problem in ApprovalProblems(config, record))
-        {
-            yield return problem;
         }
     }
 
@@ -112,8 +114,19 @@ internal static class C1ChangeRecord
     /// </summary>
     private static IEnumerable<(string Rule, string Message)> CommitProblems(CheckInput input, ChangeRecord record)
     {
+        if (record.Approval is null)
+        {
+            yield break;
+        }
+
+        if (record.Uncommitted)
+        {
+            yield return ("C1.approval", "the approved record differs from HEAD. Have a non-implementer commit the approval before implementation.");
+            yield break;
+        }
+
         var last = input.Change.Commits.LastOrDefault(commit => commit.Paths.Contains(record.Path));
-        if (record.Approval is not null && last is not null && input.Config.Implements(last))
+        if (last is not null && input.Config.Implements(last))
         {
             yield return ("C1.approval", $"commit {last.Id} by implementer '{last.Author}' is the last to change the record, and the record carries an approval. An approval counts when the approver commits it: the implementer proposes a record without an `approval` block, and someone else runs `c-lean change approve {record.Id}` and commits the file.");
         }

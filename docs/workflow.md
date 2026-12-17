@@ -6,9 +6,8 @@
 
 ```sh
 c-lean init                             # gate.yaml, a drafted architecture.yaml, CI job, hooks
-c-lean change new add-invoices          # changes/add-invoices.yaml, to fill in: a proposal, by anyone
-c-lean change list                      # the records, those that wait for a human first
-c-lean change approve add-invoices      # by someone who is not an implementer identity
+c-lean change new add-invoices          # fill in changes/add-invoices.yaml and commit it alone
+c-lean change list                      # check which records need approval, if any
 c-lean check --base origin/main         # exit 0 pass, 1 blocked, 2 gate failed, 3 conflict filed
 c-lean fitness                          # measure the repository's own fitness functions now
 c-lean tests nightly                    # full kill matrix; then: c-lean tests prune
@@ -23,60 +22,64 @@ shared contracts, effects and exported boundaries. `--stage <name>` runs one.
 checkout. Online stage selection may still collect shared analysis and test evidence.
 Use the full check in CI; a single stage is a diagnostic scope.
 
-Files a human owns, all protected from the implementer identity:
+The default policy protects the following files. The implementer may create the record for the current change.
 
 | File | Content |
 | --- | --- |
-| `gate.yaml` | Languages, implementer identities, thresholds, protected paths |
+| `gate.yaml` | Languages, implementer identities, approval policy, thresholds, protected paths |
 | `architecture.yaml` | Components, path globs, allowed edges, effect components, boundaries |
-| `changes/<id>.yaml` | One change record per change (C1), with its approval digest. The implementer may propose one; only a human approves it |
+| `changes/<id>.yaml` | One record per change (C1), with an optional approval digest |
 | `.gate/baseline.yaml` | Fingerprints of accepted existing violations: reported, not enforced |
 | `.gate/acks.yaml` | Fingerprints of acknowledged warn-level findings |
 | `.gate/mutation-ignore.yaml`, `.gate/mutation-waivers.yaml` | C4 ignore list and human waivers |
 | `gate.lock` | Pass verdicts of the judge (C5) |
 
-## Proposed by the agent, approved by a human
+## Choose whether to require human approval
 
-A change starts from a change record, and the agent may write it. What it cannot do is
-approve it.
+**The default is off.** Commit one record before the first implementation commit.
+Include one reason, who asked for the change, acceptance criteria, component edges,
+and any existing tests the change will modify or delete. Use `tests.delete` for a
+deletion. A `tests.modify` entry only permits an edit.
 
-1. **The agent proposes.** It runs `c-lean change new <id>`, fills in the reason, who asked,
-   the acceptance criteria, the edges and the tests the change will touch, and commits that
-   file alone. Then it stops and asks. The instructions `c-lean init` writes to `CLAUDE.md`
-   and `AGENTS.md` tell it to.
-2. **A human reads and approves.** `c-lean change list` shows what waits, `c-lean change show
-   <id>` prints one record, and `c-lean change approve <id>` prints what the record commits
-   the change to, records a digest of its fields, and names the edges that still have
-   to go into `architecture.yaml`. The human commits the file.
-3. **The agent implements.** `c-lean check` passes C1 only from here on.
+The repository owner can change this top-level setting in `gate.yaml`. Local
+approval relies on Git metadata, which cannot authenticate a reviewer. An explicit
+[GitHub review policy](#verified-github-approvals) always requires approval, even
+when this flag is false. Remove that policy on the protected branch to opt out.
 
-```
-$ c-lean change list
-Change records in changes/: 3, of which 1 wait for a human
-  add-invoices              proposed, waits for approval
-  fix-rounding              approved by marc on 2026-11-30
-  split-orders              approved by marc on 2026-12-01
+```yaml
+require_human_approval: false
 ```
 
-The default policy uses local Git metadata. It helps detect accidental edits and
-implementer commits. A Git author name can be changed, so the digest alone cannot
-authenticate a reviewer.
+- **`false` or omitted** lets the implementer start after committing the record. An
+  approval is optional. Missing, stale or invalid approval metadata does not block C1.
+- **`true`** makes the record a proposal until someone outside `implementers` approves
+  it and commits the approval. Run the following before implementation.
 
-- `c-lean change approve` refuses when git's `user.name` is listed under `implementers`.
-- An approval block is text anyone could type, so it counts only when the last commit that
-  changed the record is not an implementer's. A record the agent committed with an
-  approval in it, forged or copied, is blocked (`C1.approval`).
-- The digest covers the fields C-Lean checks, including the verification command. A record edited after approval is blocked (`C1.edited`)
-  until it is approved again; the agent may withdraw the approval and propose anew.
-- The record is the one protected path open to the implementer, and only the record of its
-  own change: touching or deleting another one is still HD02.
-- The record and its approval come before the first implementation commit (`C2.order`), so
-  nothing is built on a proposal nobody has read.
+  ```sh
+  c-lean change list
+  c-lean change show add-invoices
+  c-lean change approve add-invoices
+  git add changes/add-invoices.yaml
+  git commit -m "Approve add-invoices"
+  ```
+
+**When upgrading**, set the flag to `true` to retain mandatory approval. Run
+`c-lean instructions` after upgrading or switching modes to refresh both `AGENTS.md`
+and `CLAUDE.md`. Commit the configuration and refreshed instructions together.
+
+In both modes, `change approve` is reserved for non-implementers. In required mode,
+the gate checks the approver and the last commit that touched the record
+(`C1.approval`). Changing the signed fields invalidates the digest (`C1.edited`).
+Commit any new approval before the first implementation commit (`C2.order`).
+
+Switching modes leaves protected paths, warning acknowledgements and conflicts
+unchanged. Online checks use the base checkout to distinguish a new record from
+an edit to an existing one. Offline evidence has no base checkout for that comparison.
 
 ## Executable acceptance criteria
 
 A change can combine automated checks and human judgment. For example, put the
-following in `changes/add-invoices.yaml` before approval.
+following in `changes/add-invoices.yaml` before implementation.
 
 ```yaml
 acceptance:
@@ -98,7 +101,8 @@ in a trusted checkout or an isolated CI worker with minimal permissions.
 `c-lean change show add-invoices` displays the command alongside the requirement.
 Changing an ID, description, verification type or command invalidates approval.
 The full check and `--stage rules` run tests after the record passes C1, including
-with saved evidence in local approval mode. A plain sentence still works as a
+with saved evidence when verified GitHub reviews are disabled. By default, these
+commands run without a human approving them. A plain sentence still works as a
 review reminder and existing sentence-only approvals remain valid.
 
 ## Verified GitHub approvals

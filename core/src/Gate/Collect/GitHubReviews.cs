@@ -30,7 +30,7 @@ internal static class GitHubReviews
             return null;
         }
 
-        var records = InputReader.Records(root, change);
+        var records = InputReader.Records(root, change, ("", ""));
         if (records.Count != 1 || records[0].Approval is not { } approval || !policy.Reviewers.Contains(approval.Approver))
         {
             throw new ReviewDenied("The change needs one record approved by a member of approvals.reviewers on the target branch.");
