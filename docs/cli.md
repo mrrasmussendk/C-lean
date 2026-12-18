@@ -11,6 +11,7 @@ list their subcommands. Help never executes the requested operation.
 | Command | Purpose |
 | --- | --- |
 | `init` | Write missing setup files, draft architecture, configure hooks |
+| `update` | Install the latest stable [standalone release](installation.md#automatic-updates). Use `--check` to check availability without installing |
 | `doctor` | Check installed adapters and spec major versions |
 | `check` | Run the complete check or a selected scope |
 | `change new <id>` | Create a change record to commit before implementation |

@@ -8,7 +8,8 @@ namespace Gate.Cli;
 /// <summary>`c-lean doctor`: version skew between the core, the native packages and the configured spec.</summary>
 internal static class DoctorCommand
 {
-    public const string CoreVersion = "0.1.0";
+    private const int VersionComponents = 3;
+    public static readonly string CoreVersion = typeof(DoctorCommand).Assembly.GetName().Version!.ToString(VersionComponents);
     public const string SpecVersion = "1.0";
 
     public static int Run(IReadOnlyList<string> arguments)

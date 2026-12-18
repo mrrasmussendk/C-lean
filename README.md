@@ -46,6 +46,10 @@ or building the core from source. Git is needed for repository checks. See
 [installation options](docs/installation.md) for release availability, local archives,
 PATH setup, and language-specific GitHub Actions.
 
+Standalone installs tracking `latest` [update automatically](docs/installation.md#automatic-updates).
+Run `c-lean update --check` to see what’s available or `c-lean update` to upgrade now.
+Set `GATE_AUTO_UPDATE=0` to disable background checks.
+
 `init` writes a setup checklist. Review the drafted architecture and baseline, set
 `tests.commands` in `gate.yaml`, and commit the configuration before implementation.
 

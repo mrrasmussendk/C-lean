@@ -52,6 +52,7 @@ builds are tested on macOS 15. On Windows use WSL with the matching Linux releas
 | --- | --- | --- |
 | `GATE_LANGUAGES` | Detect installed toolchains | Comma- or space-separated `python`, `typescript`, `csharp`; `none` installs only the core |
 | `GATE_VERSION` | `latest` | Published release tag, such as `v0.1.0`; branches are not release assets |
+| `GATE_AUTO_UPDATE` | `1` | Set to `0` during installation or in your shell to disable automatic updates |
 | `GATE_HOME` | `~/.gate` | Stores complete installations under `releases/` |
 | `GATE_BIN` | `~/.local/bin` | Installs command launchers; add this directory to `PATH` |
 | `GATE_ARCHIVE` | Download from GitHub Releases | Local archive with an adjacent `.sha256` file |
@@ -65,6 +66,32 @@ Archives and their SHA-256 files are verified before extraction. Preparation and
 validation finish before command launchers are replaced. Older installation directories
 remain available under `GATE_HOME/releases`; remove unused ones when no launcher refers
 to them. The legacy `gate` command remains an alias for `c-lean`.
+
+### Automatic updates
+
+Standalone installations tracking `latest` check for a newer stable release in the
+background on the first regular command each UTC day, starting the day after installation.
+The running command keeps its version and output. Once the download passes SHA-256,
+platform, version and adapter checks, subsequent commands use the new release.
+If a check or installation fails, the current version stays active and the next
+automatic attempt is the following day. Run a manual update to retry sooner and see errors.
+
+```sh
+c-lean version         # Show the installed version.
+c-lean update --check  # Check availability without installing.
+c-lean update          # Install a newer stable version now.
+```
+
+Updates use the original release mirror and selected adapters. Keep their toolchains
+available. Set `GATE_AUTO_UPDATE=0` when installing to keep updates manual, or export
+it in your shell to pause automatic checks. Automatic checks skip CI, offline commands,
+hooks, help and version queries. Plain HTTP mirrors only support manual updates.
+
+Pinned versions, local archives, source checkouts and .NET tool installs stay under
+your control. To switch to automatic updates, or to upgrade an installation that
+predates the updater, run the current installer once with `GATE_VERSION=latest`,
+your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes the updater.
+`GATE_HOME/current` records the active release directory.
 
 ### Install a local archive
 
@@ -88,7 +115,7 @@ Clang and zlib development headers on Linux, or Xcode Command Line Tools on macO
 
 ```sh
 tools/package-release osx-arm64
-# dist/releases/c-lean-osx-arm64.tar.gz and its .sha256 file
+# Produces the archive, its .sha256 checksum and c-lean-osx-arm64.version.
 python3 tools/check_standalone.py dist/releases/c-lean-osx-arm64.tar.gz
 ```
 
@@ -99,7 +126,11 @@ compiles the core ahead of time, so the resulting executable requires no install
 .NET host or runtime. Normal source development still uses `dotnet build core -c Release`.
 
 `.github/workflows/release.yml` builds and tests all four platform archives. Manual runs
-produce downloadable workflow artifacts. A `v*` tag publishes release assets only after
+produce downloadable workflow artifacts. A stable `vX.Y.Z` tag sets the CLI version
+and the per-platform `c-lean-<rid>.version` file. Mirrors must serve that file under
+`latest/download/` and the archive and checksum under `download/vX.Y.Z/` as well as
+`latest/download/`. Set `GATE_RELEASE_TAG=vX.Y.Z` to test a tagged build locally.
+The workflow publishes release assets only after
 the tagged commit passes the shared conformance workflow and every platform smoke test.
 The smoke test hides dotnet, Node and npm, then installs the archive,
 initializes a Python project, runs file/full checks, and executes the core contract corpus.

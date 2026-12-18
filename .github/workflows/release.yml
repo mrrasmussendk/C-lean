@@ -30,6 +30,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
       - name: Build native CLI and archive
+        env:
+          GATE_RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: tools/package-release "${{ matrix.rid }}"
       - name: Check Python installation with no dotnet command available
         run: python3 tools/check_standalone.py "dist/releases/c-lean-${{ matrix.rid }}.tar.gz"

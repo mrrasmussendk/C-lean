@@ -1,7 +1,19 @@
 #!/bin/sh
 # Release distributions use a standalone native executable. Source checkouts can use a developer build.
+unset CDPATH
 here="$(cd "$(dirname "$0")/.." && pwd)"
+check_updates() {
+  [ "$#" -gt 0 ] && [ -r "$here/native/last-check" ] && [ -z "${CI:-}" ] && [ "${GATE_AUTO_UPDATE:-1}" != 0 ] || return 0
+  for argument do
+    case "$argument" in --offline|--help|-h|help|hook|update|version|--version) return 0 ;; esac
+  done
+  IFS= read -r checked < "$here/native/last-check" || checked=
+  [ "$checked" != "$(date -u +%Y-%m-%d)" ] || return 0
+  # The current invocation stays on this release. Never hold the caller's pipes open.
+  (unset CLEAN_GITHUB_TOKEN; exec /bin/sh "$here/native/update" --auto) </dev/null >/dev/null 2>&1 &
+}
 if [ -x "$here/native/gate" ]; then
+  check_updates "$@"
   exec "$here/native/gate" "$@"
 fi
 dll="$here/src/Gate/bin/Release/net10.0/gate.dll"

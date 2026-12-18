@@ -27,6 +27,10 @@ internal static class CommandCatalogue
     [
         new("init", "Set up configuration, architecture, CI and agent hooks.", (args, _) => InitCommand.Run(args)),
         new("doctor", "Check installed packages and specification versions.", (args, _) => DoctorCommand.Run(args)),
+        new("update", "Install the latest stable standalone release.", (args, _) => UpdateCommand.Run(args))
+        {
+            Options = [new("--check", "", "Check for a newer release without installing it.")],
+        },
         new("check", "Check a change, one stage, or one edited file.", (args, _) => CheckCommand.Run(args))
         {
             Options = [Base, Offline,

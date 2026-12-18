@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLS = "sh dirname awk tar gzip cat tr chmod cp mv rm mkdir mktemp sed uname basename git env wc grep find sort head tail cut sleep date xcrun".split()
+TOOLS = "sh ln readlink dirname awk tar gzip cat tr chmod cp mv rm mkdir mktemp sed uname basename git env wc grep find sort head tail cut sleep date xcrun".split()
 
 
 def main(archive):
@@ -53,7 +53,10 @@ def main(archive):
         assert shutil.which("dotnet", path=environment["PATH"]) is None
         assert shutil.which("node", path=environment["PATH"]) is None
         gate = bins / "c-lean"
-        assert "spec 1.0" in run(gate, "version")
+        version = Path(str(archive).removesuffix(".tar.gz") + ".version").read_text().strip()
+        assert run(gate, "version").strip() == f"{version} spec 1.0"
+        assert "--check" in run(gate, "update", "--help")
+        run(gate, "update", expected=2)
         run(bins / "gate-python", "--version")
         assert not (bins / "gate-csharp").exists()
         assert not (home / ".dotnet").exists()

@@ -12,8 +12,20 @@ stage="$(mktemp -d "${TMPDIR:-/tmp}/c-lean-package.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT HUP INT TERM
 bundle="$stage/c-lean"
 mkdir -p "$bundle/core/bin" "$bundle/core/native"
-dotnet publish "$repo/core/src/Gate" -c Release -r "$rid" -p:PublishProfile=Native -o "$stage/publish"
+set -- -c Release -r "$rid" -p:PublishProfile=Native -o "$stage/publish"
+if [ -n "${GATE_RELEASE_TAG:-}" ]; then
+  version="${GATE_RELEASE_TAG#v}"
+  if ! printf '%s\n' "$version" | awk -F. 'NF != 3 {exit 1} {for(i=1;i<=3;i++) if ($i !~ /^(0|[1-9][0-9]*)$/ || $i > 65534) exit 1} END {if(NR != 1) exit 1}'; then
+    echo "Expected a stable vX.Y.Z release tag." >&2
+    exit 2
+  fi
+  set -- "$@" "-p:Version=$version"
+else
+  version="$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' "$repo/core/src/Gate/Gate.csproj")"
+fi
+dotnet publish "$repo/core/src/Gate" "$@"
 cp "$stage/publish/gate" "$bundle/core/native/gate"
+cp "$repo/install.sh" "$bundle/core/native/update"
 cp "$repo/core/bin/gate" "$bundle/core/bin/gate"
 # Copy distributable sources, never local dependencies, build outputs or repository metadata.
 (cd "$repo" && tar --exclude='node_modules' --exclude='obj' --exclude='*/bin/Release' --exclude='*/bin/Debug' \
@@ -23,4 +35,5 @@ tar -xf "$stage/sources.tar" -C "$bundle"
 printf '%s\n' "$rid" > "$bundle/runtime-id"
 COPYFILE_DISABLE=1 tar -czf "$out/c-lean-$rid.tar.gz" -C "$stage" c-lean
 (cd "$out" && if command -v sha256sum >/dev/null 2>&1; then sha256sum "c-lean-$rid.tar.gz"; else shasum -a 256 "c-lean-$rid.tar.gz"; fi) > "$out/c-lean-$rid.tar.gz.sha256"
+printf '%s\n' "$version" > "$out/c-lean-$rid.version"
 printf 'Built %s\n' "$out/c-lean-$rid.tar.gz"
