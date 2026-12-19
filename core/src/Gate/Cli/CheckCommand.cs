@@ -87,7 +87,7 @@ internal static class CheckCommand
     private static void AnalyzeBase(Bench bench, Config config)
     {
         NativeRunner.AnalyzeBase(bench.Root, config, bench.Tree);
-        TestBench.RunBase(bench, config);
+        TestBench.Measure(bench, config);
     }
 
     private static IReadOnlyList<PastChange> History(string root, string mergeBase)

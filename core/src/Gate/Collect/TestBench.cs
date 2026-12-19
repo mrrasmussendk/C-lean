@@ -38,8 +38,8 @@ internal static class TestBench
     private const int TailLines = 15;
     private const string AlreadyBuilt = "1";
 
-    /// <summary>The base of a change: only the suite, for the names and times of the tests that exist.</summary>
-    public static void RunBase(Bench bench, Config config)
+    /// <summary>Collect the same unmodified suite evidence on both revisions, before any language rewrites the tree.</summary>
+    public static void Measure(Bench bench, Config config)
     {
         foreach (var language in config.Tests.Commands.Keys)
         {
@@ -60,33 +60,32 @@ internal static class TestBench
     /// <summary>The head of a change, or the whole code for the nightly run: suite, traces and the kill matrix.</summary>
     public static void RunHead(Bench bench, Config config, MutationScope scope)
     {
+        Measure(bench, config);
         foreach (var language in config.Tests.Commands.Keys)
         {
             var turn = new Turn(bench, language, config.Tests.Commands[language], scope);
-            Setup(turn, config);
+            var tests = Documents.Read(Path.Combine(bench.Out, language, "tests.xml"), InterchangeText.Tests);
             var sheet = Sheet(turn);
             Files.Write(Path.Combine(bench.Out, language, "selection.json"), SelectionText.Report(sheet.Plans, scope.Head));
-            var results = sheet.Switched ? Switched(turn, sheet.Plans) : Rewritten(turn, sheet.Plans);
-            var tests = Documents.Read(Path.Combine(bench.Out, language, "tests.xml"), InterchangeText.Tests);
+            var plans = Runnable(tests, sheet.Plans);
+            var results = sheet.Switched ? Switched(turn, plans, tests) : Rewritten(turn, plans, tests);
             Files.Write(Path.Combine(bench.Out, language, "mutation.json"), Mutation.Report(results, tests.Select(test => test.Name).ToList()));
             Surroundings.Print($"c-lean: {language}: {results.Count} mutants, {results.Count(result => result.Status == Mutation.Survived)} survived{(sheet.Switched ? ", switched in one build" : "")}");
         }
     }
 
     /// <summary>
-    /// The mutants are compiled into the checkout behind a switch. One instrumented build serves the suite, the traces and
+    /// The mutants are compiled into the checkout behind a switch. One instrumented build supplies the traces and
     /// the list of mutants any test reaches; then one test run per reached mutant, in parallel, without rebuilding.
     /// </summary>
-    private static IReadOnlyList<MutantResult> Switched(Turn turn, IReadOnlyList<MutantPlan> plans)
+    private static IReadOnlyList<MutantResult> Switched(Turn turn, IReadOnlyList<MutantPlan> plans, IReadOnlyList<TestRun> tests)
     {
-        var edges = Instrument(turn);
         var reachedFile = Files.Absolute(Path.Combine(turn.Bench.Out, turn.Language, "reached.txt"));
         Files.Write(reachedFile, "");
-        var suite = SuiteTests(turn, reachedFile);
-        Files.Write(Path.Combine(turn.Bench.Out, turn.Language, "traces.json"), Traces.Otlp(Traces.Edges(Files.Read(edges))));
+        var suite = TraceSuite(turn, reachedFile, tests);
         var reached = Files.Read(reachedFile).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
         var limit = Limit(suite);
-        return Runnable(suite, plans)
+        return plans
             .AsParallel().AsOrdered().WithDegreeOfParallelism(Surroundings.Processors())
             .Select(plan => Known(plan, reached) ?? Result(plan, RunTests(turn, new TestCall(For(turn, plan), limit) { Mutant = plan.Id, Built = AlreadyBuilt })))
             .ToList();
@@ -99,14 +98,11 @@ internal static class TestBench
         : null;
 
     /// <summary>Each mutant is applied by replacing bytes of its file, one at a time; then the code is instrumented and the suite run once more.</summary>
-    private static IReadOnlyList<MutantResult> Rewritten(Turn turn, IReadOnlyList<MutantPlan> plans)
+    private static IReadOnlyList<MutantResult> Rewritten(Turn turn, IReadOnlyList<MutantPlan> plans, IReadOnlyList<TestRun> tests)
     {
-        var suite = SuiteTests(turn, "");
-        var limit = Limit(suite);
-        var results = Runnable(suite, plans).Select(plan => Try(turn, plan, limit)).ToList();
-        var edges = Instrument(turn);
-        Suite(turn, "");
-        Files.Write(Path.Combine(turn.Bench.Out, turn.Language, "traces.json"), Traces.Otlp(Traces.Edges(Files.Read(edges))));
+        var limit = Limit(tests);
+        var results = plans.Select(plan => Try(turn, plan, limit)).ToList();
+        TraceSuite(turn, "", tests);
         return results;
     }
 
@@ -121,11 +117,21 @@ internal static class TestBench
     private static double Limit(IReadOnlyList<TestRun> suite) =>
         (suite.Sum(test => test.Seconds) * TimeoutFactor) + TimeoutFloorSeconds;
 
-    private static IReadOnlyList<TestRun> SuiteTests(Turn turn, string reachedFile)
+    /// <summary>Keep trace timings separate. A green suite that fails only after rewriting cannot prove mutant kills.</summary>
+    private static IReadOnlyList<TestRun> TraceSuite(Turn turn, string reachedFile, IReadOnlyList<TestRun> tests)
     {
-        var path = Path.Combine(turn.Bench.Out, turn.Language, "tests.xml");
+        var edges = Instrument(turn);
+        var output = Path.Combine(turn.Bench.Out, turn.Language);
+        var path = Path.Combine(output, "instrumented.xml");
         Files.Write(path, Suite(turn, reachedFile));
-        return Documents.Read(path, InterchangeText.Tests);
+        var traced = Documents.Read(path, InterchangeText.Tests);
+        if (!tests.Any(test => test.Failed) && traced.Any(test => test.Failed))
+        {
+            throw new GateFailure($"The instrumented {turn.Language} suite failed despite a passing unmodified suite. See {path}.");
+        }
+
+        Files.Write(Path.Combine(output, "traces.json"), Traces.Otlp(Traces.Edges(Files.Read(edges))));
+        return traced;
     }
 
     private static void Setup(Turn turn, Config config)

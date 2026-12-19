@@ -224,10 +224,14 @@ tests:
 ```
 
 With a test command set, `c-lean check` works in throwaway checkouts of the base and the
-head. It runs the suite on both, asks the native package for the mutants of the changed
-lines (`gate-<language> mutants`), runs the tests that reach the changed code once per
-mutant, then instruments the code (`gate-<language> instrument`) and runs the suite once
-more to record which component calls which. `c-lean tests nightly` does the same for the
+head. The gate runs the unmodified suite on both revisions before generating mutants or
+adding tracing. The runtime budget compares the sums of the reported test durations
+in their respective `tests.xml` files. Neither the separate `instrumented.xml` run nor
+individual mutant runs count toward this budget. A suite that passes normally but fails
+under instrumentation raises a tooling error.
+
+The native package generates mutants for the changed lines. The gate collects call
+traces and tests each reached mutant. `c-lean tests nightly` does the same for the
 whole code and writes the kill matrix that `c-lean tests prune` reads. Candidates are
 for review, never automatic deletion. New tests with no unique mutant kill are advisory
 by default (`tests.redundancy: report`); `block` enables strict admission. See
@@ -238,14 +242,14 @@ unsuccessfully without reporting a failed test, the gate returns a tooling error
 (exit 2). A reported test failure on the head blocks the change under `C4.failing`.
 
 Each package compiles all mutants into the checkout behind a switch (`GATE_MUTANT`), so
-the core builds once, with tracing in the same build, and then runs one test process
+the core can reuse one instrumented build for tracing and run one test process
 per mutant in parallel without rebuilding. Four things keep that fast:
 
-- The suite run reports which mutants any test reaches. A mutant no test reaches is
+- The instrumented suite reports which mutants any test reaches. A mutant no test reaches is
   recorded as not covered and is not run.
 - Each mutant's run gets the tests that reach the mutated function, as files in
   `$GATE_TEST_FILES` and as `|`-separated names in `$GATE_TESTS`.
-- `$GATE_BUILT` is set for every run after the first, so a test command can skip its
+- `$GATE_BUILT` is set for switched mutant runs after tracing, so a test command can skip its
   build. For .NET, running the built test assembly directly, as above, is about a third
   cheaper per mutant than `dotnet test --no-build`.
 - The checkouts of the base and the head are kept between runs (in the temp directory),

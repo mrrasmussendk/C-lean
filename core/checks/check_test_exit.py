@@ -78,6 +78,49 @@ exit {code}
         self.commit_suite('<TestRun><Results><UnitTestResult testName="first" outcome="Failed"/></Results></TestRun>', 1)
         self.assertIn("C4.failing", self.check(1).stdout)
 
+    def timed_suite(self, seconds, traced=60, plain_result="", trace_result=""):
+        self.commit_suite('<testsuite><testcase name="first" time="2"/></testsuite>', 0)
+        shutil.copy(SAMPLE / "calc.py", self.root)
+        (self.root / "suite.sh").write_text(f"""set -eu
+seconds={seconds}
+result='{plain_result}'
+if grep -q '_gate_mutant' calc.py || test -n "$GATE_MUTANT_REACHED"; then
+    seconds={traced}
+    result='{trace_result}'
+fi
+if test -n "$GATE_MUTANT"; then result='<failure/>'; fi
+echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></testsuite>" > "$GATE_JUNIT"
+""")
+        self.git("add", ".")
+        self.git("commit", "-qm", "add timed function")
+
+    def test_instrumentation_is_excluded_at_the_budget_boundary(self):
+        self.timed_suite(7)
+        self.check(0)
+        out = self.root / ".gate/out/python"
+        self.assertIn("time='7'", (out / "tests.xml").read_text())
+        self.assertIn("time='60'", (out / "instrumented.xml").read_text())
+        self.assertTrue(json.loads((out / "mutants.json").read_text())["switched"])
+        self.assertTrue((out / "traces.json").exists())
+        mutants = json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"]
+        self.assertEqual(["Killed"], [m["status"] for m in mutants])
+
+    def test_fast_instrumentation_cannot_hide_a_real_runtime_increase(self):
+        self.timed_suite(8, traced=1)
+        result = self.check(1)
+        self.assertIn("C4.budget", result.stdout)
+        self.assertIn("adds 6 s", result.stdout)
+
+    def test_plain_failure_cannot_be_masked_by_the_switched_build(self):
+        self.timed_suite(2, traced=2, plain_result="<failure/>")
+        self.assertIn("C4.failing", self.check(1).stdout)
+        report = json.loads((self.root / ".gate/out/python/mutation.json").read_text())
+        self.assertFalse(report["files"])
+
+    def test_broken_instrumentation_is_a_tooling_error(self):
+        self.timed_suite(2, trace_result="<failure/>")
+        self.assertIn("instrumented", self.check(2).stderr)
+
     def test_failing_mutant_run_is_still_a_kill(self):
         self.commit_suite(EMPTY, 0)
         shutil.copy(SAMPLE / "calc.py", self.root)
