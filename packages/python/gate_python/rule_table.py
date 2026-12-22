@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Mapping
 
-PACKAGE_VERSION = "0.1.0"
+PACKAGE_VERSION = "0.5.0"
 SPEC_VERSION = "1.0"
 TOOL_NAME = "gate-python"
 

@@ -16,7 +16,7 @@ def finding_problems(case: Case, expected: frozenset[Finding], actual: frozenset
 
 
 def _show(finding: Finding) -> str:
-    return f"{finding.rule} at {finding.file}:{finding.line}"
+    return f"{finding.severity} {finding.rule} at {finding.file}:{finding.line}"
 
 
 def hash_problems(expect_equal: bool, left: list[str], right: list[str]) -> list[str]:

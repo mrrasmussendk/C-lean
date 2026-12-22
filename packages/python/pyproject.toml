@@ -1,6 +1,6 @@
 [project]
 name = "gate-python"
-version = "0.1.0"
+version = "0.5.0"
 description = "The Python native package of the clean code gate"
 requires-python = ">=3.13"
 dependencies = ["PyYAML"]

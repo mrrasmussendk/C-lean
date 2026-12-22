@@ -16,7 +16,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>c-lean</ToolCommandName>
     <PackageId>C-Lean</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.5.0</Version>
     <Description>C-Lean, the clean code gate: the core and its command, c-lean.</Description>
     <RollForward>Major</RollForward>
   </PropertyGroup>

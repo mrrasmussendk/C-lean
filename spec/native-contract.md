@@ -21,6 +21,15 @@ gate-<language> analyze --root <dir> --out <dir> --config <gate.yaml> --architec
 - Reads the clock nowhere: `--today` is the only date it knows (used by HD01).
 - `gate-<language> --version` prints `<package version> spec <spec version>`.
 
+### Edited files
+
+For the check that follows an edit the core sets `GATE_EDITED_FILES`: paths relative to
+`--root`, one per line. The core then reads only `findings.sarif`, and only the findings
+in those files. A package may use this to do less work: leave out findings in other files,
+`graph.json` and `units.json`. The findings in the named files must equal those of a run
+without the variable, so rules that need the whole program still read all of it. A package
+may ignore the variable. The Python package uses it; the others analyze everything.
+
 ## Failures are readable
 
 Every failure, of any kind, is reported as text a person or an agent can act on

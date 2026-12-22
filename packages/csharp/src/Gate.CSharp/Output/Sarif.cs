@@ -8,7 +8,7 @@ namespace Gate.CSharp.Output;
 /// <summary>findings.sarif: SARIF 2.1.0, one run, one result per finding.</summary>
 internal static class Sarif
 {
-    public const string PackageVersion = "0.1.0";
+    public const string PackageVersion = "0.5.0";
     public const string SpecVersion = "1.0";
     private const string Schema = "https://json.schemastore.org/sarif-2.1.0.json";
 

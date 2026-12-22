@@ -39,8 +39,11 @@ internal sealed record Config(
         new Dictionary<string, IReadOnlyList<string>>();
 
     /// <summary>Whether a commit was written by an implementer identity, which may propose but never approve or configure.</summary>
-    public bool Implements(Commit commit) =>
-        Implementers.Any(implementer => commit.Author.Contains(implementer));
+    public bool Implements(Commit commit) => Implementer(commit).Length > 0;
+
+    /// <summary>The author or co-author of the commit who is an implementer, or empty. An agent often commits under a developer's name.</summary>
+    public string Implementer(Commit commit) =>
+        commit.CoAuthors.Prepend(commit.Author).FirstOrDefault(person => Implementers.Any(person.Contains), "");
 
     /// <summary>`paths.excluded`: folders and files the gate leaves alone.</summary>
     public IReadOnlyList<string> Excluded { get; init; } = [];

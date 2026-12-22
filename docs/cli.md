@@ -12,7 +12,7 @@ list their subcommands. Help never executes the requested operation.
 | --- | --- |
 | `init` | Write missing setup files, draft architecture, configure hooks |
 | `update` | Install the latest stable [standalone release](installation.md#automatic-updates). Use `--check` to check availability without installing |
-| `doctor` | Check installed adapters and spec major versions |
+| `doctor` | Check installed adapters and spec major versions; note missing hooks and unprotected agent files |
 | `check` | Run the complete check or a selected scope |
 | `change new <id>` | Create a change record to commit before implementation |
 | `change list` | List records, showing pending approvals first when required |
@@ -31,7 +31,7 @@ list their subcommands. Help never executes the requested operation.
 | `conflict <text>` | Write a conflict record and exit 3 |
 | `stats` | Show check costs and recurring findings |
 | `instructions` | Refresh generated sections in agent instructions |
-| `hook` | Process an agent edit event from stdin |
+| `hook` | Process an agent edit or finish event from stdin |
 | `version` | Print core and specification versions |
 
 The [change workflow](workflow.md#choose-whether-to-require-human-approval) uses the

@@ -7,7 +7,7 @@ from pathlib import Path
 from gate_corpus import compare, parse, schema
 from gate_corpus.effects import files, process
 from gate_corpus.layout import Layout
-from gate_corpus.model import Case, Outcome
+from gate_corpus.model import Case, Outcome, Policy
 
 SPECIAL_SUITES = {"GRAPH": {"graph"}, "HASH": {"equal", "different"}}
 
@@ -30,12 +30,15 @@ def run_case(layout: Layout, case: Case) -> Outcome:
     fixture = layout.fixture(case)
     if not files.exists(fixture / "expected.yaml"):
         return Outcome(case, ("every fixture must include an expected.yaml file",), str(fixture))
+    analysis = _analysis(layout, fixture)
+    rules = files.load_yaml(layout.rules)["rules"]
+    policy = Policy(layout.language, parse.severities_of(rules, files.load_yaml(analysis.config)))
     with files.output_directory() as directory:
         out = Path(directory)
-        failure = process.analyze(_analysis(layout, fixture), fixture, out)
+        failure = process.analyze(analysis, fixture, out)
         if failure:
             return Outcome(case, (failure,), str(fixture))
-        return Outcome(case, tuple(_problems(case, fixture, out, layout.language)), str(fixture))
+        return Outcome(case, tuple(_problems(case, fixture, out, policy)), str(fixture))
 
 
 def _analysis(layout: Layout, fixture: Path) -> process.Analysis:
@@ -49,15 +52,15 @@ def _own_or_default(fixture: Path, defaults: Path, name: str) -> Path:
     return own if files.exists(own) else defaults / name
 
 
-def _problems(case: Case, fixture: Path, out: Path, language: str) -> list[str]:
+def _problems(case: Case, fixture: Path, out: Path, policy: Policy) -> list[str]:
     # Every successful analysis owes all three documents, even for a single-rule case.
     try:
         name = "findings.sarif"
-        actual = parse.sarif_findings(files.load_json(out / name), language)
+        actual = parse.sarif_findings(files.load_json(out / name), policy.language)
         name = "graph.json"
-        graph = parse.native_graph(schema.native_document(out / name, language))
+        graph = parse.native_graph(schema.native_document(out / name, policy.language))
         name = "units.json"
-        units = schema.native_document(out / name, language)
+        units = schema.native_document(out / name, policy.language)
         name = "expected.yaml"
         expected = files.load_yaml(fixture / name)
         if case.kind == "graph":
@@ -65,7 +68,7 @@ def _problems(case: Case, fixture: Path, out: Path, language: str) -> list[str]:
         if case.kind in SPECIAL_SUITES["HASH"]:
             left, right = parse.hashes_named(units, "left"), parse.hashes_named(units, "right")
             return compare.hash_problems(parse.expected_equal(expected, case), left, right)
-        return compare.finding_problems(case, parse.expected_findings(expected, case), actual)
+        return compare.finding_problems(case, parse.expected_findings(expected, case, policy), actual)
     except KeyError as error:
         return [f"{name}: missing required field {error}"]
     except (OSError, ValueError, TypeError, RecursionError) as error:

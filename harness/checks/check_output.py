@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gate_corpus import run
-from gate_corpus.model import Case
+from gate_corpus import parse, run
+from gate_corpus.model import Case, Policy
 
 RULE_CASE = Case("AR01", "c1-passed-on", "conforming", ("AR01",))
 RUN = {"tool": {"driver": {"name": "gate-python"}}, "results": []}
@@ -26,7 +26,7 @@ def problems(documents: dict, case: Case = RULE_CASE) -> str:
         for name, value in documents.items():
             contents = value if isinstance(value, str) else json.dumps(value)
             (root / name).write_text(contents, encoding="utf-8")
-        return " ".join(run._problems(case, root, root, "python"))
+        return " ".join(run._problems(case, root, root, Policy("python", {"AR01": "block"})))
 
 
 class OutputTests(unittest.TestCase):
@@ -55,6 +55,23 @@ class OutputTests(unittest.TestCase):
         for changes in ({"locations": []}, {"suppressions": "no"}, {"level": "block"}):
             invalid = SARIF | {"runs": [RUN | {"results": [result | changes]}]}
             self.assertIn("findings.sarif", problems(VALID | {"findings.sarif": invalid}))
+
+    def test_severity_must_match_the_policy(self):
+        location = {"artifactLocation": {"uri": "a.py"}, "region": {"startLine": 1}}
+        result = {"ruleId": "AR01", "message": {"text": "AR01: flag"}, "partialFingerprints": {"gate/v1": "x"},
+                  "locations": [{"physicalLocation": location}]}
+        case = Case("AR01", "v1-if", "violating", ("AR01",))
+        expected = {"findings": [{"rule": "AR01", "file": "a.py", "line": 1}]}
+        for level, problem in (("error", ""), ("warning", "warn AR01"), ("note", "report AR01")):
+            sarif = SARIF | {"runs": [RUN | {"results": [result | {"level": level}]}]}
+            found = problems(VALID | {"findings.sarif": sarif, "expected.yaml": expected}, case)
+            self.assertEqual("", found) if level == "error" else self.assertIn(problem, found)
+
+    def test_severity_comes_from_gate_yaml_before_the_spec(self):
+        rules = {"SZ01": {"severity": "block"}, "SZ02": {"severity": "block"}, "SZ05": {"severity": "warn"}}
+        config = {"rules": {"SZ01": {"severity": "report"}, "SZ02": {"severity": False}, "SZ05": {"limit": 9}}}
+        self.assertEqual({"SZ01": "report", "SZ02": "off", "SZ05": "warn"}, parse.severities_of(rules, config))
+        self.assertEqual("block", parse.severities_of(rules, {"rules": None})["SZ01"])
 
     def test_graph_integrity_before_set_comparison(self):
         reverse = {"from": "b", "to": "a", "kind": "call"}

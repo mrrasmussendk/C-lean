@@ -1,0 +1,4 @@
+description: A commit under a developer's name, co-authored by the implementer, edits gate.yaml.
+exit: 1
+rules:
+- HD02

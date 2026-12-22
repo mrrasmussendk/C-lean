@@ -29,7 +29,11 @@ internal sealed record ChangeRecord(string Path, string Id, IReadOnlyList<string
     public Approval? Approval { get; init; }
 }
 
-internal sealed record Commit(string Id, string Author, IReadOnlyList<string> Paths);
+internal sealed record Commit(string Id, string Author, IReadOnlyList<string> Paths)
+{
+    /// <summary>The names and addresses of the commit's `Co-authored-by` trailers.</summary>
+    public IReadOnlyList<string> CoAuthors { get; init; } = [];
+}
 
 internal sealed record LineRange(string Path, int Start, int End);
 

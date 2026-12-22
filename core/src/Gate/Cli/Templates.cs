@@ -31,7 +31,9 @@ internal static class Templates
     public const string Config = """
         spec: 1.0
         languages: [{languages}]
-        implementers: [agent-bot]
+        # Git names or addresses of whoever writes the code. A commit counts as theirs when one of these is in its
+        # author or in a Co-authored-by trailer, so an agent that commits under your name is still recognised.
+        implementers: [agent-bot, noreply@anthropic.com]
         # Set to true to require a non-implementer's approval before implementation.
         # Run `c-lean instructions` after changing this setting.
         require_human_approval: false
@@ -71,6 +73,7 @@ internal static class Templates
           - changes/**
           - corpus/**
           - .github/**
+        {agentFiles}
           - .editorconfig
           - "**/.eslintrc*"
           - "**/eslint.config.*"
@@ -84,6 +87,11 @@ internal static class Templates
             "PostToolUse": [
               {
                 "matcher": "Edit|Write|MultiEdit",
+                "hooks": [{ "type": "command", "command": "c-lean hook" }]
+              }
+            ],
+            "Stop": [
+              {
                 "hooks": [{ "type": "command", "command": "c-lean hook" }]
               }
             ]

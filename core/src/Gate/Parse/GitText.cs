@@ -10,6 +10,7 @@ internal static class GitText
     public const string FieldMark = "\u0002";
 
     private const int RenameFields = 3;
+    private const int FirstCoAuthor = 2;
     private const string HunkPattern = @"^@@ -\S+ \+(?<start>\d+)(?:,(?<count>\d+))? @@";
     private const string FilePrefix = "+++ b/";
 
@@ -95,7 +96,10 @@ internal static class GitText
     {
         var lines = entry.Split(['\n', '\0'], StringSplitOptions.RemoveEmptyEntries);
         var fields = lines[0].Split(FieldMark);
-        return new Commit(fields[0], string.Join(" ", fields.Skip(1)), lines.Skip(1).ToList());
+        return new Commit(fields[0], fields[1], lines.Skip(1).ToList())
+        {
+            CoAuthors = fields.Skip(FirstCoAuthor).Where(person => person.Length > 0).ToList(),
+        };
     }
 
     private static LineRange Range(string path, Match match)

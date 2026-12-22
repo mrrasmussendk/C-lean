@@ -9,10 +9,14 @@ from gate_python.runtime_names import HELPER_FILE, HELPER_FILES, MUTANT_FILE
 def outputs_of(inputs: Inputs) -> Outputs:
     config = configuration.config_of(inputs)
     built = build.build(inputs.sources, config)
-    analysis = Analysis(built.program, config, inputs.projects)
+    analysis = Analysis(built.program, config, inputs.projects, inputs.edited)
+    findings = sarif.document(runner.results_of(analysis), analysis)
+    if inputs.edited:
+        # The check after an edit reads findings only. The graph and the units cost as much as the rules.
+        return Outputs({"findings.sarif": findings}, {}, _problems(inputs, built, config))
     edges = graph.edges_of(built.program)
     documents = {
-        "findings.sarif": sarif.document(runner.results_of(analysis), analysis),
+        "findings.sarif": findings,
         "graph.json": graph.document(analysis, edges),
         "units.json": units.document(analysis, edges),
     }
