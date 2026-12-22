@@ -2,10 +2,11 @@ using Gate.Collect;
 using Gate.Contracts;
 using Gate.Effects;
 using Gate.Model;
+using Gate.Parse;
 
 namespace Gate.Cli;
 
-/// <summary>`c-lean init`: idempotent. It writes what is missing and never changes or lowers what is there.</summary>
+/// <summary>`c-lean init`: idempotent. It writes what is missing and never removes or lowers what is there.</summary>
 internal static class InitCommand
 {
     public static int Run(IReadOnlyList<string> arguments)
@@ -20,7 +21,8 @@ internal static class InitCommand
             throw new GateFailure($"{Files.Absolute(root)}: no C#, TypeScript, JavaScript or Python source was found here, so there is nothing to gate yet. Run `c-lean init` in the root of your project, or pass --root <dir>. Nothing was written.");
         }
 
-        var config = Templates.Config.Replace("{languages}", string.Join(", ", languages)).Replace("{packages}", Packages(root, languages)).Replace("{rules}", RuleCatalogue.Yaml());
+        var config = Templates.Config.Replace("{languages}", string.Join(", ", languages)).Replace("{packages}", Packages(root, languages)).Replace("{rules}", RuleCatalogue.Yaml())
+            .Replace("{agentFiles}", string.Join('\n', Layout.AgentFiles.Select(path => $"  - \"{path}\"")));
         WriteMissing(root, Layout.Config, config);
         WriteMissing(root, ".github/workflows/gate.yml", GitHubTemplates.Workflow.Replace("{languages}", string.Join(",", languages.Where(LanguageFiles.BuiltIn.ContainsKey).DefaultIfEmpty("none"))));
         WriteFixedFiles(root);
@@ -48,18 +50,44 @@ internal static class InitCommand
     private static void WriteFixedFiles(string root)
     {
         WriteMissing(root, ".github/CODEOWNERS", GitHubTemplates.Owners);
-        WriteMissing(root, ".claude/settings.json", Templates.Hooks);
+        InstallHooks(root);
         WriteMissing(root, ".opencode/plugins/c-lean.js", Templates.OpenCodePlugin);
         WriteMissing(root, ".gate/.gitignore", Templates.Ignored);
         WriteMissing(root, Layout.MutationIgnore, Templates.MutationIgnore);
         WriteMissing(root, Layout.Ignore, Templates.Ignore);
     }
 
+    /// <summary>Settings that exist keep everything they hold and gain the hooks they lack. Settings that cannot be read are left alone, and that is said.</summary>
+    private static void InstallHooks(string root)
+    {
+        var path = Path.Combine(root, Layout.ClaudeSettings);
+        if (!Files.Exists(path))
+        {
+            WriteMissing(root, Layout.ClaudeSettings, Templates.Hooks);
+            return;
+        }
+
+        var before = Files.Read(path);
+        var after = HookSettings.Merged(before, Templates.Hooks);
+        if (after.Length == 0)
+        {
+            Surroundings.PrintError($"warning: {Layout.ClaudeSettings} is not plain JSON with a `hooks` object of lists, so the c-lean hooks were NOT added and edits are not checked. Add these yourself:\n{Templates.Hooks}");
+            return;
+        }
+
+        if (after != before)
+        {
+            Files.Write(path, after);
+        }
+
+        Surroundings.Print(after == before ? $"kept {Layout.ClaudeSettings}" : $"added the c-lean hooks to {Layout.ClaudeSettings}");
+    }
+
     /// <summary>`c-lean instructions`: writes the generated section into each agent's instruction file, replacing the one that is there.</summary>
     public static int Instruct(IReadOnlyList<string> arguments)
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
-        var architecture = Documents.Read(Path.Combine(root, Layout.Architecture), Parse.ConfigText.Architecture);
+        var architecture = Documents.Read(Path.Combine(root, Layout.Architecture), ConfigText.Architecture);
         var block = Instructions.Block(InputReader.Config(root), architecture, InputReader.Extensions(root));
         foreach (var file in Layout.AgentInstructions)
         {

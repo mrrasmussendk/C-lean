@@ -1,6 +1,7 @@
 """File system reads. The only module that reads files."""
 
 import io
+import os
 import tokenize
 from pathlib import Path
 
@@ -17,6 +18,7 @@ TRACE_HELPER = "gate_trace.py"
 MUTANT_HELPER = "gate_mutant.py"
 ENCODING = "utf-8-sig"
 UTF8 = "utf-8"
+EDITED = "GATE_EDITED_FILES"
 RECODE = "Save it as UTF-8, or name its encoding in a coding line at the top (# -*- coding: <name> -*-)"
 
 
@@ -42,6 +44,7 @@ def load(options: Options) -> Inputs:
         helper=_helper(TRACE_HELPER),
         mutant_helper=_helper(MUTANT_HELPER),
         unreadable=tuple(item for item in sources if isinstance(item, Problem)),
+        edited=frozenset(filter(None, os.environ.get(EDITED, "").split("\n"))),
     )
 
 

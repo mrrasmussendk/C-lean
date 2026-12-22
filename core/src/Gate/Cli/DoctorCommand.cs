@@ -2,6 +2,7 @@ using Gate.Collect;
 using Gate.Contracts;
 using Gate.Effects;
 using Gate.Model;
+using Gate.Parse;
 
 namespace Gate.Cli;
 
@@ -23,7 +24,27 @@ internal static class DoctorCommand
         Surroundings.Print(specs.Contains("") ? "not ready: a package this repository needs is not installed"
             : skewed ? "skew: spec major versions differ; packages on different major versions do not run together"
             : "no skew");
+        foreach (var note in Unguarded(root, config))
+        {
+            Surroundings.Print($"note: {note}");
+        }
+
         return skewed ? C6Hardening.GateFailed : C6Hardening.Passed;
+    }
+
+    /// <summary>What a repository set up by an older version, or by hand, lacks. Advice: the exit code does not depend on it.</summary>
+    private static IEnumerable<string> Unguarded(string root, Config config)
+    {
+        if (!HookSettings.Complete(Files.Read(Path.Combine(root, Layout.ClaudeSettings)), Templates.Hooks))
+        {
+            yield return $"{Layout.ClaudeSettings} lacks a c-lean hook, so Claude Code edits or finished work go unchecked until CI. Run `c-lean init` to add it.";
+        }
+
+        var open = Layout.AgentFiles.Except(config.Protected).Where(path => !Glob.MatchesAny(config.Protected, path)).ToList();
+        if (open.Count > 0)
+        {
+            yield return $"an agent may edit its own instructions or hooks: add {string.Join(", ", open)} to `protected` in {Layout.Config}.";
+        }
     }
 
     /// <summary>A package answers `--version` with `&lt;package version&gt; spec &lt;spec version&gt;`. Empty when it is not installed.</summary>

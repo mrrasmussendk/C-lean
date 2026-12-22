@@ -35,7 +35,7 @@ dependencies:
     reason: The YAML reader. Only its representation model is used; its reflection-based deserializer is not.
   - name: System.Text.Json
     component: parse
-    reason: The JSON parser, used through JsonDocument only.
+    reason: The JSON parser, used through JsonDocument, and JsonNode to merge agent settings. No reflection-based serializer.
   - name: System.Security.Cryptography
     component: contracts
     reason: SHA-256 for the approval digest and the judge fingerprint.

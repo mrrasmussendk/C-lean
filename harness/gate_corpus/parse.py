@@ -2,9 +2,11 @@
 
 from typing import Any
 
-from gate_corpus.model import Case, Edge, Finding, Graph, Node
+from gate_corpus.model import Case, Edge, Finding, Graph, Node, Policy
 
 Document = dict[str, Any]
+
+SEVERITIES = {"error": "block", "warning": "warn", "note": "report"}
 
 
 def cases_of(document: Document) -> list[Case]:
@@ -42,15 +44,26 @@ def _line(value: object) -> int:
     return value
 
 
-def expected_findings(document: Document, case: Case) -> frozenset[Finding]:
+def severities_of(rules: Document, config: Document) -> dict[str, str]:
+    """The severity of each rule in the spec, unless gate.yaml sets another. YAML reads a bare `off` as false."""
+    own = {rule: row["severity"] or "off" for rule, row in (config.get("rules") or {}).items() if "severity" in row}
+    return {rule: _text(row, "severity") for rule, row in rules.items()} | own
+
+
+def expected_findings(document: Document, case: Case, policy: Policy) -> frozenset[Finding]:
     rows = _rows(document, "findings")
-    findings = frozenset(Finding(_text(r, "rule"), _text(r, "file"), _line(r["line"])) for r in rows)
+    findings = frozenset(_expected(row, policy) for row in rows)
     rules = {finding.rule for finding in findings}
     if case.kind == "violating" and case.suite not in rules:
         raise ValueError(f"violating case must expect a {case.suite} finding")
     if case.kind == "conforming" and case.suite in rules:
         raise ValueError(f"conforming case must not expect a {case.suite} finding")
     return findings
+
+
+def _expected(row: Document, policy: Policy) -> Finding:
+    rule = _text(row, "rule")
+    return Finding(rule, _text(row, "file"), _line(row["line"]), policy.severities[rule])
 
 
 def expected_equal(document: Document, case: Case) -> bool:
@@ -75,7 +88,7 @@ def sarif_findings(document: Document, language: str) -> frozenset[Finding]:
 
 
 def _sarif_finding(result: Document) -> Finding:
-    if result["level"] not in ("error", "warning", "note"):
+    if result["level"] not in SEVERITIES:
         raise ValueError("expected level error, warning or note")
     if result.get("suppressions", []) not in ([], [{"kind": "inSource"}]):
         raise ValueError("expected an inSource suppression or none")
@@ -86,7 +99,8 @@ def _sarif_finding(result: Document) -> Finding:
         raise ValueError("finding has no location")
     location = locations[0]["physicalLocation"]
     uri = _text(location["artifactLocation"], "uri")
-    return Finding(_text(result, "ruleId"), uri, _line(location["region"]["startLine"]))
+    line = _line(location["region"]["startLine"])
+    return Finding(_text(result, "ruleId"), uri, line, SEVERITIES[result["level"]])
 
 
 def graph_of(document: Document) -> Graph:

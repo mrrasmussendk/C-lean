@@ -137,7 +137,7 @@ internal static class Guide
     }
 
     /// <summary>The nearest directory above this one that holds a gate.yaml, when this one holds none; else empty.</summary>
-    private static string RootAbove(string root)
+    public static string RootAbove(string root)
     {
         var here = Files.Absolute(root);
         var parents = Enumerable.Range(1, here.Count(letter => letter == Path.DirectorySeparatorChar))

@@ -78,7 +78,7 @@ internal static class ChangeText
             : new Approval(Yaml.Text(map, "approver"), Yaml.Text(map, "at"), Yaml.Text(map, "digest"));
 
     private static Commit Commit(YamlMappingNode map) =>
-        new(Yaml.Text(map, "id"), Yaml.Text(map, "author"), Yaml.Texts(map, "paths"));
+        new(Yaml.Text(map, "id"), Yaml.Text(map, "author"), Yaml.Texts(map, "paths")) { CoAuthors = Yaml.Texts(map, "co_authors") };
 
     private static LineRange Range(YamlMappingNode map) =>
         new(Yaml.Text(map, "path"), Yaml.Number(map, "start"), Yaml.Number(map, "end"));

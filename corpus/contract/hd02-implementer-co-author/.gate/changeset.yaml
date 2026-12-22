@@ -1,0 +1,15 @@
+commits:
+- id: a1
+  author: marc
+  paths:
+  - changes/c1.yaml
+- id: b2
+  author: marc
+  co_authors: [Agent <agent-bot@example.invalid>]
+  paths:
+  - app/orders.py
+  - gate.yaml
+lines:
+- path: app/orders.py
+  start: 10
+  end: 20

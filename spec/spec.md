@@ -311,10 +311,10 @@ The judge is advisory in this version. The contract exists so its verdicts are r
 
 ### C6 Hardening
 
-- **Protected paths:** `gate.yaml`, `architecture.yaml`, existing `changes/<id>.yaml` files (the implementer may create the current record), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions and linter severity settings. The core compares the change's paths against the list and blocks on a match from the implementer identity.
+- **Protected paths:** `gate.yaml`, `architecture.yaml`, existing `changes/<id>.yaml` files (the implementer may create the current record), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions, linter severity settings, and the agents' own instruction and hook files. The core compares the change's paths against the list and blocks on a match from the implementer identity: the author of a commit or anyone in its `Co-authored-by` trailers.
 - **Suppressions:** the only accepted form is HD01. Compiler-level and linter-level disable switches are violations.
 - **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
-- **Hooks:** agent hooks give fast feedback only. CI is the gate, because hooks can fail open.
+- **Hooks:** agent hooks check each edit and, in Claude Code, all changed files when the agent finishes. They give fast feedback only. CI is the gate, because hooks can fail open.
 - **Single-responsibility report:** from the change records, the core counts distinct reasons and actors per component over a trailing window. It is a report only; nothing validates it against defects yet.
 
 ## Interchange formats
@@ -405,14 +405,14 @@ protected:
 
 **Installer rules**
 
-- `c-lean init` is idempotent. Existing configuration is retained; generated instruction sections may be refreshed and missing files are written.
+- `c-lean init` is idempotent. Existing configuration is retained; generated instruction sections may be refreshed, missing files are written, and missing hooks are added to an existing `.claude/settings.json`.
 - It never lowers an existing setting. If the repo already has a stricter linter rule, the stricter one stays.
 - It turns on the language's strict modes that the rules depend on (nullable reference types as errors in C#, `strict` in TypeScript, strict type-checker configuration in Python, without running a separate type checker) and reports existing violations as a baseline for a human to accept.
 - A baseline is a protected file. Violations in it are reported; new ones block.
 
 ## Conformance corpus
 
-A native package cannot be released unless it produces exactly the expected diagnostics on every corpus case for its language. The corpus is what stops the per-language implementations from drifting apart.
+A native package cannot be released unless it produces exactly the expected diagnostics, at the severity the policy sets, on every corpus case for its language. The corpus is what stops the per-language implementations from drifting apart.
 
 **Structure of a case**
 

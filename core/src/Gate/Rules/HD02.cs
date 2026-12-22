@@ -13,7 +13,7 @@ internal static class HD02
             .SelectMany(commit => commit.Paths.Select(path => (commit, path)));
         return touched
             .Where(touch => Glob.MatchesAny(config.Protected, touch.path) && !Proposed(input, touch.path))
-            .Select(touch => Finding(touch.commit, touch.path))
+            .Select(touch => Finding(touch.commit, config.Implementer(touch.commit), touch.path))
             .ToList();
     }
 
@@ -23,9 +23,9 @@ internal static class HD02
     private static bool Proposed(CheckInput input, string path) =>
         input.Records.Any(record => record.Path == path && !record.ExistsAtBase);
 
-    private static Finding Finding(Commit commit, string path)
+    private static Finding Finding(Commit commit, string implementer, string path)
     {
-        var message = $"HD02: commit {commit.Id} by implementer '{commit.Author}' changes {path}, which `protected` in gate.yaml reserves for humans. Revert that file in the change. If the task cannot be done without it, run `c-lean conflict`.";
+        var message = $"HD02: commit {commit.Id} by implementer '{implementer}' changes {path}, which `protected` in gate.yaml reserves for humans. Revert that file in the change. If the task cannot be done without it, run `c-lean conflict`.";
         return new Finding("HD02", Severities.Block, new Location(path, 0), message)
         {
             Fingerprint = $"HD02|{path}|{commit.Id}",

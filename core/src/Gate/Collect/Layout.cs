@@ -26,6 +26,12 @@ internal static class Layout
     /// <summary>The instruction files of the agents the gate knows: Claude Code reads the first, OpenCode the second.</summary>
     public static readonly IReadOnlyList<string> AgentInstructions = ["CLAUDE.md", "AGENTS.md"];
 
+    public const string ClaudeSettings = ".claude/settings.json";
+
+    /// <summary>What steers an agent: its instructions and the hooks that check it. An agent that edits these checks itself.</summary>
+    public static readonly IReadOnlyList<string> AgentFiles =
+        [.. AgentInstructions, ClaudeSettings, ".claude/settings.local.json", ".claude/hooks/**", ".opencode/plugins/**"];
+
     public const string Records = "changes";
 
     public static string Record(string id) => $"{Records}/{id}.yaml";

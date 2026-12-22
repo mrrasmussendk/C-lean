@@ -33,6 +33,17 @@ The default policy protects the following files. The implementer may create the 
 | `.gate/acks.yaml` | Fingerprints of acknowledged warn-level findings |
 | `.gate/mutation-ignore.yaml`, `.gate/mutation-waivers.yaml` | C4 ignore list and human waivers |
 | `gate.lock` | Pass verdicts of the judge (C5) |
+| `CLAUDE.md`, `AGENTS.md`, `.claude/` settings and hooks, `.opencode/plugins/**` | What the agent is told, and the hooks that check it |
+
+A commit is the implementer's when an entry of `implementers` appears in its author or in a
+`Co-authored-by` trailer. New configurations list `noreply@anthropic.com`, the address Claude
+Code signs with; add the one your agent uses. This also covers edits you make to these files
+together with the agent: commit those yourself, without the trailer. Git metadata is a
+convention, not proof. An agent that commits under your name without a trailer is not
+recognised, so protect these paths with `CODEOWNERS` or [GitHub reviews](#verified-github-approvals) too.
+
+Repositories set up earlier keep their lists. `c-lean doctor` names the agent files that
+are missing from `protected`; add the agent's address to `implementers` by hand.
 
 ## Choose whether to require human approval
 
@@ -195,9 +206,14 @@ The agent should meet the rules before and while it writes, not at merge.
   section between the `gate:begin` and `gate:end` markers is replaced.
 - **Feedback on every edit.** `c-lean init` installs an agent hook that runs `c-lean hook`
   after each edit: for Claude Code in `.claude/settings.json`, for OpenCode as the plugin
-  `.opencode/plugins/c-lean.js`. It checks the edited file with that language's rules and
+  `.opencode/plugins/c-lean.js`. An existing `settings.json` keeps its content and gains the
+  hooks; if it cannot be merged, `init` says so and prints what to add. The hook checks the edited file with that language's rules and
   hands the findings straight back to the agent (well under a second on the sample
-  repositories). `c-lean check --file <path>` is the same check by hand.
+  repositories; the time grows with the project, because some rules read all of it). `c-lean check --file <path>` is the same check by hand.
+- **A check at the end.** When Claude Code finishes, the same hook checks every file that
+  differs from `origin`'s default branch, or from `HEAD` when there is none. This covers
+  files written through the shell. It holds the agent up once, and not at all when a
+  conflict is filed. OpenCode has only the check after each edit.
 - **A limit on thrashing.** A finding that is still there after three edits of the file
   comes back with the instruction to stop and run `c-lean conflict`.
 - **Measurement.** Every check appends a line to `.gate/log/checks.jsonl`. `c-lean stats`

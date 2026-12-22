@@ -1,4 +1,4 @@
-"""Data the analyzer works on. No behaviour beyond construction."""
+"""Data the analyzer works on, with no behaviour beyond simple questions about it."""
 
 import ast
 from dataclasses import dataclass, field
@@ -71,6 +71,7 @@ class Inputs:
     helper: str
     mutant_helper: str
     unreadable: tuple[Problem, ...] = ()
+    edited: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -181,6 +182,11 @@ class Analysis:
     program: Program
     config: Config
     projects: tuple[SourceFile, ...]
+    edited: frozenset[str] = frozenset()
+
+    def judges(self, path: str) -> bool:
+        """Whether the findings of this file are wanted: of the edited files only, or of all when none is named."""
+        return not self.edited or path in self.edited
 
 
 @dataclass(frozen=True)

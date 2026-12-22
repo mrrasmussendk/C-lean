@@ -7,13 +7,15 @@ namespace Gate.Collect;
 /// <summary>Asks git what the change did.</summary>
 internal static class GitChange
 {
+    private const string CommitFormat =
+        $"--format={GitText.CommitMark}%H{GitText.FieldMark}%an %ae{GitText.FieldMark}%(trailers:key=Co-authored-by,valueonly,unfold,separator=%x02)";
+
     public static string MergeBase(string root, string baseRef) =>
         Git(root, ["merge-base", baseRef, "HEAD"]).Trim();
 
     public static ChangeSet Read(string root, string mergeBase)
     {
-        var format = $"--format={GitText.CommitMark}%H{GitText.FieldMark}%an{GitText.FieldMark}%ae";
-        var log = Git(root, [.. Plain, "log", "-z", "--reverse", "--no-renames", "-c", format, "--name-only", $"{mergeBase}..HEAD"]);
+        var log = Git(root, [.. Plain, "log", "-z", "--reverse", "--no-renames", "-c", CommitFormat, "--name-only", $"{mergeBase}..HEAD"]);
         var diff = Git(root, [.. Plain, "diff", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", "-U0", mergeBase, "HEAD"]);
         return new ChangeSet(GitText.Commits(log), GitText.Lines(diff));
     }
@@ -62,11 +64,25 @@ internal static class GitChange
     /// <summary>First-parent history of the trailing window, oldest first, with the paths each commit changed.</summary>
     public static IReadOnlyList<Commit> Window(string root, string mergeBase)
     {
-        var format = $"--format={GitText.CommitMark}%H{GitText.FieldMark}%an{GitText.FieldMark}%ae";
-        return GitText.Commits(Git(root, [.. Plain, "log", "-z", "--no-renames", "--first-parent", "-m", "--reverse", $"--since={WindowDays}.days", format, "--name-only", mergeBase]));
+        return GitText.Commits(Git(root, [.. Plain, "log", "-z", "--no-renames", "--first-parent", "-m", "--reverse", $"--since={WindowDays}.days", CommitFormat, "--name-only", mergeBase]));
     }
 
     private const int WindowDays = 90;
+
+    /// <summary>
+    /// The files under the root that differ from where the branch left its target, committed or not, however they were
+    /// written. Without a known target branch, those that differ from HEAD. Deleted files are left out.
+    /// </summary>
+    public static IReadOnlyList<string> Touched(string root)
+    {
+        var start = Targets.Select(target => Processes.Run(new ProcessCall("git", ["merge-base", target, "HEAD"], root)))
+            .Where(found => found.ExitCode == 0).Select(found => found.Output.Trim()).FirstOrDefault("HEAD");
+        var changed = Git(root, ["diff", "--name-only", "--no-renames", "--diff-filter=d", "--relative", "-z", start]);
+        var added = Git(root, ["ls-files", "--others", "--exclude-standard", "-z"]);
+        return (changed + added).Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
+    }
+
+    private static readonly IReadOnlyList<string> Targets = ["origin/HEAD", "origin/main", "origin/master"];
 
     /// <summary>The branch being worked on, which names the change in the gate's log; empty outside a repository.</summary>
     public static string Branch(string root)

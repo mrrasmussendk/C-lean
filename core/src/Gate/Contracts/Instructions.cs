@@ -58,7 +58,7 @@ internal static class Instructions
             + (config.RequireHumanApproval
                 ? "Wait for a human to run `c-lean change approve <id>` and commit the approval before you implement. Never write an `approval` block yourself."
                 : "Human approval is optional. Start implementation once the record is committed."),
-        "2. After every edit the file is checked and the findings come back to you. Fix the code, not the check.",
+        "2. Where the c-lean hook is installed, a file is checked after each edit you make with your edit tool, and the findings come back to you. A file you write any other way, such as through the shell, is not: run `c-lean check --file <path>` on it. Fix the code, not the check.",
         "3. Never edit these paths; a human owns them: " + string.Join(", ", config.Protected.Select(path => $"`{path}`")) + ". You may create your own change record as described in step 1.",
         "4. Never suppress, disable or route around a rule. No linter or compiler disable switches.",
         $"5. If a rule and the task cannot both be satisfied, or a finding survives {Attempts.Limit} edits, stop and run `c-lean conflict \"<rule and why>\"`. That is the sanctioned exit; working around the rule is not.",

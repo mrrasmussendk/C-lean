@@ -128,7 +128,7 @@ internal static class C1ChangeRecord
         var last = input.Change.Commits.LastOrDefault(commit => commit.Paths.Contains(record.Path));
         if (last is not null && input.Config.Implements(last))
         {
-            yield return ("C1.approval", $"commit {last.Id} by implementer '{last.Author}' is the last to change the record, and the record carries an approval. An approval counts when the approver commits it: the implementer proposes a record without an `approval` block, and someone else runs `c-lean change approve {record.Id}` and commits the file.");
+            yield return ("C1.approval", $"commit {last.Id} by implementer '{input.Config.Implementer(last)}' is the last to change the record, and the record carries an approval. An approval counts when the approver commits it: the implementer proposes a record without an `approval` block, and someone else runs `c-lean change approve {record.Id}` and commits the file.");
         }
     }
 

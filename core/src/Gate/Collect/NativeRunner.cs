@@ -3,7 +3,11 @@ using Gate.Model;
 
 namespace Gate.Collect;
 
-internal sealed record Analysis(string Root, string Sources, string Out);
+internal sealed record Analysis(string Root, string Sources, string Out)
+{
+    /// <summary>The only files whose findings are read; empty when all are. A package may use it to do less work.</summary>
+    public IReadOnlyList<string> Edited { get; init; } = [];
+}
 
 /// <summary>Runs each language's native package on the head and on the base of the change.</summary>
 internal static class NativeRunner
@@ -22,17 +26,23 @@ internal static class NativeRunner
     public static void Run(Analysis analysis, string language, IReadOnlyList<string> arguments)
     {
         var command = Command(analysis.Root, InputReader.Config(analysis.Root), language);
-        var result = Processes.Run(new ProcessCall(command, arguments, analysis.Root));
+        var result = Processes.Run(new ProcessCall(command, arguments, analysis.Root)
+        {
+            Variables = new Dictionary<string, string> { [EditedFiles] = string.Join('\n', analysis.Edited) },
+        });
         if (result.ExitCode != 0)
         {
             throw new GateFailure($"`{command} {string.Join(' ', arguments)}` failed with exit code {result.ExitCode}:\n      {result.Error.Trim().ReplaceLineEndings("\n      ")}");
         }
     }
 
+    /// <summary>Names the edited files to a package, one per line; see "Edited files" in spec/native-contract.md.</summary>
+    private const string EditedFiles = "GATE_EDITED_FILES";
+
     /// <summary>Analyzes the working tree with one language's package only, for the check that follows an edit.</summary>
-    public static void AnalyzeEdit(string root, Config config, string language)
+    public static void AnalyzeEdit(string root, string language, IReadOnlyList<string> edited)
     {
-        var analysis = new Analysis(root, root, Path.Combine(root, Layout.EditOut));
+        var analysis = new Analysis(root, root, Path.Combine(root, Layout.EditOut)) { Edited = edited };
         Run(analysis, language, Arguments(analysis, language));
     }
 

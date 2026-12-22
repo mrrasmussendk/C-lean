@@ -11,7 +11,7 @@ EVERYWHERE = ("HD01", "DC02")
 
 
 def results_of(analysis: Analysis) -> list[Result]:
-    modules = list(analysis.program.modules.values())
+    modules = [module for module in analysis.program.modules.values() if analysis.judges(module.path)]
     found = [
         *_function_findings(analysis),
         *_type_findings(analysis),
@@ -47,6 +47,7 @@ def _function_findings(analysis: Analysis) -> list[Finding]:
     return [
         finding
         for function in analysis.program.all_functions
+        if analysis.judges(function.path)
         for entry in FUNCTION_RULES
         if applies(entry.rule, modules[function.path])
         for finding in entry.check(function, analysis)
@@ -58,6 +59,7 @@ def _type_findings(analysis: Analysis) -> list[Finding]:
     return [
         finding
         for info in analysis.program.classes.values()
+        if analysis.judges(info.path)
         for entry in TYPE_RULES
         if applies(entry.rule, modules[info.path])
         for finding in entry.check(info, analysis)
@@ -68,6 +70,7 @@ def _file_findings(analysis: Analysis) -> list[Finding]:
     return [
         finding
         for module in analysis.program.modules.values()
+        if analysis.judges(module.path)
         for entry in FILE_RULES
         if applies(entry.rule, module)
         for finding in entry.check(module, analysis)
@@ -75,4 +78,7 @@ def _file_findings(analysis: Analysis) -> list[Finding]:
 
 
 def _program_findings(analysis: Analysis) -> list[Finding]:
-    return [finding for entry in PROGRAM_RULES for finding in entry.check(analysis)]
+    """These rules need the whole program to decide, whichever files are asked about."""
+    return [
+        finding for entry in PROGRAM_RULES for finding in entry.check(analysis) if analysis.judges(finding.file)
+    ]
