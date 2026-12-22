@@ -35,15 +35,28 @@ The default policy protects the following files. The implementer may create the 
 | `gate.lock` | Pass verdicts of the judge (C5) |
 | `CLAUDE.md`, `AGENTS.md`, `.claude/` settings and hooks, `.opencode/plugins/**` | What the agent is told, and the hooks that check it |
 
-A commit is the implementer's when an entry of `implementers` appears in its author or in a
-`Co-authored-by` trailer. New configurations list `noreply@anthropic.com`, the address Claude
-Code signs with; add the one your agent uses. This also covers edits you make to these files
-together with the agent: commit those yourself, without the trailer. Git metadata is a
-convention, not proof. An agent that commits under your name without a trailer is not
-recognised, so protect these paths with `CODEOWNERS` or [GitHub reviews](#verified-github-approvals) too.
+### Who counts as the implementer
 
-Repositories set up earlier keep their lists. `c-lean doctor` names the agent files that
-are missing from `protected`; add the agent's address to `implementers` by hand.
+A commit is the implementer's when an entry of `implementers` appears in its author name,
+its author address or a `Co-authored-by` trailer. The match is case-sensitive.
+
+| Commit | Touches a protected file |
+| --- | --- |
+| Your name, no trailer | Allowed |
+| Your name, with a listed agent's trailer | Blocked by `HD02` |
+| A listed agent's name | Blocked by `HD02` |
+
+New configurations list `noreply@anthropic.com`, the address Claude Code signs with. Add the
+one your agent uses. If an agent helps you edit a protected file, review the edit and commit
+it yourself, without the trailer.
+
+**Git metadata is a convention, not proof.** An agent that commits under your name without a
+trailer is not recognised. To enforce ownership, name owners for the protected paths in
+`.github/CODEOWNERS` and require their review on the target branch, or use
+[verified GitHub approvals](#verified-github-approvals).
+
+Repositories set up before 0.5.0 keep their lists. See
+[how to update one](installation.md#update-a-repository-to-050).
 
 ## Choose whether to require human approval
 
@@ -204,16 +217,8 @@ The agent should meet the rules before and while it writes, not at merge.
   work, every rule with this repository's limit, the components and their allowed edges.
   `c-lean instructions` rebuilds it in both after the configuration changes. Only the
   section between the `gate:begin` and `gate:end` markers is replaced.
-- **Feedback on every edit.** `c-lean init` installs an agent hook that runs `c-lean hook`
-  after each edit: for Claude Code in `.claude/settings.json`, for OpenCode as the plugin
-  `.opencode/plugins/c-lean.js`. An existing `settings.json` keeps its content and gains the
-  hooks; if it cannot be merged, `init` says so and prints what to add. The hook checks the edited file with that language's rules and
-  hands the findings straight back to the agent (well under a second on the sample
-  repositories; the time grows with the project, because some rules read all of it). `c-lean check --file <path>` is the same check by hand.
-- **A check at the end.** When Claude Code finishes, the same hook checks every file that
-  differs from `origin`'s default branch, or from `HEAD` when there is none. This covers
-  files written through the shell. It holds the agent up once, and not at all when a
-  conflict is filed. OpenCode has only the check after each edit.
+- **Feedback while it works.** `c-lean init` installs [agent hooks](#agent-hooks) that hand
+  findings straight back to the agent.
 - **A limit on thrashing.** A finding that is still there after three edits of the file
   comes back with the instruction to stop and run `c-lean conflict`.
 - **Measurement.** Every check appends a line to `.gate/log/checks.jsonl`. `c-lean stats`
@@ -221,8 +226,35 @@ The agent should meet the rules before and while it writes, not at merge.
   most checks, and per branch how many edits were stopped. A rule that costs more
   iterations than it is worth goes back to report level in `gate.yaml`.
 
-The hook gives fast feedback only; if the gate fails inside the hook the edit is not
-held up. CI is the gate.
+### Agent hooks
+
+| When | Files checked | Claude Code | OpenCode |
+| --- | --- | --- | --- |
+| After an edit with the agent's edit tool | The edited file | Yes | Yes |
+| When the agent finishes | Every file that differs from the default branch on `origin`, committed or not | Yes | No |
+
+Both run `c-lean hook`, installed in `.claude/settings.json` and
+`.opencode/plugins/c-lean.js`. `init` adds the hooks to an existing `settings.json` and
+keeps the rest. If it cannot merge the file, for example because it contains comments, it
+leaves the file alone and prints the hooks to add.
+
+- **Files written through the shell** are not seen by the edit check. The finish check
+  covers them. Until then, or in OpenCode, run `c-lean check --file <path>`.
+- **The finish check holds the agent up once.** The next time it stops, it may, even with
+  findings left. It is not held up when the change files a conflict. Without a known
+  branch on `origin`, only files that differ from `HEAD` are checked.
+- **Hooks run native rules only.** Repository rules, contracts, fitness functions and tests
+  wait for the full check.
+- **Hooks fail open.** If the gate itself fails inside a hook, the agent is not held up.
+  CI is the gate.
+
+The time per check grows with the project, because some rules read all of it. The Python
+adapter judges only the edited files; the others analyze the whole project each time. On a
+synthetic Python project with 1,000 files, analysis took 2.7 s after an edit and 12.0 s in
+full. Run `c-lean stats` to see the cost in yours.
+
+If findings do not reach the agent, run `c-lean doctor`. It says when the Claude Code hooks
+are missing and which agent files are unprotected.
 
 ## Project test commands
 

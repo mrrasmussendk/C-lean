@@ -111,6 +111,11 @@ Set it to `false` to opt out of local approval. A configured GitHub review polic
 still requires approval. Run `c-lean instructions` after switching modes.
 See the [workflow](docs/workflow.md) for protected paths, test commands and hooks.
 
+`c-lean init` also installs [agent hooks](docs/workflow.md#agent-hooks). Claude Code and
+OpenCode get findings after each edit; Claude Code is also checked when it finishes.
+Hooks are feedback, and CI remains the gate. Already using C-Lean?
+[Update your repository](docs/installation.md#update-a-repository-to-050).
+
 The [change record](docs/workflow.md#executable-acceptance-criteria) can pair each
 requirement with a test command or a review by a person. The architecture check
 compares promised and actual dependency changes, including resolved local imports
