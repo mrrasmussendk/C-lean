@@ -175,6 +175,12 @@ harness/bin/gate-corpus csharp
 tools/selfhost
 ```
 
+CI runs the core and the three language suites in parallel. The `conformance`
+check requires all four to pass. Each native suite runs two isolated analyzers
+at a time and reports results in fixture order. Local runs default to one.
+Use `GATE_CORPUS_JOBS=2 harness/bin/gate-corpus typescript` to match CI.
+The native harness accepts 1–8 workers.
+
 | Path | Responsibility |
 | --- | --- |
 | `spec/` | Policy, native protocol, schemas and rule-interaction decisions |

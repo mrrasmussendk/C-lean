@@ -1,7 +1,9 @@
 """Regression tests for corpus inventory, selection and temporary outputs."""
 
+import os
 import unittest
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 from gate_corpus import __main__ as cli
@@ -79,3 +81,43 @@ class DiscoveryTests(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertFalse(files.exists(first) or files.exists(second))
         self.assertTrue(files.exists(layout.fixture(case) / "expected.yaml"))
+
+    def test_worker_count_defaults_to_serial_and_rejects_bad_values(self) -> None:
+        with patch.dict(os.environ):
+            os.environ.pop("GATE_CORPUS_JOBS", None)
+            self.assertEqual(process.corpus_jobs(), 1)
+            for value in ("0", "-1", "two", str(process.MAX_JOBS + 1)):
+                os.environ["GATE_CORPUS_JOBS"] = value
+                with self.assertRaisesRegex(ValueError, "GATE_CORPUS_JOBS"):
+                    process.corpus_jobs()
+
+    @patch.dict(os.environ, GATE_CORPUS_JOBS="2")
+    def test_parallel_cases_overlap_but_report_every_failure_in_suite_order(self) -> None:
+        layout = Layout(files.repository(), "python")
+        cases = cli._suites(layout, {"GR01"})["GR01"]
+        second_started = Event()
+
+        def analyze(analysis, fixture, out):
+            if fixture.name == cases[0].case_id:
+                self.assertTrue(second_started.wait(timeout=5))
+            if fixture.name == cases[1].case_id:
+                second_started.set()
+            return fixture.name
+
+        with patch.object(process, "analyze", side_effect=analyze) as analyzer, patch.object(console, "report") as report:
+            self.assertEqual(cli.main(["python", "GR01"]), 1)
+        outcomes = report.call_args.args[0]
+        self.assertEqual([outcome.problems for outcome in outcomes], [(case.case_id,) for case in cases])
+        directories = [call.args[-1] for call in analyzer.call_args_list]
+        self.assertEqual(len(set(directories)), len(cases))
+        self.assertFalse(any(files.exists(directory) for directory in directories))
+
+    @patch.dict(os.environ, GATE_CORPUS_JOBS="2")
+    def test_failed_csharp_build_stops_before_parallel_analysis(self) -> None:
+        layout = Layout(files.repository(), "csharp")
+        failure = process.Result(2, "", "missing SDK")
+        with patch.object(process, "run", return_value=failure) as build, patch.object(run, "run_case") as analyze:
+            with self.assertRaisesRegex(ValueError, "gate-csharp.*missing SDK"):
+                run.run_cases(layout, cli._suites(layout, {"SZ01"})["SZ01"])
+            build.assert_called_once_with([str(layout.command), "--version"])
+            analyze.assert_not_called()
