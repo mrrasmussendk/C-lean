@@ -17,7 +17,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>gate-csharp</ToolCommandName>
     <PackageId>C-Lean.CSharp</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.5.0</Version>
     <Description>The C# package of C-Lean, the clean code gate: the command gate-csharp.</Description>
     <RollForward>Major</RollForward>
   </PropertyGroup>
