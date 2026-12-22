@@ -17,7 +17,7 @@ internal static class Report
     {
         var where = finding.Where;
         var place = where.Line > 0 ? $"{where.File}:{where.Line}" : where.File;
-        var source = Files.Read(Path.Combine(root, where.File)).Split('\n');
+        var source = where.Line > 0 ? Files.Read(Path.Combine(root, where.File)).Split('\n') : [];
         var text = where.Line > 0 && where.Line <= source.Length ? source[where.Line - 1].TrimEnd() : "";
         return text.Length > 0
             ? [$"{finding.Severity.Name} {finding.Rule} {place}", $"    {finding.Message}", $"    {where.Line} | {text}", ""]

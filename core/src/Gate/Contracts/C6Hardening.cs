@@ -13,10 +13,10 @@ internal static class C6Hardening
     public const int ConflictFiled = 3;
     public const string ConflictDirectory = "conflicts/";
 
-    public static Decision Decide(CheckInput input, IReadOnlyList<Finding> findings)
+    public static Decision Decide(ProtectedData data, ChangeSet change, IReadOnlyList<Finding> findings)
     {
-        var weighed = Weighed(input.Protected, findings);
-        if (input.Change.Commits.Any(commit => commit.Paths.Any(path => path.StartsWith(ConflictDirectory))))
+        var weighed = Weighed(data, findings);
+        if (change.Commits.Any(commit => commit.Paths.Any(path => path.StartsWith(ConflictDirectory))))
         {
             return new Decision(ConflictFiled, weighed);
         }

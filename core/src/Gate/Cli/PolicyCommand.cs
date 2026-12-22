@@ -1,7 +1,6 @@
 using Gate.Collect;
 using Gate.Contracts;
 using Gate.Effects;
-using Gate.Parse;
 
 namespace Gate.Cli;
 
@@ -12,9 +11,7 @@ internal static class PolicyCommand
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         InputReader.Config(root);
-        var path = Path.Combine(root, Layout.Architecture);
-        Documents.Require(path, Malformed.Architecture);
-        var architecture = Documents.Read(path, ConfigText.Architecture);
+        var architecture = InputReader.Architecture(root);
         var policies = FitnessFiles.Load(root);
         var findings = PolicyConsistency.Definitions(architecture, policies, []);
         foreach (var line in Report.Lines(root, [.. findings, .. PolicyConsistency.MissingBases(policies, [])]))

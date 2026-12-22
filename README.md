@@ -65,6 +65,21 @@ Optional API manifests, exported component paths and purity declarations make th
 intended extension points explicit. Unknown effect evidence stays unknown; incomplete
 call graphs run the full test suite. [Configure these checks](docs/theory.md).
 
+## Enforce a project layout
+
+Add an optional `structure` list to your existing `architecture.yaml`. For example,
+require a public entry point and a domain directory in every feature.
+
+```yaml
+structure:
+  - path: src/features/*
+    required: [index.ts, domain/]
+```
+
+Run `c-lean check --stage structure` for local feedback. The full merge check
+enforces these rules automatically. Add `severity: report` to preview a rule
+without blocking merges. See [directory rules and file naming](docs/extensions.md#project-structure).
+
 ## The daily loop
 
 ```mermaid

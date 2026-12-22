@@ -18,6 +18,7 @@ internal static class Stages
         new("contracts", input => input.Behavior),
         new("effects", EffectAnalysis.Check),
         new("boundaries", InformationHiding.Check),
+        new("structure", input => ProjectStructure.Check(input.Architecture.Structure, input.ProjectPaths)),
         new("rules", Rules),
         new("fitness", FitnessStage),
         new("delta", C2ArchitectureDelta.Check),

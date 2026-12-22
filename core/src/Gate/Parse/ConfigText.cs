@@ -29,7 +29,10 @@ internal static class ConfigText
     {
         var root = Yaml.Root(text);
         var components = Yaml.Maps(root, "components").Select(Component).ToList();
-        return new Architecture(components, Edges(root, "edges"));
+        return new Architecture(components, Edges(root, "edges"))
+        {
+            Structure = Yaml.Maps(root, "structure").Select(StructureText.Rule).ToList(),
+        };
     }
 
     public static IReadOnlyList<ComponentEdge> Edges(YamlMappingNode map, string key) =>

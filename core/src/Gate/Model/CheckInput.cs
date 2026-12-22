@@ -27,6 +27,8 @@ internal sealed record CheckInput(Config Config, Architecture Architecture, Chan
 
     public required ProtectedData Protected { get; init; }
 
+    public IReadOnlyList<string> ProjectPaths { get; init; } = [];
+
     /// <summary>The repository's own rules from .gate/rules, each with what it is judged on.</summary>
     public IReadOnlyList<RuleEvidence> Custom { get; init; } = [];
 

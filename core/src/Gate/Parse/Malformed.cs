@@ -80,7 +80,7 @@ internal static class Malformed
         var empty = components.Count == 0 ? ["1: `components` is missing or empty. Declare at least one component."] : Array.Empty<string>();
         return [.. empty, .. unnamed, .. dangling,
             .. components.GroupBy(component => Yaml.Text(component, "name")).Where(group => group.Count() > 1).Select(group => $"1: duplicate component name {group.Key}."),
-            .. components.SelectMany(ComponentProblems)];
+            .. components.SelectMany(ComponentProblems), .. StructureText.Problems(root)];
     }
 
     private static IEnumerable<string> TestProblems(YamlMappingNode tests) =>

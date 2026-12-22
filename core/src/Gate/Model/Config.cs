@@ -55,4 +55,12 @@ internal sealed record Component(string Name, IReadOnlyList<string> Paths, bool 
 
 internal sealed record ComponentEdge(string From, string To);
 
-internal sealed record Architecture(IReadOnlyList<Component> Components, IReadOnlyList<ComponentEdge> Edges);
+internal sealed record StructureRule(string Path, IReadOnlyList<string> Required, IReadOnlyList<string> Allowed, Severity Severity)
+{
+    public bool AdditionalFiles { get; init; }
+}
+
+internal sealed record Architecture(IReadOnlyList<Component> Components, IReadOnlyList<ComponentEdge> Edges)
+{
+    public IReadOnlyList<StructureRule> Structure { get; init; } = [];
+}

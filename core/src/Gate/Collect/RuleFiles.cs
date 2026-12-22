@@ -18,7 +18,7 @@ internal static class RuleFiles
 
     public static IReadOnlyList<RuleEvidence> Evidence(string root, Config config, ChangeSet change)
     {
-        var excluded = config.Excluded.Concat(IgnoreLines(root)).Select(entry => entry.Trim('/')).SelectMany(entry => new[] { entry, $"{entry}/**" }).ToList();
+        var excluded = ProjectFiles.Exclusions(root, config);
         var touched = change.Lines.Select(range => range.Path).Distinct()
             .Where(path => Files.Exists(Path.Combine(root, path)) && !Glob.MatchesAny(excluded, path))
             .ToList();
@@ -64,7 +64,4 @@ internal static class RuleFiles
 
         return result.Output;
     }
-
-    private static IEnumerable<string> IgnoreLines(string root) =>
-        Files.Read(Path.Combine(root, Layout.Ignore)).Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && !line.StartsWith('#'));
 }
