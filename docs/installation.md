@@ -142,6 +142,19 @@ contact the release server; fetching missing PyYAML or Node dependencies still
 needs network access. The checksum detects corruption; trust in the distributor remains
 necessary because the checksum is delivered with the archive.
 
+### Verify where a release was built
+
+Releases after v0.4.0 carry a signed attestation naming the workflow and tag that built
+each archive. Unlike the checksum, it cannot be replaced together with the archive.
+Check it with the [GitHub CLI](https://cli.github.com/) before a local installation:
+
+```sh
+gh attestation verify c-lean-osx-arm64.tar.gz --repo mrrasmussendk/c-lean \
+  --signer-workflow mrrasmussendk/c-lean/.github/workflows/release.yml
+```
+
+The installer and automatic updates check only the SHA-256 file, not the attestation.
+
 ### Build a distribution (maintainers)
 
 Only the build machine needs the .NET 10 SDK and the platform's native compiler:
@@ -166,6 +179,8 @@ and the per-platform `c-lean-<rid>.version` file. Mirrors must serve that file u
 `latest/download/`. Set `GATE_RELEASE_TAG=vX.Y.Z` to test a tagged build locally.
 The workflow publishes release assets only after
 the tagged commit passes the shared conformance workflow and every platform smoke test.
+It attests each archive in the job that built it and verifies all four before uploading.
+Turn on immutable releases in the repository settings so published assets and tags cannot change.
 The smoke test hides dotnet, Node and npm, then installs the archive,
 initializes a Python project, runs file/full checks, and executes the core contract corpus.
 The ordinary CI workflow also runs the Linux standalone smoke test.

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Claude Code Stop hook: runs the fast checks before the agent finishes. Exit 2 hands the failures back.
+# On the second attempt in a row the agent may stop, so a check it cannot fix never traps it. CI still decides.
+event="$(cat)"
+if printf '%s' "$event" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then exit 0; fi
+cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" || exit 1
+if output="$(tools/check 2>&1)"; then exit 0; fi
+{
+  echo "tools/check failed. Fix what your changes broke. If a failure is not yours or a tool is missing, tell the user."
+  printf '%s\n' "$output"
+} >&2
+exit 2

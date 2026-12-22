@@ -9,6 +9,10 @@ jobs:
   gate:
     uses: ./.github/workflows/gate.yml
   package:
+    permissions:
+      contents: read
+      id-token: write # Signs the build provenance.
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -19,11 +23,13 @@ jobs:
           - {os: macos-15, rid: osx-arm64}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4.3.1
         with:
           dotnet-version: 10.0.x
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5.6.0
         with:
           python-version: '3.13'
       - run: python3 -m pip install pyyaml
@@ -35,7 +41,13 @@ jobs:
         run: tools/package-release "${{ matrix.rid }}"
       - name: Check Python installation with no dotnet command available
         run: python3 tools/check_standalone.py "dist/releases/c-lean-${{ matrix.rid }}.tar.gz"
-      - uses: actions/upload-artifact@v4
+      # Signed proof that this workflow built this archive. The .sha256 file only detects corruption.
+      - name: Attest the archive
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: dist/releases/c-lean-${{ matrix.rid }}.tar.gz
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: c-lean-${{ matrix.rid }}
           path: dist/releases/*
@@ -45,12 +57,21 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      attestations: read
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         with:
           pattern: c-lean-*
           merge-multiple: true
           path: release-assets
+      - name: Verify where every archive was built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for rid in linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            gh attestation verify "release-assets/c-lean-$rid.tar.gz" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "$GITHUB_REF"
+          done
       - name: Attach verified platform archives
         env:
           GH_TOKEN: ${{ github.token }}

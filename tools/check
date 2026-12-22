@@ -1,0 +1,47 @@
+#!/bin/sh
+# Fast checks for the parts of this repository that changed since a base, committed or not.
+# CI runs everything; this is the quick answer while working. Exit 1 when a check fails or cannot run.
+# Usage: tools/check          (changes since origin/main)
+#        tools/check --all    (every part)
+set -u
+unset CDPATH
+repo="$(cd "$(dirname "$0")/.." && pwd -P)"
+cd "$repo" || exit 1
+case "${1:-}" in ''|--all) ;; *) echo "Usage: tools/check [--all]" >&2; exit 2 ;; esac
+if [ "${1:-}" = --all ]; then
+  changed="$(git ls-files)"
+else
+  base="$(git merge-base origin/main HEAD 2>/dev/null)" || base=HEAD
+  changed="$(git diff --name-only "$base"; git ls-files --others --exclude-standard)"
+fi
+[ -n "$changed" ] || { echo "check: nothing changed"; exit 0; }
+
+touched() { printf '%s\n' "$changed" | grep -Eq "$1"; }
+log="$(mktemp "${TMPDIR:-/tmp}/c-lean-check.XXXXXX")"
+trap 'rm -f "$log"' EXIT
+failed=0
+check() {
+  name="$1"; shift
+  if "$@" > "$log" 2>&1; then echo "ok    $name"; else
+    failed=1; echo "FAIL  $name: $*"; tail -n 30 "$log"
+  fi
+}
+typescript() { (cd packages/typescript && { [ -d node_modules ] || npm ci; } && npm run build); }
+
+# The core runs the other checks, so it is built whenever they need it.
+if touched '^(core|spec|packages/csharp)/|^tools/check_rule'; then check "build core" dotnet build core -c Release --nologo -v quiet; fi
+if touched '^(core|spec)/|^tools/check_rule'; then check "rules match the spec" python3 tools/check_rule_consistency.py; fi
+if touched '^core/'; then check "self-check core" tools/selfhost core; fi
+if touched '^packages/csharp/'; then check "self-check csharp" tools/selfhost csharp; fi
+if touched '^packages/(typescript|javascript)/'; then
+  check "build typescript" typescript
+  check "self-check typescript" tools/selfhost typescript
+fi
+if touched '^packages/python/'; then check "self-check python" tools/selfhost python; fi
+if touched '^harness/'; then
+  check "harness tests" env PYTHONPATH=harness python3 -m unittest discover -s harness/checks -p 'check_*.py'
+  check "self-check harness" tools/selfhost harness
+fi
+if touched '^(install\.sh|core/bin/gate|tools/check_install\.py)$'; then check "installer" python3 tools/check_install.py; fi
+if touched '^(\.github/|action\.yml$)' && command -v zizmor >/dev/null 2>&1; then check "workflows" zizmor --offline .github action.yml; fi
+exit "$failed"

@@ -1,0 +1,58 @@
+#!/bin/sh
+# C-Lean's full merge decision on one part of this repository, compared with a base revision.
+# The gate expects its project at the root of a git repository. Each part has its own gate.yaml in a
+# subdirectory, so the commits since the base are replayed into a scratch repository rooted at that part.
+# Only committed changes are judged. The gate must be built: dotnet build core -c Release
+# Usage: tools/self-gate [--report] <core|harness|csharp|typescript|python> [base, default origin/main]
+#   --report  a blocking decision (exit 1 or 3) exits 0; a gate that could not run (exit 2) still fails.
+set -eu
+unset CDPATH
+report=no
+if [ "${1:-}" = --report ]; then report=yes; shift; fi
+part="${1:-}"
+case "$part" in
+  core|harness) prefix="$part" ;;
+  csharp|typescript|python) prefix="packages/$part" ;;
+  *) echo "Usage: tools/self-gate [--report] <core|harness|csharp|typescript|python> [base]" >&2; exit 2 ;;
+esac
+repo="$(cd "$(dirname "$0")/.." && pwd -P)"
+base="$(git -C "$repo" merge-base "${2:-origin/main}" HEAD)" || { echo "self-gate: no common base with ${2:-origin/main}; fetch it first." >&2; exit 2; }
+if git -C "$repo" diff --quiet "$base" HEAD -- "$prefix"; then echo "self-gate $part: no committed changes"; exit 0; fi
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/c-lean-self-gate.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+# The part's gate.yaml names its analyzer relative to the repository, so keep the same layout around it.
+root="$work/$prefix"
+mkdir -p "$root"
+[ "$prefix" != "$part" ] || ln -s "$repo/packages" "$work/packages"
+git init -q "$root"
+printf '%s\n' "$(git -C "$repo" rev-parse --path-format=absolute --git-path objects)" > "$root/.git/objects/info/alternates"
+
+# Same authors, dates and messages; only the paths lose their prefix. Merges become ordinary commits.
+parent=
+for commit in $base $(git -C "$repo" rev-list --reverse --first-parent "$base..HEAD"); do
+  tree="$(git -C "$repo" rev-parse -q --verify "$commit:$prefix")" || { echo "self-gate $part: $prefix does not exist in $commit" >&2; exit 2; }
+  parent="$(
+    GIT_AUTHOR_NAME="$(git -C "$repo" show -s --format=%an "$commit")"
+    GIT_AUTHOR_EMAIL="$(git -C "$repo" show -s --format=%ae "$commit")"
+    GIT_AUTHOR_DATE="$(git -C "$repo" show -s --format=%aI "$commit")"
+    GIT_COMMITTER_DATE="$(git -C "$repo" show -s --format=%cI "$commit")"
+    GIT_COMMITTER_NAME=self-gate GIT_COMMITTER_EMAIL=self-gate@example.invalid
+    export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_COMMITTER_DATE
+    git -C "$repo" show -s --format=%B "$commit" | git -C "$root" commit-tree "$tree" ${parent:+-p "$parent"}
+  )"
+  [ -n "$parent" ] || { echo "self-gate $part: could not replay $commit" >&2; exit 2; }
+  [ "$commit" != "$base" ] || git -C "$root" update-ref refs/heads/base "$parent"
+done
+git -C "$root" reset -q --hard "$parent"
+
+status=0
+"$repo/core/bin/gate" check --root "$root" --base base > "$work/decision" 2>&1 || status=$?
+cat "$work/decision"
+echo "self-gate $part: exit $status"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  { printf '### C-Lean on %s: exit %s\n\n' "$part" "$status"; sed 's/^/    /' "$work/decision"; } >> "$GITHUB_STEP_SUMMARY"
+fi
+case "$report$status" in yes1|yes3) exit 0 ;; esac
+exit "$status"

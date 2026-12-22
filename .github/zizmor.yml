@@ -1,0 +1,10 @@
+# Accepted findings of the workflow linter. Give a reason for each.
+rules:
+  github-env:
+    ignore:
+      # The action exists to put the gate on the PATH; the value is a fixed directory under RUNNER_TEMP.
+      - action.yml
+  self-repository:
+    ignore:
+      # A ./ reusable workflow already comes from the same commit as its caller.
+      - release.yml
