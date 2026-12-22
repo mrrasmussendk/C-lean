@@ -23,8 +23,7 @@ internal static class CheckCommand
 
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         var started = Surroundings.Seconds();
-        var input = Collect(arguments);
-        var decision = C6Hardening.Decide(input, Settings.Enforced(input.Config, Stages.Run(input, stage)));
+        var decision = stage == "structure" ? Structure(root) : Evaluate(Collect(arguments), stage);
         Print(root, decision);
         if (!Options.Has(arguments, "--offline"))
         {
@@ -32,6 +31,23 @@ internal static class CheckCommand
         }
 
         return decision.ExitCode;
+    }
+
+    private static Decision Evaluate(CheckInput input, string stage) =>
+        C6Hardening.Decide(input.Protected, input.Change, Settings.Enforced(input.Config, Stages.Run(input, stage)));
+
+    /// <summary>Quick working-tree feedback without a base checkout, adapters or test commands.</summary>
+    private static Decision Structure(string root)
+    {
+        var config = InputReader.Config(root);
+        var architecture = InputReader.Architecture(root);
+        if (architecture.Structure.All(rule => rule.Severity == Severities.Off))
+        {
+            Surroundings.Print("c-lean: no active structure rules. Add a structure list to architecture.yaml to check project layout.");
+        }
+
+        var paths = ProjectFiles.Inventory(root, config, architecture, "");
+        return C6Hardening.Decide(InputReader.Protected(root), new([], []), ProjectStructure.Check(architecture.Structure, paths));
     }
 
     /// <summary>With --offline the interchange files and .gate/changeset.yaml are taken as they are.</summary>
@@ -74,6 +90,7 @@ internal static class CheckCommand
         var change = input.Change;
         return input with
         {
+            ProjectPaths = stage == Stages.All ? ProjectFiles.Inventory(root, input.Config, input.Architecture, baseTree.Length == 0 ? "" : "HEAD") : [],
             Acceptance = stage is Stages.All or "rules" ? AcceptanceFiles.Evidence(root, input) : [],
             Behavior = stage is Stages.All or "contracts" ? ContractFiles.Evidence(root) : [],
             Policies = stage is Stages.All or "policy" ? FitnessFiles.Load(root) : [],

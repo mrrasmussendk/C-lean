@@ -11,8 +11,7 @@ internal static class InputReader
     /// <summary>The shared check input. The CLI adds repository extension evidence for the selected stages.</summary>
     public static CheckInput Read(string root, ChangeSet change, (string Base, string Head) trees, Config config)
     {
-        Documents.Require(Path.Combine(root, Layout.Architecture), Malformed.Architecture);
-        var architecture = Documents.Read(Path.Combine(root, Layout.Architecture), ConfigText.Architecture);
+        var architecture = Architecture(root);
         SnapshotReader.Require(Path.Combine(root, Layout.HeadOut), config.Languages);
         var revisions = new Revisions(
             SnapshotReader.Read(Path.Combine(root, Layout.BaseOut), config.Languages),
@@ -45,6 +44,13 @@ internal static class InputReader
             .ToHashSet(StringComparer.Ordinal);
         Documents.Require(path, text => Malformed.Config(text, customIds));
         return Documents.Read(path, ConfigText.Config);
+    }
+
+    public static Architecture Architecture(string root)
+    {
+        var path = Path.Combine(root, Layout.Architecture);
+        Documents.Require(path, Malformed.Architecture);
+        return Documents.Read(path, ConfigText.Architecture);
     }
 
     public static ChangeSet OfflineChange(string root) =>

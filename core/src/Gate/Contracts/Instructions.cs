@@ -89,7 +89,21 @@ internal static class Instructions
         .. architecture.Components.Select(Component),
         "",
         "Allowed edges: " + (architecture.Edges.Count == 0 ? "none" : string.Join(", ", architecture.Edges.Select(edge => $"{edge.From} -> {edge.To}"))) + ".",
+        .. Structure(architecture.Structure),
     ];
+
+    private static IReadOnlyList<string> Structure(IReadOnlyList<StructureRule> rules) =>
+        rules.All(rule => rule.Severity == Severities.Off) ? [] :
+        [
+            "",
+            "### Project structure",
+            "",
+            "Follow the directory rules in `architecture.yaml`. Run `c-lean check --stage structure` after adding, moving or deleting files.",
+            "",
+            .. rules.Where(rule => rule.Severity != Severities.Off).Select(rule =>
+                $"- `{rule.Path}` ({rule.Severity.Name}) requires {string.Join(", ", rule.Required.DefaultIfEmpty("nothing"))}. " +
+                (rule.AdditionalFiles ? "Other files are allowed." : $"Also permitted: {string.Join(", ", rule.Allowed.DefaultIfEmpty("nothing"))}.")),
+        ];
 
     /// <summary>The instruction file with the generated section replaced, or appended when it has none.</summary>
     public static string Merge(string existing, string block)

@@ -30,6 +30,32 @@ internal static class Files
     public static int Count(string directory) =>
         Directory.Exists(directory) ? Directory.GetFiles(directory).Length : 0;
 
+    /// <summary>Walk only included directories. Treat links as leaf entries, never follow them.</summary>
+    public static IEnumerable<string> ProjectPaths(string root, Func<string, bool> include)
+    {
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.TryPop(out var directory))
+        {
+            foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos())
+            {
+                var path = Path.GetRelativePath(root, entry.FullName).Replace(Path.DirectorySeparatorChar, '/');
+                if (!include(path))
+                {
+                    continue;
+                }
+
+                if (entry is DirectoryInfo && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    pending.Push(entry.FullName);
+                    continue;
+                }
+
+                yield return path;
+            }
+        }
+    }
+
     /// <summary>The path relative to the root, forward slashes, whether it was given absolute or relative.</summary>
     public static string Relative(string root, string path) =>
         Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(path, Path.GetFullPath(root))).Replace('\\', '/');

@@ -59,7 +59,7 @@ unexpected positional arguments fail with exit 2 before the handler runs.
 | --- | --- | --- |
 | `--base <ref>` | `check`, `judge mint` | Git base ref; default `origin/main` |
 | `--offline` | `check`, `judge mint` | Read saved native evidence instead of collecting it |
-| `--stage <name>` | `check` | `all` (default), `policy`, `compatibility`, `contracts`, `effects`, `boundaries`, `rules`, `fitness`, `delta`, `tests`, `trace`, `judge` |
+| `--stage <name>` | `check` | `all` (default), `policy`, `compatibility`, `contracts`, `effects`, `boundaries`, `structure`, `rules`, `fitness`, `delta`, `tests`, `trace`, `judge` |
 | `--file <path>` | `check` | Fast native-rule feedback for one file |
 
 `--file` cannot be combined with `--base`, `--offline`, or `--stage`. It does not
@@ -75,6 +75,7 @@ flowchart TD
     Collect --> Tests[tests: admission and runtime budget]
     Collect --> Theory[policy, compatibility, contracts, effects, boundaries]
     Theory --> Decide
+    Paths[Project paths] --> Structure[structure: required and permitted files] --> Decide
     Collect --> Trace[trace: observed component edges]
     Collect --> Judge[judge: advisory verdicts]
     Rules --> Decide[Hardening and exit code]
@@ -85,8 +86,11 @@ flowchart TD
     Judge --> Decide
 ```
 
-Stage selection chooses evaluation and repository extension execution. Online checks
-still collect shared native evidence, which may run tests and mutation work. A stage
+`c-lean check --stage structure` checks [layout rules](extensions.md#project-structure)
+against local files without running analyzers or tests. A full online check evaluates
+the layout of `HEAD`. A full offline check uses the local tree for this stage.
+
+Other online stages still collect shared native evidence, which may run tests and mutation work. A stage
 passing says nothing about stages you omitted. Keep `c-lean check` without `--stage`
 in CI.
 

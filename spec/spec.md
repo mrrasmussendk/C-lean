@@ -256,6 +256,14 @@ The model is `architecture.yaml` in the repo: components, a mapping from code to
 - **Check:** observed delta must equal the declared delta. An undeclared edge blocks. A declared edge that the change never adds also blocks, so the model cannot drift ahead of the code.
 - **Order:** the commit that changes `architecture.yaml` and the change record precedes every implementation commit in the change.
 
+### Optional project structure
+
+The `structure` stage evaluates [directory rules](../docs/extensions.md#project-structure)
+in `architecture.yaml` independently of the dependency delta. Each matching directory
+must satisfy every applicable rule. Missing requirements and unexpected files block
+by default. The full online check uses the project paths in `HEAD`. Offline and
+standalone structure checks use local paths. An absent or empty list adds no checks.
+
 ### C3 Trace check
 
 Integration tests run with tracing, and every span carries its component name.

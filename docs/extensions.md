@@ -23,6 +23,7 @@ are configuration and executables; adding one does not require rebuilding C-Lean
 | Preserve published input/output promises | `.gate/api.json` | No |
 | Test interchangeable implementations | Commands in `.gate/contracts.yaml` and shared API examples | No |
 | Hide component internals or declare purity | `exports` or `pure` in `architecture.yaml` | No |
+| Require a layout or restrict file names | [`structure` in `architecture.yaml`](#project-structure) | No |
 | Support another language | Native adapter plus `packages` configuration | No |
 | Add a built-in CLI operation | A handler and one `CommandCatalogue` entry | Registration only; dispatcher and help stay unchanged |
 | Change what a built-in rule means | Specification, implementation and corpus | Yes: this changes policy, rather than adding a plugin |
@@ -30,6 +31,60 @@ are configuration and executables; adding one does not require rebuilding C-Lean
 The extension boundary is the documented process/file protocol. The core does not
 load plugin assemblies or dispatch through reflection. New commands use a typed
 handler in the catalogue; new stages are registered in `Stages.Named`.
+
+## Project structure
+
+Add `structure` alongside `components` and `edges` in `architecture.yaml`. Omit it
+or use `structure: []` to disable layout checks. No change to `gate.yaml` is needed.
+
+```yaml
+structure:
+  - path: .
+    required: [README.md, "src/features/*/"]
+
+  - path: src/features/*
+    required: [domain/, application/, infrastructure/, index.ts]
+    additional_files: false
+
+  - path: src/features/*/domain
+    allowed: ["*.entity.ts", "*.value-object.ts", "*.repository.ts"]
+    severity: report
+```
+
+The first rule requires a README and at least one feature. The second requires
+the same layout in each feature and blocks extra files such as
+`src/features/billing/helpers.ts`. The third reports unexpected names inside
+each domain directory. For example, `billing/domain/order.entity.ts` passes
+and `billing/domain/order.ts` produces a report.
+
+| Field | Meaning |
+| --- | --- |
+| `path` | Required directory path or glob relative to the repository. Use `.` for the root. |
+| `required` | Each listed pattern must match at least one file relative to the selected directory. Other files are allowed by default. |
+| `allowed` | Restrict files to these optional patterns plus the required patterns. An empty list permits only required entries. |
+| `additional_files` | Set to `false` to permit only required and allowed patterns. Explicit `true` conflicts with an `allowed` list. |
+| `severity` | Defaults to `block`. Use `report` for a trial run, `warn` to allow acknowledgement, or `off` to pause one rule. |
+
+Use forward slashes and quote patterns starting with `*`. A single `*` stays in
+one path segment. A double `**` crosses directories. A trailing slash such as
+`domain/` includes everything below that directory. A required directory must
+contain an included file because Git does not track empty directories. Symlinks
+count as individual entries and the check never follows them.
+
+Every matching rule applies. A literal target keeps its requirements if deleted.
+A wildcard target checks each existing match and passes if there are none.
+Use a parent requirement like `"src/features/*/"` above to prevent deletion of
+the last match. Files excluded by `paths.excluded` or `.c-leanignore` cannot
+satisfy requirements or trigger unexpected-file findings. The gate skips its
+own `.gate/` directory and Git metadata.
+
+Run `c-lean policy check` to validate the configuration. Run
+`c-lean check --stage structure` to check the working tree immediately without
+adapters, saved snapshots or a test run. This preview and full offline checks
+include local files, even untracked ones. Exclude generated directories as needed.
+The full online gate uses files committed in `HEAD`. Missing requirements
+produce `STRUCTURE.missing` and disallowed files produce `STRUCTURE.unexpected`.
+Run `c-lean instructions` to refresh the layout guidance for coding agents.
 
 ## Add a language adapter
 
