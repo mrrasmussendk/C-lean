@@ -127,6 +127,27 @@ predates the updater, run the current installer once with `GATE_VERSION=latest`,
 your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes the updater.
 `GATE_HOME/current` records the active release directory.
 
+### Update a repository to 0.5.0
+
+`c-lean update` replaces the tool, not the files in your repositories. In each
+repository set up with an earlier version:
+
+1. Run `c-lean init`. It adds the missing hooks to `.claude/settings.json`, keeps your
+   other settings, and refreshes the generated instructions. If it warns that the hooks
+   were not added, copy the printed ones in yourself.
+2. Run `c-lean doctor`. Add the agent files it names to `protected` in `gate.yaml`.
+3. Add your agent's commit name or address to `implementers`. Claude Code signs with
+   `noreply@anthropic.com`:
+
+   ```yaml
+   implementers: [agent-bot, noreply@anthropic.com]
+   ```
+
+4. Run `c-lean instructions`, because the generated text lists the protected paths.
+5. Review and commit the result yourself, without an agent's `Co-authored-by` trailer.
+   With step 3 in place, `HD02` blocks a commit that has the trailer and touches a
+   protected file. See [who counts as the implementer](workflow.md#who-counts-as-the-implementer).
+
 ### Install a local archive
 
 Obtain the archive and checksum from a trusted release or build machine. For Apple Silicon:
@@ -169,6 +190,21 @@ the tagged commit passes the shared conformance workflow and every platform smok
 The smoke test hides dotnet, Node and npm, then installs the archive,
 initializes a Python project, runs file/full checks, and executes the core contract corpus.
 The ordinary CI workflow also runs the Linux standalone smoke test.
+
+#### Publish a release
+
+1. Set the new version in the source. The tag sets only the version of the released core
+   CLI, so an adapter reports whatever its source says:
+   - Core: `core/src/Gate/Gate.csproj`
+   - C#: `packages/csharp/src/Gate.CSharp/Gate.CSharp.csproj` and `Output/Sarif.cs` beside it
+   - JavaScript and TypeScript: `package.json`, `package-lock.json` and
+     `src/model/ruleTable.ts` in `packages/typescript`
+   - Python: `pyproject.toml` and `gate_python/rule_table.py` in `packages/python`
+2. Merge once CI passes, then tag the merged commit and push the tag, for example
+   `git tag -a v0.5.0 -m "C-Lean v0.5.0"` and `git push origin v0.5.0`.
+
+Pushing the tag publishes the release once its checks pass. Installations that track
+`latest` then update themselves.
 
 ### Optional .NET tool distribution
 

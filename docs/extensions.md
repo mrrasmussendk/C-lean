@@ -110,10 +110,18 @@ executable path or a name on PATH, not a shell command with arguments. Extension
 select the adapter for `check --file`; every suffix has one enabled-language owner.
 A package may omit extensions if it only participates in full checks.
 
-`init` auto-detects the three bundled languages. For another language, supply its
+`init` auto-detects the four bundled languages. For another language, supply its
 configuration first. The core reads the adapter's standard outputs under its
 language ID. Compatibility with the protocol still needs conformance testing; merely
 registering a command does not prove that the adapter implements the rules.
+
+Two points are easy to miss:
+
+- **Severity.** Write each finding's `level` from `rules.<ID>.severity` in `gate.yaml`, or
+  the spec's default. The gate trusts it: a blocking finding written as `note` does not
+  stop a merge. The conformance runner compares severities, so run it on your adapter.
+- **Edited files.** Checks from hooks and `check --file` set `GATE_EDITED_FILES`. An adapter
+  may use it to [do less work](../spec/native-contract.md#edited-files), or ignore it.
 
 ## Command contracts at a glance
 

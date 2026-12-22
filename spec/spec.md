@@ -385,7 +385,7 @@ The CLI is `c-lean`; `install.sh` installs the core and available native package
 ```yaml
 spec: 1.0
 languages: [csharp, javascript, typescript, python]
-implementers: [agent-bot]
+implementers: [agent-bot, noreply@anthropic.com]
 rules:
   SZ01: { limit: 30 }
   SZ04: { limit: 4 }
@@ -401,6 +401,9 @@ protected:
   - gate.yaml
   - architecture.yaml
   - .gate/**
+  - CLAUDE.md
+  - AGENTS.md
+  - .claude/settings.json
 ```
 
 **Installer rules**
