@@ -48,7 +48,7 @@ def _language(layout: Layout, wanted: set[str]) -> int:
     if problems:
         console.report([], problems)
         return USAGE_ERROR
-    outcomes = [run.run_case(layout, case) for cases in suites.values() for case in cases]
+    outcomes = run.run_cases(layout, [case for cases in suites.values() for case in cases])
     other = run.header_problems(layout)
     console.report(outcomes, other)
     return int(_failed(outcomes) or bool(other))

@@ -1,5 +1,7 @@
 """Runs corpus cases for one language and collects what does not match."""
 
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 from gate_corpus import compare, parse, schema
@@ -8,6 +10,20 @@ from gate_corpus.layout import Layout
 from gate_corpus.model import Case, Outcome
 
 SPECIAL_SUITES = {"GRAPH": {"graph"}, "HASH": {"equal", "different"}}
+
+
+def run_cases(layout: Layout, cases: list[Case]) -> list[Outcome]:
+    jobs = process.corpus_jobs()
+    if jobs == 1:
+        return [run_case(layout, case) for case in cases]
+    # The C# launcher publishes to a shared directory on first use.
+    if layout.language == "csharp":
+        build = process.run([str(layout.command), "--version"])
+        if build.code:
+            raise ValueError(f"{layout.command} --version exited with code {build.code}: {build.error.strip()}")
+    # Each process has its own output directory. map keeps failures in discovery order.
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        return list(pool.map(partial(run_case, layout), cases))
 
 
 def run_case(layout: Layout, case: Case) -> Outcome:

@@ -6,49 +6,95 @@ on:
   pull_request:
   workflow_call:
 jobs:
-  conformance:
+  core:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - run: pip install pyyaml
       - run: dotnet build core -c Release
-      - run: npm ci && npm run build
-        working-directory: packages/typescript
-      # The contract suite, then each native package against the conformance corpus.
       - run: PYTHONPATH=harness python3 -m unittest discover -s harness/checks -p 'check_*.py'
       - run: harness/bin/gate-corpus core
       - run: python3 -m unittest discover -s core/checks -p 'check_*.py'
       - run: dotnet run --project core/checks/Properties.Tests -c Release
       - run: python3 tools/check_rule_consistency.py
       - run: python3 tools/check_install.py
-      - run: harness/bin/gate-corpus python
-      - run: harness/bin/gate-corpus typescript
-      - run: harness/bin/gate-corpus csharp
-      # Each package's mutant generator, tracing instrumenter and test runner.
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - run: GATE_CORPUS_JOBS=2 harness/bin/gate-corpus python
       - run: python3 packages/python/checks/check_mutants.py
       - run: python3 packages/python/checks/check_modules.py
       - run: python3 packages/python/checks/check_instrument.py
       - run: python3 packages/python/checks/check_unittest.py
       - run: python3 packages/python/checks/check_switch.py
+      - run: tools/selfhost python
+      - run: tools/selfhost harness
+
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+        working-directory: packages/typescript
+      - run: GATE_CORPUS_JOBS=2 harness/bin/gate-corpus typescript
       - run: node packages/typescript/checks/mutants.mjs
       - run: node packages/typescript/checks/modules.mjs
       - run: node packages/typescript/checks/instrument.mjs
       - run: node packages/typescript/checks/switch.mjs
+      - run: tools/selfhost typescript
+
+  csharp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: GATE_CORPUS_JOBS=2 harness/bin/gate-corpus csharp
       - run: packages/csharp/checks/mutants-check
       - run: packages/csharp/checks/import-check
       - run: packages/csharp/checks/instrument-check
       - run: packages/csharp/checks/switch-check
-      # The gate obeys the gate: every part analyzed by its own language's package.
-      - run: tools/selfhost
+      - run: tools/selfhost csharp
+      # Restore both projects so the analyzer sees the same package references as the core build.
+      - run: dotnet restore core/checks/Properties.Tests
+      - run: tools/selfhost core
+
+  # Keep the existing required check. Skipped, cancelled or failed jobs cannot pass it.
+  conformance:
+    needs: [core, python, typescript, csharp]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every suite to pass
+        run: |
+          test "${{ needs.core.result }}" = success
+          test "${{ needs.python.result }}" = success
+          test "${{ needs.typescript.result }}" = success
+          test "${{ needs.csharp.result }}" = success
 
   standalone-python:
     # Release builds already exercise this smoke test on every platform.
