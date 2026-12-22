@@ -1,0 +1,2 @@
+findings:
+  - {rule: SZ04, file: box.js, line: 2}

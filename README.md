@@ -23,7 +23,7 @@ architecture, tests, and repository-specific limits, then explains what blocks a
 
 ## How it works
 
-C#, TypeScript, and Python adapters are bundled. Other adapters can join through the
+C#, JavaScript, TypeScript, and Python adapters are bundled. Other adapters can join through the
 [native protocol](spec/native-contract.md), with configuration rather than core edits.
 Rules and contracts evaluate collected evidence; effects stay in the collectors and
 process/file adapters.
@@ -41,10 +41,13 @@ c-lean help
 ```
 
 The default install uses a standalone native CLI: **Python projects need no .NET or Node**.
-Python 3.13+ is needed for Python, Node 22+ for TypeScript, and .NET 10 only for C#
+Python 3.13+ is needed for Python, Node 22+ for JavaScript and TypeScript, and .NET 10 only for C#
 or building the core from source. Git is needed for repository checks. See
 [installation options](docs/installation.md) for release availability, local archives,
 PATH setup, and language-specific GitHub Actions.
+
+For [JavaScript projects](docs/installation.md#javascript), select `GATE_LANGUAGES=javascript`.
+The gate detects `.js`, `.jsx`, `.mjs` and `.cjs` files without a TypeScript configuration.
 
 Standalone installs tracking `latest` [update automatically](docs/installation.md#automatic-updates).
 Run `c-lean update --check` to see what’s available or `c-lean update` to upgrade now.
@@ -111,7 +114,7 @@ See the [workflow](docs/workflow.md) for protected paths, test commands and hook
 The [change record](docs/workflow.md#executable-acceptance-criteria) can pair each
 requirement with a test command or a review by a person. The architecture check
 compares promised and actual dependency changes, including resolved local imports
-in Python, TypeScript and C#. Teams can also [require GitHub reviews](docs/workflow.md#verified-github-approvals)
+in Python, JavaScript, TypeScript and C#. Teams can also [require GitHub reviews](docs/workflow.md#verified-github-approvals)
 of the exact pull request commit before the full gate runs.
 
 ## Choose the right check
@@ -152,7 +155,7 @@ places where registration or policy changes are intentional.
 Small functions, low duplication, and limited indirection constrain the same design
 from different directions. An exemption is explicit: for example, FR02 allows the
 thin effect wrappers needed by FX01. Anonymous forwarding callbacks are also exempt
-in all three analyzers.
+in all bundled adapters.
 
 The [interaction review](spec/rule-interactions.md) covers every built-in rule, explains
 likely tensions, and links to joint conformance cases. Configurations and arbitrary
@@ -163,20 +166,22 @@ their satisfiability. File a conflict when the task and policy cannot both be me
 
 ```sh
 dotnet build core -c Release
-(cd packages/typescript && npm ci && npm run build)
+(cd packages/typescript && npm ci && npm run build)  # Builds JavaScript and TypeScript.
 # Use Python 3.13+ with PyYAML installed for the harness and Python adapter.
 PYTHONPATH=harness python3 -m unittest discover -s harness/checks -p 'check_*.py'
 harness/bin/gate-corpus core
 python3 -m unittest discover -s core/checks -p 'check_*.py'
 python3 tools/check_rule_consistency.py
 harness/bin/gate-corpus python
+harness/bin/gate-corpus javascript
+python3 packages/javascript/checks/check_javascript.py
 harness/bin/gate-corpus typescript
 harness/bin/gate-corpus csharp
 tools/selfhost
 ```
 
-CI runs the core and the three language suites in parallel. The `conformance`
-check requires all four to pass. Each native suite runs two isolated analyzers
+CI runs the core and the four language suites in parallel. The `conformance`
+check requires all five to pass. Each native suite runs two isolated analyzers
 at a time and reports results in fixture order. Local runs default to one.
 Use `GATE_CORPUS_JOBS=2 harness/bin/gate-corpus typescript` to match CI.
 The native harness accepts 1–8 workers.

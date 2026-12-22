@@ -16,4 +16,4 @@ def report(outcomes: list[Outcome], other_problems: list[str]) -> None:
 
 
 def usage() -> None:
-    print("usage: gate-corpus <csharp|typescript|python> [suite ...] | gate-corpus core")
+    print("usage: gate-corpus <csharp|typescript|javascript|python> [suite ...] | gate-corpus core")

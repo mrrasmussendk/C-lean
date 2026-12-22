@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+"use strict";
+const entry = require("node:path").resolve(__dirname, "../../typescript/dist/gate-javascript.js");
+if (!require("node:fs").existsSync(entry)) {
+  console.error("gate-javascript: run `npm ci && npm run build` in packages/typescript to build both Node adapters.");
+  process.exit(2);
+}
+require(entry).main(process.argv.slice(2));

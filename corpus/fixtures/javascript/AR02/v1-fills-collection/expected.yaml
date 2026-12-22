@@ -1,0 +1,2 @@
+findings:
+  - {rule: AR02, file: numbers.js, line: 3}

@@ -1,0 +1,2 @@
+findings:
+  - {rule: ER01, file: read.js, line: 4}

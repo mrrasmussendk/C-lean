@@ -31,7 +31,19 @@ export function assertNames(source: ts.SourceFile): ReadonlySet<string> {
       ts.isStringLiteral(declaration.moduleSpecifier) && ASSERT_MODULES.has(declaration.moduleSpecifier.text));
   const names =
     imports.flatMap((declaration) => descendants(declaration).filter(ts.isIdentifier).map((name) => name.text));
-  return new Set(["assert", ...names]);
+  const required = source.statements.filter(ts.isVariableStatement)
+    .flatMap((statement) => statement.declarationList.declarations.flatMap(requiredAssertions));
+  return new Set(["assert", ...names, ...required]);
+}
+
+function requiredAssertions(declaration: ts.VariableDeclaration): string[] {
+  const call = declaration.initializer;
+  if (!call || !ts.isCallExpression(call) || call.expression.getText() !== "require") return [];
+  const module = call.arguments[0];
+  if (!module || !ts.isStringLiteral(module) || !ASSERT_MODULES.has(module.text)) return [];
+  const binding = declaration.name;
+  if (ts.isIdentifier(binding)) return [binding.text];
+  return ts.isObjectBindingPattern(binding) ? binding.elements.map((entry) => entry.name.getText()) : [];
 }
 
 /** The assertions below a node: expect(...) calls, and calls of assert or of a function imported from it. */

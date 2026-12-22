@@ -1,8 +1,8 @@
 spec: 1.0
-languages: [csharp, typescript, python]
+languages: [csharp, typescript, javascript, python]
 implementers: [agent-bot]
 paths:
-  tests: ["**/tests/**", "**/*.Tests/**", "**/*.test.ts", "**/*.spec.ts", "**/test_*.py", "**/*_test.py", "**/*Tests.cs"]
+  tests: ["**/tests/**", "**/*.Tests/**", "**/*.test.ts", "**/*.spec.ts", "**/*.test.js", "**/*.spec.js", "**/test_*.py", "**/*_test.py", "**/*Tests.cs"]
   generated: ["**/generated/**", "**/*.g.cs", "**/*.generated.*"]
 rules: {}
 protected:

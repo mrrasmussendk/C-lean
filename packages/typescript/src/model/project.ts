@@ -70,6 +70,7 @@ export interface TypeUnit {
 export interface SourceUnit {
   path: string;
   moduleId: string;
+  format?: "module" | "commonjs";
   source: ts.SourceFile;
   test: boolean;
   component: string;
@@ -82,6 +83,7 @@ export interface SourceUnit {
 }
 
 export interface Project {
+  paths: ReadonlySet<string>;
   files: SourceUnit[];
   checker: ts.TypeChecker;
   config: GateConfig;

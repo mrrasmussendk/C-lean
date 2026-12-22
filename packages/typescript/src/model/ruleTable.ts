@@ -2,8 +2,10 @@
 
 export const SPEC_VERSION = "1.0";
 export const PACKAGE_VERSION = "0.1.0";
-export const LANGUAGE = "typescript";
-export const TOOL_NAME = "gate-typescript";
+declare const GATE_JAVASCRIPT: boolean;
+export const JAVASCRIPT = GATE_JAVASCRIPT;
+export const LANGUAGE = JAVASCRIPT ? "javascript" : "typescript";
+export const TOOL_NAME = `gate-${LANGUAGE}`;
 
 export const DEFAULT_SEVERITY: ReadonlyMap<string, string> = new Map([
   ["SZ01", "block"], ["SZ02", "block"], ["SZ03", "block"], ["SZ04", "block"], ["SZ05", "warn"], ["SZ06", "report"],

@@ -1,7 +1,9 @@
 /** Extracts dependencies between modules, functions and types in the analyzed project. */
 import * as ts from "typescript";
 import type { Project, SourceUnit } from "../model/project";
-import { ancestors, descendants } from "./syntax";
+import { exportedDeclarations } from "./commonjs";
+import { JAVASCRIPT } from "../model/ruleTable";
+import { ancestors, descendants, isFunctionNode } from "./syntax";
 import { isPropertyTest } from "./tests";
 import { declarationsAt } from "./types";
 import { isPublic } from "./visibility";
@@ -47,11 +49,11 @@ export function graphOf(project: Project): Graph {
     functions: new Map(project.files.flatMap((unit) => unit.functions.map((fn) => [fn.node, fn.id] as const))),
     types: new Map(project.files.flatMap((unit) => unit.types.map((type) => [type.node, type.id] as const))),
   };
-  const declarations = project.files.flatMap(nodesOf);
+  const declarations = project.files.flatMap((unit) => nodesOf(unit, project.checker));
   const modules = moduleNodes(project.files, declarations);
   const edges = [
     ...importEdges(project, modules),
-    ...project.files.flatMap((unit) => descendants(unit.source).flatMap((node) => edgesAt(node, index))),
+    ...project.files.flatMap((unit) => referencesIn(unit.source).flatMap((node) => edgesAt(node, index))),
   ];
   const distinct = new Map(edges.filter((edge) => edge.from !== edge.to).map(
     (edge) => [JSON.stringify([edge.from, edge.to, edge.kind]), edge]));
@@ -60,6 +62,18 @@ export function graphOf(project: Project): Graph {
     edges: [...distinct.values()].sort((left, right) =>
       compare(left.from, right.from) || compare(left.to, right.to) || compare(left.kind, right.kind)),
   };
+}
+
+/** JSDoc annotations live outside the normal syntax traversal. Include their type references. */
+function referencesIn(source: ts.SourceFile): ts.Node[] {
+  const nodes = descendants(source);
+  if (!JAVASCRIPT) return nodes;
+  const types = nodes.flatMap((node) => {
+    const typed = ts.isParameter(node) || ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node);
+    const type = isFunctionNode(node) ? ts.getJSDocReturnType(node) : typed && ts.getJSDocType(node);
+    return type ? [type, ...descendants(type)] : [];
+  });
+  return [...nodes, ...types];
 }
 
 /** A dotted file name can share an ID with a declaration. Preserve declaration IDs in that case. */
@@ -92,18 +106,20 @@ function compare(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function nodesOf(unit: SourceUnit): GraphNode[] {
+function nodesOf(unit: SourceUnit, checker: ts.TypeChecker): GraphNode[] {
+  const exposed = exportedDeclarations(unit.source, checker);
+  const visible = (node: ts.Node) => isPublic(node) || exposed.has(node);
   const shared = { component: unit.component, file: unit.path, test: unit.test };
   return [
     ...unit.types.map(
       (type) =>
-        ({ ...shared, id: type.id, kind: type.kind, line: type.line, public: isPublic(type.node), effect: false })),
+        ({ ...shared, id: type.id, kind: type.kind, line: type.line, public: visible(type.node), effect: false })),
     ...unit.functions.map((fn) => ({
       ...shared,
       id: fn.id,
       kind: "function",
       line: fn.line,
-      public: isPublic(fn.node),
+      public: visible(fn.node),
       effect: fn.effects.length > 0,
       effectsComplete: false,
       ...(unit.test && isPropertyTest(fn.node) ? { property: true } : {}),

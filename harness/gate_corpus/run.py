@@ -84,7 +84,9 @@ def applies(row: dict[str, object], language: str) -> bool:
 
 
 def _header(layout: Layout, rule: str, definition: str) -> list[str]:
-    found = files.rule_files(layout.package, rule)
+    # The JavaScript and TypeScript launchers share one rule implementation.
+    package = layout.package.parent / "typescript" if layout.language == "javascript" else layout.package
+    found = files.rule_files(package, rule)
     if len(found) != 1:
         return [f"{rule}: expected one rule file named {rule}.*, found {len(found)}"]
     return compare.header_problems(rule, definition, files.first_lines(found[0]))

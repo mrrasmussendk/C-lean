@@ -1,0 +1,6 @@
+{
+  "compilerOptions": {
+    "checkJs": true, "strictNullChecks": false,
+    "target": "ES2022"
+  }
+}

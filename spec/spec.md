@@ -75,13 +75,17 @@ Each native package writes its findings, graph, function units and test data to 
 
 A native package may wrap an existing linter for a rule, provided the result passes the conformance corpus. It adds no rules of its own.
 
-The first release is built for three languages.
+The gate bundles four language adapters.
 
 | Language | Rules hosted in | Graph from | Mutation tool |
 | --- | --- | --- | --- |
 | C# | Command using Roslyn | The Roslyn semantic model | Built-in mutant generator |
+| JavaScript | Shared TypeScript compiler API with JavaScript enabled | Inference and JSDoc annotations | Built-in mutant generator |
 | TypeScript | Command using the TypeScript compiler API | The TypeScript type checker | Built-in mutant generator |
 | Python | Standalone checker on the `ast` module | Annotated types and the package resolver | Built-in mutant generator |
+
+JavaScript uses the same rule implementations as TypeScript. It needs no compiler configuration.
+ER02 checks declared JSDoc types and reports disabled strict null checking when the project enables `checkJs`.
 
 Python is dynamically typed, so its graph is only as complete as its type annotations. The Python package uses annotations and its own resolver; GR01 reports unresolved or untyped call targets. It does not invoke pyright or mypy. External adapters must meet the native contract.
 
@@ -380,7 +384,7 @@ The CLI is `c-lean`; `install.sh` installs the core and available native package
 
 ```yaml
 spec: 1.0
-languages: [csharp, typescript, python]
+languages: [csharp, javascript, typescript, python]
 implementers: [agent-bot]
 rules:
   SZ01: { limit: 30 }

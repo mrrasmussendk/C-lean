@@ -2,7 +2,8 @@
 import * as ts from "typescript";
 import type { OutputFile } from "../model/inputs";
 import type { Project, SourceUnit } from "../model/project";
-import { type Edit, applyEdits, placeHelper } from "./edits";
+import { JAVASCRIPT } from "../model/ruleTable";
+import { type Edit, applyEdits, helperImport, placeHelper, runtimeSource } from "./edits";
 import type { Mutant, PlacedMutant } from "./mutants";
 import { productionFiles } from "./report";
 import { ancestors } from "./syntax";
@@ -50,13 +51,13 @@ export function switchedSources(project: Project, placed: readonly PlacedMutant[
   const drafts =
     units.map((unit) => draft(unit, expressible, helper.specifierFrom(unit))).filter(
       (entry) => entry.placed.length > 0);
-  const sound = drafts.filter((entry) => parses(entry.text));
+  const sound = drafts.filter((entry) => parses(entry));
   const switched = new Set(sound.flatMap((entry) => entry.placed.map((one) => one.mutant.id)));
   return {
     mutants: placed.map(
       (entry) => (switched.has(entry.mutant.id) ? entry.mutant : { ...entry.mutant, status: NOT_SWITCHED })),
     files: [...sound.map((entry) => ({ path: entry.unit.path, text: entry.text })),
-      { path: helper.file, text: switchHelperSource(expressible.map((entry) => entry.mutant.id)) }],
+      { path: helper.file, text: runtimeSource(switchHelperSource(expressible.map((entry) => entry.mutant.id))) }],
   };
 }
 
@@ -66,9 +67,8 @@ function draft(unit: SourceUnit, expressible: readonly PlacedMutant[], specifier
   const edits = placed.flatMap((entry) => editsFor(entry, expressible.indexOf(entry)));
   const text = unit.source.text;
   const head = text.startsWith("#!") ? text.indexOf("\n") + 1 : 0;
-  const prelude =
-    { at: head, remove: 0, text: `${UNCHECKED}import * as ${SWITCH_ALIAS} from ${JSON.stringify(specifier)};\n`,
-      closes: false, depth: -1 };
+  const binding = helperImport(unit, SWITCH_ALIAS, specifier);
+  const prelude = JAVASCRIPT ? binding : { ...binding, at: head, text: UNCHECKED + binding.text };
   return { unit, placed, text: applyEdits(text, [prelude, ...edits]) };
 }
 
@@ -76,9 +76,11 @@ function draft(unit: SourceUnit, expressible: readonly PlacedMutant[], specifier
  * A rewritten file that does not parse is left as it was, and its mutants are reported as not switched. So is one
  * the compiler gives up on: a long chain of operators becomes calls nested deeper than its parser can follow.
  */
-function parses(text: string): boolean {
+function parses(entry: Rewritten): boolean {
   try {
-    return (ts.transpileModule(text, { reportDiagnostics: true }).diagnostics ?? []).length === 0;
+    const options = { fileName: entry.unit.path, reportDiagnostics: true,
+      compilerOptions: { allowJs: JAVASCRIPT, jsx: ts.JsxEmit.Preserve } };
+    return (ts.transpileModule(entry.text, options).diagnostics ?? []).length === 0;
   } catch {
     return false;
   }

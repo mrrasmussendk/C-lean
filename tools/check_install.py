@@ -70,6 +70,23 @@ class InstallerChecks(unittest.TestCase):
         self.assertIn("spec 1.0", result.stdout)
         self.assertFalse((command.parent / "gate-csharp").exists())
 
+    def test_node_adapters_build_once_and_install_independently(self):
+        self.script(self.commands / "node", "exit 0")
+        self.script(self.commands / "npm", f'echo "$*" >> "{self.root}/build"')
+        for language in ("javascript", "typescript"):
+            self.script(self.bundle / f"packages/{language}/bin/gate-{language}", "echo '0.1.0 spec 1.0'")
+        self.pack()
+        for languages in ("javascript", "javascript,typescript"):
+            with self.subTest(languages=languages):
+                self.environment["GATE_LANGUAGES"] = languages
+                self.run_install()
+                commands = Path(self.environment["GATE_BIN"])
+                self.assertTrue((commands / "gate-javascript").exists())
+                self.assertEqual("typescript" in languages, (commands / "gate-typescript").exists())
+                self.assertEqual(["ci --silent", "run --silent build"], (self.root / "build").read_text().splitlines())
+                (self.root / "build").unlink()
+                self.assertFalse((self.root / "unexpected").exists())
+
     def test_core_only_install_needs_no_language_toolchain(self):
         self.environment["GATE_LANGUAGES"] = "none"
         self.script(self.commands / "python3", "exit 99")

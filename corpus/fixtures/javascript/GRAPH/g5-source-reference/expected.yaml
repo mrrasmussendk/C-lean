@@ -1,0 +1,6 @@
+nodes:
+  - {id: "javascript:-:widget.js", kind: module, component: app}
+  - {id: "javascript:-:widget.js.Widget", kind: type, component: app}
+  - {id: "javascript:-:widget.js.label()", kind: function, component: app}
+edges:
+  - {from: "javascript:-:widget.js.label()", to: "javascript:-:widget.js.Widget", kind: type_reference}

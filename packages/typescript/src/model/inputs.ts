@@ -23,6 +23,7 @@ export interface YamlText {
 export interface PackageName {
   directory: string;
   name: string;
+  format?: "module" | "commonjs";
 }
 
 export interface Inputs {
@@ -42,7 +43,7 @@ export interface Inputs {
 export interface CompilerFacts {
   /** Resolved file dependencies, before generated and excluded files are filtered out. */
   imports: ReadonlyMap<ts.SourceFile, readonly ts.SourceFile[]>;
-  configPresent: boolean;
+  checkedConfig: string;
   strictNullChecks: boolean;
   configFirstLine: string;
   /** The extension the project's module resolution wants on a relative import: `.js`, `.ts` or none. */

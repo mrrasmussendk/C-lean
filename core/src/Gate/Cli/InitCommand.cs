@@ -17,7 +17,7 @@ internal static class InitCommand
                 .Select(known => known.Key).ToList();
         if (languages.Count == 0 && !Files.Exists(Path.Combine(root, Layout.Config)))
         {
-            throw new GateFailure($"{Files.Absolute(root)}: no C#, TypeScript or Python source was found here, so there is nothing to gate yet. Run `c-lean init` in the root of your project, or pass --root <dir>. Nothing was written.");
+            throw new GateFailure($"{Files.Absolute(root)}: no C#, TypeScript, JavaScript or Python source was found here, so there is nothing to gate yet. Run `c-lean init` in the root of your project, or pass --root <dir>. Nothing was written.");
         }
 
         var config = Templates.Config.Replace("{languages}", string.Join(", ", languages)).Replace("{packages}", Packages(root, languages)).Replace("{rules}", RuleCatalogue.Yaml());

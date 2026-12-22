@@ -1,0 +1,12 @@
+nodes:
+  - {id: "javascript:-:boundary/store.js", kind: module, component: boundary}
+  - {id: "javascript:-:service.js", kind: module, component: app}
+  - {id: "javascript:-:boundary/store.js.Store", kind: type, component: boundary}
+  - {id: "javascript:-:boundary/store.js.MemoryStore", kind: type, component: boundary}
+  - {id: "javascript:-:boundary/store.js.MemoryStore.save(?)", kind: function, component: boundary}
+  - {id: "javascript:-:service.js.Service", kind: type, component: app}
+  - {id: "javascript:-:service.js.Service.open()", kind: function, component: app}
+edges:
+  - {from: "javascript:-:service.js", to: "javascript:-:boundary/store.js", kind: import}
+  - {from: "javascript:-:boundary/store.js.MemoryStore", to: "javascript:-:boundary/store.js.Store", kind: inherit}
+  - {from: "javascript:-:service.js.Service.open()", to: "javascript:-:boundary/store.js.MemoryStore", kind: construct}

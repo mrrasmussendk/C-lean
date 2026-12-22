@@ -2,7 +2,7 @@
 import * as ts from "typescript";
 import type { OutputFile } from "../model/inputs";
 import type { FunctionNode, Project, SourceUnit } from "../model/project";
-import { type Edit, applyEdits, placeHelper } from "./edits";
+import { type Edit, applyEdits, helperImport, placeHelper, runtimeSource } from "./edits";
 import { productionFiles } from "./report";
 import { ancestors, hasModifier, ownDescendants } from "./syntax";
 import { HELPER_ALIAS, HELPER_NAME, SCOPE_NAME, helperSource } from "./traceHelper";
@@ -11,19 +11,15 @@ export function instrumentedSources(project: Project, traceFile: string): Output
   const units = productionFiles(project);
   const helper = placeHelper(project, units, HELPER_NAME);
   const rewritten = units.map((unit) => ({ path: unit.path, text: rewrite(unit, helper.specifierFrom(unit)) }));
-  return [...rewritten, { path: helper.file, text: helperSource(traceFile) }];
+  return [...rewritten, { path: helper.file, text: runtimeSource(helperSource(traceFile)) }];
 }
 
 /** The import goes before the first statement, so that leading comments such as a shebang or a pragma stay first. */
 function rewrite(unit: SourceUnit, specifier: string): string {
   const component = JSON.stringify(unit.component);
   const edits = unit.functions.flatMap((fn) => insertionsFor(fn.node, component));
-  const first = unit.source.statements[0];
-  if (edits.length === 0 || !first) return unit.source.text;
-  const helperImport =
-    { at: first.getStart(), remove: 0, text: `import * as ${HELPER_ALIAS} from ${JSON.stringify(specifier)};\n`,
-      closes: false, depth: -1 };
-  return applyEdits(unit.source.text, [helperImport, ...edits]);
+  if (edits.length === 0) return unit.source.text;
+  return applyEdits(unit.source.text, [helperImport(unit, HELPER_ALIAS, specifier), ...edits]);
 }
 
 function insertionsFor(fn: FunctionNode, component: string): Edit[] {

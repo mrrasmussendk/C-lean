@@ -2,12 +2,13 @@
 import * as path from "node:path";
 import { failure } from "./model/failure";
 import type { Command } from "./model/inputs";
+import { TOOL_NAME } from "./model/ruleTable";
 
 const SETTINGS = "--config <gate.yaml> --architecture <architecture.yaml>";
 const USAGE = [
-  `Run it as one of: gate-typescript analyze --root <dir> --out <dir> ${SETTINGS} --today <YYYY-MM-DD>`,
-  `gate-typescript mutants --root <dir> --out <dir> ${SETTINGS} [--lines <file>] [--switch]`,
-  `gate-typescript instrument --root <dir> ${SETTINGS} --trace-file <absolute path>`,
+  `Run it as one of: ${TOOL_NAME} analyze --root <dir> --out <dir> ${SETTINGS} --today <YYYY-MM-DD>`,
+  `${TOOL_NAME} mutants --root <dir> --out <dir> ${SETTINGS} [--lines <file>] [--switch]`,
+  `${TOOL_NAME} instrument --root <dir> ${SETTINGS} --trace-file <absolute path>`,
 ].join("; ");
 const OPTION_PREFIX = "--";
 const PAIR = 2;

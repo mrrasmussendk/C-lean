@@ -22,7 +22,7 @@ internal static class RuleScaffold
         severity: off
 
         # The files the rule applies to. Folders in .c-leanignore are left alone.
-        files: ["**/*.cs", "**/*.ts", "**/*.py"]
+        files: ["**/*.cs", "**/*.ts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py"]
 
         # How the rule finds a violation. Give exactly one of `pattern` and `command`.
         #

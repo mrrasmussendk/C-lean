@@ -4,7 +4,7 @@
 flowchart LR
     Release[Download verified standalone CLI] --> Project{Project language}
     Project -->|Python| Python[Python and PyYAML]
-    Project -->|TypeScript| Node[Node and npm]
+    Project -->|JavaScript or TypeScript| Node[Node and npm]
     Project -->|C sharp| SDK[.NET SDK]
     Python --> Run[Run c-lean]
     Node --> Run
@@ -33,6 +33,7 @@ release fails with an explanation; the installer never falls back to downloading
 | Project | Select adapters | Runtime prerequisites |
 | --- | --- | --- |
 | Python | `GATE_LANGUAGES=python` | Python 3.13+; PyYAML is installed in an isolated environment if missing |
+| JavaScript | `GATE_LANGUAGES=javascript` | Node 22+ and npm |
 | TypeScript | `GATE_LANGUAGES=typescript` | Node 22+ and npm |
 | C# | `GATE_LANGUAGES=csharp` | .NET 10 SDK |
 | External adapter or core-only commands | `GATE_LANGUAGES=none` | No language toolchain for the CLI itself; install external adapters separately |
@@ -50,7 +51,7 @@ builds are tested on macOS 15. On Windows use WSL with the matching Linux releas
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `GATE_LANGUAGES` | Detect installed toolchains | Comma- or space-separated `python`, `typescript`, `csharp`; `none` installs only the core |
+| `GATE_LANGUAGES` | Detect installed toolchains | Comma- or space-separated `python`, `javascript`, `typescript`, `csharp`; `none` installs only the core |
 | `GATE_VERSION` | `latest` | Published release tag, such as `v0.1.0`; branches are not release assets |
 | `GATE_AUTO_UPDATE` | `1` | Set to `0` during installation or in your shell to disable automatic updates |
 | `GATE_HOME` | `~/.gate` | Stores complete installations under `releases/` |
@@ -66,6 +67,39 @@ Archives and their SHA-256 files are verified before extraction. Preparation and
 validation finish before command launchers are replaced. Older installation directories
 remain available under `GATE_HOME/releases`; remove unused ones when no launcher refers
 to them. The legacy `gate` command remains an alias for `c-lean`.
+
+### JavaScript
+
+Select `GATE_LANGUAGES=javascript` for a release that includes the JavaScript
+adapter. For a mixed project use `GATE_LANGUAGES=javascript,typescript`. The two
+launchers share one build and use separate language keys in `gate.yaml`.
+
+To try the current checkout directly, run these commands from the C-Lean root.
+
+```sh
+dotnet build core -c Release
+(cd packages/typescript && npm ci && npm run build)
+core/bin/gate init --root /path/to/project
+```
+
+`init` detects `.js`, `.jsx`, `.mjs` and `.cjs` files. For an existing configuration,
+add `javascript` to `languages`, include JavaScript tests in `paths.tests` and
+select the adapter in your workflow. For projects using Node's built-in test
+runner, merge the relevant settings below into `gate.yaml`.
+
+```yaml
+languages: [javascript]
+paths:
+  tests: ["**/tests/**", "**/test/**", "**/__tests__/**", "**/*.test.js", "**/*.spec.js"]
+tests:
+  commands:
+    javascript: 'node --test --test-reporter=junit --test-reporter-destination="$GATE_JUNIT" ${GATE_TEST_FILES:-tests/*.test.js}'
+```
+
+The adapter works without compiler configuration. It reads `jsconfig.json` or
+falls back to `tsconfig.json` for module resolution. It uses inference and JSDoc
+for type-sensitive rules. A project's test runner must support any JSX it runs.
+See [project test commands](workflow.md#project-test-commands) for setup and test selection.
 
 ### Automatic updates
 
@@ -104,7 +138,7 @@ GATE_ARCHIVE=/path/to/c-lean-osx-arm64.tar.gz \
 ```
 
 Keep `c-lean-osx-arm64.tar.gz.sha256` beside the archive. Local installation does not
-contact the release server; fetching missing PyYAML or TypeScript dependencies still
+contact the release server; fetching missing PyYAML or Node dependencies still
 needs network access. The checksum detects corruption; trust in the distributor remains
 necessary because the checksum is delivered with the archive.
 
@@ -189,7 +223,7 @@ In GitHub Actions the gate installs itself as an action; `c-lean init` writes th
 
 The action defaults to `languages: python`; set it explicitly for other or mixed projects.
 It invokes `setup-dotnet` only when `csharp` is selected, and `setup-node` only for
-`typescript`. Newly generated workflows select the project's configured languages.
+`javascript` or `typescript`. Newly generated workflows select the project's configured languages.
 For external-only projects, generated workflows use `languages: none`; install your
 external adapter in the workflow before checking. Pinning the action ref and the
 release `version` are separate choices.

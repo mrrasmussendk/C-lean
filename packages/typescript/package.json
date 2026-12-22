@@ -8,7 +8,7 @@
     "gate-typescript": "bin/gate-typescript"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json --noEmit && esbuild src/effects/cli.ts --bundle --platform=node --target=node22 --external:typescript --external:yaml --outfile=dist/gate-typescript.js --log-level=warning",
+    "build": "tsc -p tsconfig.json --noEmit && node build.mjs",
     "selfhost": "bin/gate-typescript analyze --root . --out ../../.gate/out/typescript-selfhost --config gate.yaml --architecture architecture.yaml --today 2026-01-01 && node bin/unsuppressed ../../.gate/out/typescript-selfhost/findings.sarif"
   },
   "engines": {

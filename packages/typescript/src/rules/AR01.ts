@@ -2,7 +2,8 @@
 import * as ts from "typescript";
 import { onParameter, productionFunctions } from "../analysis/report";
 import { bare, descendants, isLogicalOperator } from "../analysis/syntax";
-import { unionParts } from "../analysis/types";
+import { declarationsAt, unionParts } from "../analysis/types";
+import { JAVASCRIPT } from "../model/ruleTable";
 import type { Finding } from "../model/finding";
 import type { FunctionNode, Project } from "../model/project";
 
@@ -16,6 +17,10 @@ const EQUALITY: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.EqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsToken,
 ]);
+
+function isEnum(node: ts.Declaration): boolean {
+  return ts.isVariableDeclaration(node) && ts.getJSDocEnumTag(node.parent.parent) !== undefined;
+}
 
 type Test = (expression: ts.Expression) => boolean;
 
@@ -32,6 +37,8 @@ export function AR01(project: Project): Finding[] {
 
 /** A parameter whose type is boolean or an enum, optionally absent. */
 function isFlag(checker: ts.TypeChecker, parameter: ts.ParameterDeclaration): boolean {
+  const type = JAVASCRIPT && ts.getJSDocType(parameter);
+  if (type && ts.isTypeReferenceNode(type) && declarationsAt(checker, type.typeName).some(isEnum)) return true;
   const parts = unionParts(checker.getTypeAtLocation(parameter)).filter((part) => (part.flags & ABSENT_TYPES) === 0);
   return parts.length > 0 && parts.every((part) => (part.flags & FLAG_TYPES) !== 0);
 }

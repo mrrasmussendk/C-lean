@@ -171,7 +171,8 @@ such dependency, the proposal must declare it in `delta.add` and the model must
 allow it. Removing the last dependency requires `delta.remove`. Adding another
 call across an existing edge leaves the component graph unchanged.
 
-Python static imports, TypeScript literal imports and re-exports, and resolvable
+Python static imports, JavaScript and TypeScript literal imports, re-exports,
+and resolvable
 C# using directives contribute to this check. Computed module names and ambiguous
 namespace imports can remain unresolved. The [native contract](../spec/native-contract.md)
 describes the language-specific limits.
@@ -217,6 +218,7 @@ an OpenTelemetry SDK, ESLint or an indexer.
 tests:
   commands:        # must write JUnit XML (or TRX) to $GATE_JUNIT; should honour $GATE_TEST_FILES
     python: "gate-python unittest"
+    javascript: 'node --test --test-reporter=junit --test-reporter-destination="$GATE_JUNIT" ${GATE_TEST_FILES:-tests/*.test.js}'
     typescript: "node --experimental-strip-types --test --test-reporter=junit --test-reporter-destination=$GATE_JUNIT ${GATE_TEST_FILES:-tests/*.test.ts}"
     csharp: "dotnet test tests/Shop.Tests${GATE_BUILT:+/bin/Debug/net10.0/Shop.Tests.dll} --logger \"trx;LogFileName=$GATE_JUNIT\""
   setup:           # once per fresh checkout
@@ -310,14 +312,13 @@ continues to mutate the whole project.
 
 For deterministic suites where each file runs in its own Node process and cannot
 affect other files, a policy owner can opt in under the existing `tests` key.
-Use the language key of your adapter, such as `javascript` for a registered
-JavaScript adapter built from the TypeScript package.
+Use the language key of your adapter. For example, a JavaScript project can use the following configuration.
 
 ```yaml
 tests:
-  isolated_files: [typescript]
+  isolated_files: [javascript]
   commands:
-    typescript: 'node --experimental-strip-types --test --test-reporter=junit --test-reporter-destination="$GATE_JUNIT" ${GATE_TEST_FILES:-tests/*.test.ts}'
+    javascript: 'node --test --test-reporter=junit --test-reporter-destination="$GATE_JUNIT" ${GATE_TEST_FILES:-tests/*.test.js}'
 ```
 
 Both unmodified suites and the instrumented head suite still run in full. For

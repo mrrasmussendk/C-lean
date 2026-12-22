@@ -1,0 +1,7 @@
+findings:
+- rule: HD01
+  file: box.js
+  line: 1
+- rule: SZ04
+  file: box.js
+  line: 2

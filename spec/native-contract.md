@@ -1,6 +1,6 @@
 # Native package contract
 
-This file pins what `spec.md` leaves open, so that the three native packages and the
+This file pins what `spec.md` leaves open, so that the native packages and the
 core agree. Where it and `spec.md` differ, `spec.md` wins and this file is fixed.
 
 ## Command
@@ -11,10 +11,10 @@ Each package ships one executable, `gate-<language>`:
 gate-<language> analyze --root <dir> --out <dir> --config <gate.yaml> --architecture <architecture.yaml> --today <YYYY-MM-DD>
 ```
 
-- Analyzes every source file of its language under `--root`. For TypeScript that is
-  `.ts`, `.tsx`, `.mts` and `.cts`, not declaration files; not under `node_modules`,
-  `.git` or `.gate`, and not under a `dist` directory that sits next to a
-  `package.json` or `tsconfig.json`.
+- Analyzes every source file of its language under `--root`. JavaScript covers
+  `.js`, `.jsx`, `.mjs` and `.cjs`. TypeScript covers `.ts`, `.tsx`, `.mts` and
+  `.cts` excluding declaration files. Both skip `node_modules`, `.git`, `.gate`,
+  and any `dist` directory next to a `package.json`, `jsconfig.json` or `tsconfig.json`.
 - Writes `findings.sarif`, `graph.json` and `units.json` to `--out`.
 - Exit 0 when the analysis ran, whatever it found. Exit 2 when the package itself
   failed or the inputs are malformed. Nothing else.
@@ -103,6 +103,9 @@ their parameter types in parentheses, separated by commas without spaces.
 - C#: package is the assembly name. `csharp:Shop.Core:Shop.Core.Orders.Total(System.Int32,System.String)`
   A generic method carries its arity after its name (`` First`1(T) ``). The top-level
   statements of a file are the function `<top-level>()`.
+- JavaScript uses the nearest `package.json` name or `-`, the root-relative file
+  path including its extension, and the declaration path. A parameter with no
+  inline type annotation uses `?`, as in `javascript:shop:src/orders.js.total(?,?)`.
 - TypeScript: package is the `name` in the nearest `package.json`, else `-`; the name
   is the root-relative module path without extension, then the declaration path.
   `typescript:shop:src/orders.Orders.total(number,string)`
@@ -121,6 +124,7 @@ Module IDs identify source files. Paths are relative to `--root`.
 | Adapter | Source file | Module ID |
 | --- | --- | --- |
 | C# | `src/Orders.cs` in assembly `Shop.Core` | `csharp:Shop.Core:./src/Orders.cs` |
+| JavaScript | `src/orders.js` in package `shop` | `javascript:shop:src/orders.js` |
 | TypeScript | `src/orders.ts` in package `shop` | `typescript:shop:src/orders` |
 | Python | `shop/orders.py` | `python:shop:shop.orders` |
 | Python | `shop/__init__.py` | `python:shop:shop` |
@@ -162,6 +166,10 @@ no nodes. An import and a call between the same files can both appear.
   directives, type aliases and `using static`. Type imports point to local
   declaring files. A namespace import needs a single source file defining
   its direct types. Omit ambiguous namespaces and compiler-generated usings.
+- **JavaScript** resolves static imports, re-exports, and literal `require()`
+  and `import()` calls. It reads `jsconfig.json` first, then `tsconfig.json`,
+  and uses compiler defaults if neither exists. Each adapter emits edges only
+  between its own analyzed files.
 - **TypeScript** uses the project's module resolution settings for static,
   side-effect and type-only imports, re-exports, import types and literal
   `import()` and `require()` calls. Skip computed specifiers and calls to a

@@ -2,7 +2,7 @@ name: Clean code gate
 description: Installs the standalone gate and the selected language adapters.
 inputs:
   languages:
-    description: Comma-separated adapters (python, typescript, csharp), or none for the core only. Only csharp installs .NET.
+    description: Comma-separated adapters (python, javascript, typescript, csharp), or none for the core only. Only csharp installs .NET.
     default: python
   version:
     description: Standalone release tag, or latest. Pin a tag for reproducible CI.
@@ -19,7 +19,7 @@ runs:
         selected=,
         for language in $(printf '%s' "$REQUESTED_LANGUAGES" | tr ',' ' '); do
           case "$language" in
-            python|typescript|csharp|none) selected="$selected$language," ;;
+            python|javascript|typescript|csharp|none) selected="$selected$language," ;;
             *) echo "Unknown language: $language" >&2; exit 2 ;;
           esac
         done
@@ -30,7 +30,7 @@ runs:
       with:
         dotnet-version: 10.0.x
     - uses: actions/setup-node@v4
-      if: contains(steps.languages.outputs.selected, ',typescript,')
+      if: contains(steps.languages.outputs.selected, ',typescript,') || contains(steps.languages.outputs.selected, ',javascript,')
       with:
         node-version: 22
     - uses: actions/setup-python@v5

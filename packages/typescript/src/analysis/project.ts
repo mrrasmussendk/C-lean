@@ -26,7 +26,7 @@ interface Build {
   components: Component[];
 }
 
-/** The TypeScript sources among the listed files; declaration files hold no code to analyze. */
+/** The selected adapter's sources; declaration files hold no code to analyze. */
 export function sourcePaths(files: readonly string[]): string[] {
   return files.filter((file) => SOURCE_EXTENSION.test(file) && !DECLARATION_FILE.test(file));
 }
@@ -37,6 +37,7 @@ export function buildProject(inputs: Inputs, compilation: Compilation, today: st
   const build: Build =
     { inputs, program, checker: program.getTypeChecker(), config, components: parseArchitecture(inputs.architecture) };
   return {
+    paths: new Set(inputs.files),
     files: sourcePaths(inputs.files).flatMap((file) => sourceUnits(build, file)),
     checker: build.checker,
     config,
@@ -55,14 +56,16 @@ function sourceUnits(build: Build, relative: string): SourceUnit[] {
   const tokens = tokensOf(source);
   const test = matchesAny(build.config.tests, relative);
   const effects = effectUses(source, build.checker);
+  const owner = packageOf(build.inputs.packages, relative);
   const facts =
-    { path: relative, source, test, packageName: packageOf(build.inputs.packages, relative),
+    { path: relative, source, test, packageName: owner?.name ?? NO_PACKAGE,
       codeLines: codeLinesOf(source, tokens), effects };
   const comments = commentsOf(source, tokens);
   const component = build.components.find((candidate) => matchesAny(candidate.paths, relative));
   return [{
     path: relative,
     moduleId: moduleId(facts),
+    format: owner?.format,
     source,
     test,
     component: component?.name ?? "",
@@ -89,12 +92,12 @@ function isGenerated(config: GateConfig, relative: string, text: string): boolea
   return matchesAny(config.generated, relative) || GENERATED_MARKERS.some((marker) => head.includes(marker));
 }
 
-/** The name in the nearest package.json at or above the file, else `-`. */
-function packageOf(packages: readonly PackageName[], relative: string): string {
+/** The nearest package.json supplies the package name and module format. */
+function packageOf(packages: readonly PackageName[], relative: string): PackageName | undefined {
   const holding =
     packages.filter((candidate) => candidate.directory === "" || relative.startsWith(`${candidate.directory}/`));
   const nearest = [...holding].sort((left, right) => right.directory.length - left.directory.length)[0];
-  return nearest?.name ?? NO_PACKAGE;
+  return nearest;
 }
 
 /** One line per source file that does not parse: file, line, column and the parser's message. */

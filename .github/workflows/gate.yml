@@ -62,6 +62,26 @@ jobs:
       - run: node packages/typescript/checks/switch.mjs
       - run: tools/selfhost typescript
 
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: npm ci && npm run build
+        working-directory: packages/typescript
+      - run: dotnet build core -c Release
+      - run: GATE_CORPUS_JOBS=2 harness/bin/gate-corpus javascript
+      - run: python3 packages/javascript/checks/check_javascript.py
+
   csharp:
     runs-on: ubuntu-latest
     steps:
@@ -85,7 +105,7 @@ jobs:
 
   # Keep the existing required check. Skipped, cancelled or failed jobs cannot pass it.
   conformance:
-    needs: [core, python, typescript, csharp]
+    needs: [core, python, typescript, javascript, csharp]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -94,6 +114,7 @@ jobs:
           test "${{ needs.core.result }}" = success
           test "${{ needs.python.result }}" = success
           test "${{ needs.typescript.result }}" = success
+          test "${{ needs.javascript.result }}" = success
           test "${{ needs.csharp.result }}" = success
 
   standalone-python:

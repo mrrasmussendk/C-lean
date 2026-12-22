@@ -1,6 +1,6 @@
 #!/bin/sh
-# Install a standalone C-Lean release. Python/TypeScript users need no .NET installation.
-# GATE_LANGUAGES=python|typescript|csharp|none (comma/space separated; default: detected toolchains)
+# Install a standalone C-Lean release. Python and Node users need no .NET installation.
+# GATE_LANGUAGES=python|javascript|typescript|csharp|none (comma/space separated; default: detected toolchains)
 # GATE_VERSION=latest|vX.Y.Z, GATE_HOME=~/.gate, GATE_BIN=~/.local/bin
 # GATE_AUTO_UPDATE=0 disables daily checks for a latest installation.
 # GATE_ARCHIVE=/path/to/c-lean-<rid>.tar.gz (requires adjacent .sha256; no release download)
@@ -135,10 +135,14 @@ languages="$(printf '%s' "${GATE_LANGUAGES:-auto}" | tr ',' ' ')"
 if [ "$languages" = auto ]; then
   languages=
   if have python3; then languages="$languages python"; fi
-  if have node && have npm; then languages="$languages typescript"; fi
+  if have node && have npm; then
+    languages="$languages typescript"
+    if [ -x "$bundle/packages/javascript/bin/gate-javascript" ]; then languages="$languages javascript"; fi
+  fi
   if have dotnet; then languages="$languages csharp"; fi
 fi
 [ -n "$(printf '%s' "$languages" | tr -d ' ')" ] || languages=none
+node_built=no
 for language in $languages; do
   case "$language" in
     none) ;;
@@ -151,17 +155,19 @@ for language in $languages; do
         "$bundle/packages/python/.venv/bin/python3" -m pip install --quiet PyYAML || fail "PyYAML installation failed."
       fi
       ;;
-    typescript)
-      have node && have npm || fail "the TypeScript adapter needs Node 22+ and npm."
-      node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)' || fail "the TypeScript adapter needs Node 22 or later."
-      say "building the TypeScript adapter"
-      (cd "$bundle/packages/typescript" && npm ci --silent && npm run --silent build) || fail "the TypeScript adapter did not build."
+    javascript|typescript)
+      [ "$node_built" = no ] || continue
+      have node && have npm || fail "the Node adapters need Node 22+ and npm."
+      node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)' || fail "the Node adapters need Node 22 or later."
+      say "building the Node adapters"
+      (cd "$bundle/packages/typescript" && npm ci --silent && npm run --silent build) || fail "the Node adapters did not build."
+      node_built=yes
       ;;
     csharp)
-      have dotnet || fail "only the C# adapter requires the .NET 10 SDK. Install it, or select GATE_LANGUAGES=python or typescript."
+      have dotnet || fail "only the C# adapter requires the .NET 10 SDK. Install it, or select GATE_LANGUAGES=python, javascript or typescript."
       "$bundle/packages/csharp/bin/gate-csharp" --version || fail "the C# adapter did not build."
       ;;
-    *) fail "unknown language '$language'; use python, typescript, csharp, or none for the core only." ;;
+    *) fail "unknown language '$language'; use python, javascript, typescript, csharp, or none for the core only." ;;
   esac
 done
 # Keep each completed installation separate; a failed preparation leaves existing commands usable.

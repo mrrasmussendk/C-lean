@@ -1,0 +1,8 @@
+nodes:
+  - {id: "javascript:-:effects/clock.js", kind: module, component: effects}
+  - {id: "javascript:-:report.js", kind: module, component: app}
+  - {id: "javascript:-:effects/clock.js.now()", kind: function, component: effects}
+  - {id: "javascript:-:report.js.stamp(?)", kind: function, component: app}
+edges:
+  - {from: "javascript:-:report.js", to: "javascript:-:effects/clock.js", kind: import}
+  - {from: "javascript:-:report.js.stamp(?)", to: "javascript:-:effects/clock.js.now()", kind: call}

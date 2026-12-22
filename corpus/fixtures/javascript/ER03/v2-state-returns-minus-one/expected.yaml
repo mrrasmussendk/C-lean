@@ -1,0 +1,2 @@
+findings:
+  - {rule: ER03, file: store.js, line: 5}

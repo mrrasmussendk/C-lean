@@ -1,0 +1,7 @@
+nodes:
+  - {id: "javascript:-:catalog.js", kind: module, component: app}
+  - {id: "javascript:-:catalog.js.Item", kind: type, component: app}
+  - {id: "javascript:-:catalog.js.byName(?)", kind: function, component: app}
+  - {id: "javascript:-:catalog.js.byName.<lambda>1(?)", kind: function, component: app}
+edges:
+  - {from: "javascript:-:catalog.js.byName(?)", to: "javascript:-:catalog.js.Item", kind: type_reference}

@@ -8,6 +8,7 @@ internal static class LanguageFiles
         {
             ["csharp"] = [".cs"],
             ["typescript"] = [".ts", ".tsx", ".mts", ".cts"],
+            ["javascript"] = [".js", ".jsx", ".mjs", ".cjs"],
             ["python"] = [".py"],
         };
 

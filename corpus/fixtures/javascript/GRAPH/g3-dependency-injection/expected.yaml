@@ -1,0 +1,24 @@
+nodes:
+  - {id: "javascript:-:email.js", kind: module, component: app}
+  - {id: "javascript:-:main.js", kind: module, component: app}
+  - {id: "javascript:-:notifier.js", kind: module, component: app}
+  - {id: "javascript:-:orders.js", kind: module, component: app}
+  - {id: "javascript:-:notifier.js.Notifier", kind: type, component: app}
+  - {id: "javascript:-:notifier.js.Notifier.send(?)", kind: function, component: app}
+  - {id: "javascript:-:email.js.EmailNotifier", kind: type, component: app}
+  - {id: "javascript:-:email.js.EmailNotifier.send(?)", kind: function, component: app}
+  - {id: "javascript:-:orders.js.OrderService", kind: type, component: app}
+  - {id: "javascript:-:orders.js.OrderService.constructor(?)", kind: function, component: app}
+  - {id: "javascript:-:orders.js.OrderService.place(?)", kind: function, component: app}
+  - {id: "javascript:-:main.js.compose()", kind: function, component: app}
+edges:
+  - {from: "javascript:-:email.js", to: "javascript:-:notifier.js", kind: import}
+  - {from: "javascript:-:main.js", to: "javascript:-:email.js", kind: import}
+  - {from: "javascript:-:main.js", to: "javascript:-:orders.js", kind: import}
+  - {from: "javascript:-:orders.js", to: "javascript:-:notifier.js", kind: import}
+  - {from: "javascript:-:email.js.EmailNotifier", to: "javascript:-:notifier.js.Notifier", kind: inherit}
+  - {from: "javascript:-:orders.js.OrderService.constructor(?)", to: "javascript:-:notifier.js.Notifier", kind: type_reference}
+  - {from: "javascript:-:orders.js.OrderService.place(?)", to: "javascript:-:notifier.js.Notifier.send(?)", kind: call}
+  - {from: "javascript:-:main.js.compose()", to: "javascript:-:orders.js.OrderService", kind: construct}
+  - {from: "javascript:-:main.js.compose()", to: "javascript:-:orders.js.OrderService", kind: type_reference}
+  - {from: "javascript:-:main.js.compose()", to: "javascript:-:email.js.EmailNotifier", kind: construct}

@@ -5,11 +5,11 @@ import { onNode, productionFiles } from "../analysis/report";
 import { bare, descendants, enclosingFunction } from "../analysis/syntax";
 import { someFlag } from "../analysis/types";
 import type { Finding } from "../model/finding";
+import { JAVASCRIPT } from "../model/ruleTable";
 import type { Project } from "../model/project";
 
 const ADVICE = "Declare the absence in the type, or return an empty value or a result object";
 
-const CONFIG_FILE = "tsconfig.json";
 const ADMITS_ANYTHING = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.TypeParameter;
 const ADMITS_NULL = ADMITS_ANYTHING | ts.TypeFlags.Null;
 const ADMITS_UNDEFINED = ADMITS_ANYTHING | ts.TypeFlags.Undefined | ts.TypeFlags.Void;
@@ -33,9 +33,9 @@ export function ER02(project: Project): Finding[] {
 /** One finding on line 1 of the project configuration file when it leaves strict null checking off. */
 function strictnessFindings(project: Project): Finding[] {
   const facts = project.compiler;
-  if (!facts.configPresent || facts.strictNullChecks) return [];
-  const message = `ER02: ${CONFIG_FILE} leaves strict null checking off. Set "strict": true in compilerOptions.`;
-  return [{ rule: "ER02", file: CONFIG_FILE, line: 1, message, anchor: sha256(facts.configFirstLine.trim()) }];
+  if (!facts.checkedConfig || facts.strictNullChecks) return [];
+  const message = `ER02: ${facts.checkedConfig} leaves strict null checking off. Set "strictNullChecks": true.`;
+  return [{ rule: "ER02", file: facts.checkedConfig, line: 1, message, anchor: sha256(facts.configFirstLine.trim()) }];
 }
 
 /** The literal null or undefined; empty when the expression is neither. */
@@ -54,12 +54,14 @@ function returned(node: ts.Node, checker: ts.TypeChecker): Misuse[] {
   if (!ts.isReturnStatement(node) || !node.expression) return [];
   const absence = absenceOf(node.expression);
   const fn = enclosingFunction(node);
-  if (!absence || !fn?.type) return [];
-  const declared = checker.getTypeFromTypeNode(fn.type);
+  if (!absence || !fn) return [];
+  const type = JAVASCRIPT ? ts.getJSDocReturnType(fn) : fn.type;
+  if (!type) return [];
+  const declared = checker.getTypeFromTypeNode(type);
   const handed = checker.getAwaitedType(declared) ?? declared;
   return admits(handed, absence) ? []
     : [{ node,
-      problem: `${absence} is returned where the declared return type ${fn.type.getText()} does not admit it` }];
+      problem: `${absence} is returned where the declared return type ${type.getText()} does not admit it` }];
 }
 
 /** Null passed to a parameter, of a function under the root, whose declared type does not admit it. */
@@ -71,8 +73,10 @@ function passed(node: ts.Node, checker: ts.TypeChecker): Misuse[] {
   return (node.arguments ?? []).flatMap((argument, index) => {
     const absence = absenceOf(argument);
     const parameter = parameters[Math.min(index, parameters.length - 1)];
-    if (!absence || !parameter?.type || admits(checker.getTypeAtLocation(parameter), absence)) return [];
-    const target = `parameter ${parameter.name.getText()}, whose declared type ${parameter.type.getText()}`;
+    if (!absence || !parameter) return [];
+    const type = JAVASCRIPT ? ts.getJSDocType(parameter) : parameter.type;
+    if (!type || admits(checker.getTypeAtLocation(parameter), absence)) return [];
+    const target = `parameter ${parameter.name.getText()}, whose declared type ${type.getText()}`;
     return [{ node: argument, problem: `${absence} is passed to ${target} does not admit it` }];
   });
 }
@@ -83,10 +87,12 @@ function forced(node: ts.Node, checker: ts.TypeChecker): Misuse[] {
     const absence = absenceOf(node.expression);
     return absence ? [{ node, problem: `${absence} is forced into a non-null type with !` }] : [];
   }
-  if (!isCast(node) || isCast(node.parent)) return [];
+  if (!isCast(node) && !(JAVASCRIPT && ts.isParenthesizedExpression(node))) return [];
+  const type = ts.isParenthesizedExpression(node) ? ts.getJSDocType(node) : node.type;
+  if (!type || isCast(node.parent)) return [];
   const absence = absenceOf(castOperand(node));
-  if (!absence || admits(checker.getTypeFromTypeNode(node.type), absence)) return [];
-  return [{ node, problem: `${absence} is cast to ${node.type.getText()}, which does not admit it` }];
+  if (!absence || admits(checker.getTypeFromTypeNode(type), absence)) return [];
+  return [{ node, problem: `${absence} is cast to ${type.getText()}, which does not admit it` }];
 }
 
 function isCast(node: ts.Node): node is ts.AsExpression | ts.TypeAssertion {

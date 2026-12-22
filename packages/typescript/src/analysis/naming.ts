@@ -1,7 +1,8 @@
-/** Names and symbol IDs: `typescript:<package>:<module path>.<declaration path>(<parameter types>)`. */
+/** Names and symbol IDs: `<language>:<package>:<module path>.<declaration path>(<parameter types>)`. */
 import * as ts from "typescript";
+import { assignedName } from "./commonjs";
 import type { FunctionNode } from "../model/project";
-import { LANGUAGE } from "../model/ruleTable";
+import { JAVASCRIPT, LANGUAGE } from "../model/ruleTable";
 import { ancestors, hasModifier, isFunctionNode, isThisParameter } from "./syntax";
 
 /** The words of a name in lower case: `showErrorDialog` and `show_error_dialog` are show, error and dialog. */
@@ -16,7 +17,7 @@ export function declaredName(node: FunctionNode): string | undefined {
   const holder = node.parent;
   const isNamedBy =
     (ts.isVariableDeclaration(holder) || ts.isPropertyDeclaration(holder)) && holder.initializer === node;
-  return isNamedBy ? holder.name.getText() : undefined;
+  return isNamedBy ? holder.name.getText() : assignedName(node);
 }
 
 /** The node whose line a finding on the function is reported on. */
@@ -87,11 +88,11 @@ export interface Module {
   packageName: string;
 }
 
-/** The extensions of TypeScript sources: `.ts`, `.tsx`, and `.mts` and `.cts` for a fixed module format. */
-export const SOURCE_EXTENSION = /\.(?:[cm]?ts|tsx)$/;
+/** Each adapter owns its own roots even when the compiler loads both languages. */
+export const SOURCE_EXTENSION = JAVASCRIPT ? /\.(?:[cm]?js|jsx)$/ : /\.(?:[cm]?ts|tsx)$/;
 
 export function moduleId(module: Module): string {
-  const modulePath = module.path.replace(SOURCE_EXTENSION, "");
+  const modulePath = JAVASCRIPT ? module.path : module.path.replace(SOURCE_EXTENSION, "");
   return `${LANGUAGE}:${module.packageName}:${modulePath}`;
 }
 

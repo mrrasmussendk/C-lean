@@ -9,7 +9,7 @@ import type { Command, Inputs, PackageName, YamlText } from "../model/inputs";
 const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set(["node_modules", ".git", ".gate"]);
 /** Build output, but only next to a file that makes its directory a project; elsewhere `dist` is a source folder. */
 const BUILD_OUTPUT = "dist";
-const PROJECT_FILES: ReadonlySet<string> = new Set(["package.json", "tsconfig.json"]);
+const PROJECT_FILES: ReadonlySet<string> = new Set(["package.json", "tsconfig.json", "jsconfig.json"]);
 const GLOSSARY = ".gate/glossary.yaml";
 const MANIFEST = "package.json";
 const BYTE_ORDER_MARK = Buffer.from("\uFEFF", "utf8");
@@ -83,7 +83,9 @@ function packageName(root: string, file: string): PackageName {
   const directory = path.posix.dirname(file);
   const manifest: unknown = parseJson(path.join(root, file));
   const name = typeof manifest === "object" && manifest && "name" in manifest ? String(manifest.name) : "-";
-  return { directory: directory === "." ? "" : directory, name };
+  const type = typeof manifest === "object" && manifest && "type" in manifest && manifest.type;
+  const format = type === "module" || type === "commonjs" ? type : undefined;
+  return { directory: directory === "." ? "" : directory, name, format };
 }
 
 function parseJson(file: string): unknown {

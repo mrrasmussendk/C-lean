@@ -41,7 +41,9 @@ internal static class Templates
         #   reviewers: [alice, bob]
         #   required: 1
         paths:
-          tests: ["**/tests/**", "**/*.Tests/**", "**/*Tests.cs", "**/*.test.ts", "**/*.spec.ts", "**/test_*.py", "**/*_test.py"]
+          tests: ["**/tests/**", "**/test/**", "**/__tests__/**", "**/*.Tests/**", "**/*Tests.cs", "**/*.test.ts", "**/*.spec.ts",
+                  "**/*.test.js", "**/*.spec.js", "**/*.test.jsx", "**/*.spec.jsx", "**/*.test.mjs", "**/*.spec.mjs",
+                  "**/*.test.cjs", "**/*.spec.cjs", "**/test_*.py", "**/*_test.py"]
           generated: ["**/generated/**", "**/*.g.cs", "**/*.generated.*"]
           # Folders and files the gate leaves alone, e.g. [legacy, "src/Migrations", "**/vendor"].
           # The file .c-leanignore, one entry per line, adds to this list.
@@ -96,6 +98,7 @@ internal static class Templates
     /// OpenCode 1 reads `server`.
     /// </summary>
     public const string OpenCodePlugin = """
+        // @generated
         // Written by `c-lean init`. After each edit by the agent it checks the edited file with `c-lean hook`
         // and adds the findings to the result of the edit. It gives fast feedback only; CI is the gate.
         // OpenCode 2 reads `id` and `setup` below; OpenCode 1 reads `server`.
