@@ -120,6 +120,21 @@ Assert(MutationText.Hits("{\"id\":\"m\"}\n{").Count == 0, "partial hit record in
 var missingModule = modules with { Edges = [new("b", "missing", "import")] };
 Assert(IsolatedTests.Select(missingModule, full, fileEvidence)[0].Tests.Files.Count == 0, "unresolved imports fall back");
 
+context = "verified Git moves";
+var patch = "diff --git a/old/a.py b/new/a.py\n--- a/old/a.py\n+++ b/new/a.py\n"
+    + "@@ -1 +1 @@\n-x\n+++ b/other.py\n@@ -3 +3,0 @@\n-y\n@@ -8 +7,2 @@\n-z\n+a\n+b\n";
+var renamed = ":100644 100644 abc def R095\0old/a.py\0new/a.py\0\0";
+var move = GitText.Moves(renamed + patch).Single();
+Assert(move.From == "old/a.py" && move.To == "new/a.py", "both paths survive NUL-delimited rename parsing");
+Assert(move.Edits.SequenceEqual([new LineRange("new/a.py", 1, 1), new LineRange("new/a.py", 7, 8)]),
+    "deletions add no lines and header-like source cannot redirect a hunk");
+Assert(GitText.Moves(renamed).Count == 0, "unequal blobs without edits cannot narrow mutations");
+Assert(GitText.Moves(renamed.Replace("def", "abc")).Single().Edits.Count == 0, "equal blobs need no hunk");
+Assert(GitText.Moves(renamed.Replace("R095", "C095") + patch).Count == 0, "copies are new code");
+Assert(GitText.Moves(renamed.Replace(":100644", ":120000") + patch).Count == 0, "symlink moves are ineligible");
+Assert(GitText.Moves(renamed.Replace("old/a.py", "old/b.py") + patch).Count == 0, "edited renamed file falls back");
+Assert(GitText.Moves("incomplete\0\0" + patch).Count == 0, "malformed metadata cannot reduce scope");
+
 context = "switched mutation scheduling";
 var hints = MutationText.Timings(MutationSchedule.Timings([("m", 4, Mutation.Killed), ("hang", 1, Mutation.Timeout)]));
 var parallelFiles = new Selection(["a.js", "b.js", "c.js"], [])

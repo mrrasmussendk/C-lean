@@ -71,17 +71,32 @@ internal static class CheckCommand
         var change = GitChange.Read(root, mergeBase) with { History = History(root, mergeBase) };
         var reviewed = stage is Stages.All or "rules" ? GitHubReviews.Require(root, baseRef, change, config) : null;
 
-        var trees = (Base: GitChange.Tree(root, "base", mergeBase), Head: GitChange.Tree(root, "head", "HEAD"));
-        var before = Task.Run(() => AnalyzeBase(new Bench(root, trees.Base, Path.Combine(root, Layout.BaseOut)), config));
-        NativeRunner.AnalyzeHead(root, config);
-        var head = SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages);
-        TestBench.RunHead(new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut)), config, new MutationScope(change.Lines, head));
-        before.GetAwaiter().GetResult();
+        var trees = CheckRevisions(root, mergeBase, config, change);
         GitHubReviews.CheckRevision(root, reviewed);
         var effective = reviewed is null ? config : config with { RequireHumanApproval = true };
         var input = Input(root, InputReader.Read(root, change, trees, effective), trees.Base, stage);
         GitHubReviews.CheckRevision(root, reviewed);
         return input;
+    }
+
+    private static (string Base, string Head) CheckRevisions(string root, string mergeBase, Config config, ChangeSet change)
+    {
+        var trees = (Base: GitChange.Tree(root, "base", mergeBase), Head: GitChange.Tree(root, "head", "HEAD"));
+        var analysis = Task.Run(() => NativeRunner.AnalyzeBase(root, config, trees.Base));
+        var before = MeasureBase(analysis, new Bench(root, trees.Base, Path.Combine(root, Layout.BaseOut)), config);
+        var moves = config.Tests.Commands.Count > 0 && change.Lines.Any(line => line.Start == 1)
+            ? GitChange.Moves(root, mergeBase) : [];
+        NativeRunner.AnalyzeHead(root, config);
+        var head = SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages);
+        if (moves.Count > 0)
+        {
+            analysis.GetAwaiter().GetResult();
+        }
+
+        var scope = new MutationScope(change.Lines, head) { Moves = moves };
+        TestBench.RunHead(new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut)), config, scope);
+        before.GetAwaiter().GetResult();
+        return trees;
     }
 
     /// <summary>Collect repository extensions only for the stages that consume them.</summary>
@@ -101,9 +116,9 @@ internal static class CheckCommand
     }
 
     /// <summary>The base is analyzed and its suite run while the head is being worked on.</summary>
-    private static void AnalyzeBase(Bench bench, Config config)
+    private static async Task MeasureBase(Task analysis, Bench bench, Config config)
     {
-        NativeRunner.AnalyzeBase(bench.Root, config, bench.Tree);
+        await analysis;
         TestBench.Measure(bench, config);
     }
 

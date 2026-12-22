@@ -9,27 +9,76 @@ internal static class GitText
     public const string CommitMark = "\u0001";
     public const string FieldMark = "\u0002";
 
+    private const int RenameFields = 3;
     private const string HunkPattern = @"^@@ -\S+ \+(?<start>\d+)(?:,(?<count>\d+))? @@";
     private const string FilePrefix = "+++ b/";
 
     public static IReadOnlyList<Commit> Commits(string log) =>
         log.Split(CommitMark, StringSplitOptions.RemoveEmptyEntries).Select(Commit).ToList();
 
+    /// <summary>Git emits NUL-separated metadata, old path and new path, then a second NUL and the patch.</summary>
+    public static IReadOnlyList<FileMove> Moves(string diff)
+    {
+        if (diff.Split("\0\0") is not [var raw, var patch])
+        {
+            return [];
+        }
+
+        var edits = Lines(patch).ToLookup(line => line.Path);
+        var moves = new List<FileMove>();
+        foreach (var row in raw.Split('\0').Chunk(RenameFields))
+        {
+            if (row is not [var metadata, var from, var to]
+                || metadata.Split(' ') is not [var oldMode, var newMode, var previous, var current, var status])
+            {
+                return [];
+            }
+
+            // Only equal blobs can lose every range. Edited moves require a matching filename and actual hunks.
+            if (oldMode is ":100644" or ":100755" && oldMode == ":" + newMode && status.StartsWith('R')
+                && Path.GetExtension(from) == Path.GetExtension(to)
+                && (previous == current || (Path.GetFileName(from) == Path.GetFileName(to) && edits.Contains(to))))
+            {
+                moves.Add(new FileMove(from, to, edits[to].ToList()));
+            }
+        }
+
+        return moves;
+    }
+
     /// <summary>
     /// The lines the head has that the base has not. A file's name is read from its header only: the lines between
     /// `diff --git` and the first hunk. A changed line can look like a header (`+++ b/other`), and must not be taken for one.
     /// </summary>
-    public static IReadOnlyList<LineRange> Lines(string diff) =>
-        diff.Split('\n').Aggregate(new Reading("", false, []), Next).Ranges.Where(range => range.End >= range.Start).ToList();
+    public static IReadOnlyList<LineRange> Lines(string diff)
+    {
+        var ranges = new List<LineRange>();
+        var path = "";
+        var header = false;
+        foreach (var line in diff.Split('\n'))
+        {
+            if (line.StartsWith(FileMark))
+            {
+                path = "";
+                header = true;
+            }
+            else if (header && HeaderPath(line) is { Length: > 0 } name)
+            {
+                path = name;
+            }
+            else if (line.StartsWith("@@ ") && Regex.Match(line, HunkPattern) is { Success: true } match)
+            {
+                header = false;
+                var range = Range(path, match);
+                if (path.Length > 0 && range.End >= range.Start)
+                {
+                    ranges.Add(range);
+                }
+            }
+        }
 
-    private sealed record Reading(string Path, bool InHeader, IReadOnlyList<LineRange> Ranges);
-
-    private static Reading Next(Reading reading, string line) =>
-        line.StartsWith(FileMark) ? reading with { Path = "", InHeader = true }
-        : reading.InHeader && HeaderPath(line).Length > 0 ? reading with { Path = HeaderPath(line) }
-        : !Regex.IsMatch(line, HunkPattern) ? reading
-        : reading.Path.Length > 0 ? reading with { InHeader = false, Ranges = [.. reading.Ranges, Range(reading.Path, line)] }
-        : reading with { InHeader = false };
+        return ranges;
+    }
 
     /// <summary>The path a `+++` header line names, plain or quoted; empty for any other line and for /dev/null.</summary>
     private static string HeaderPath(string line) =>
@@ -49,9 +98,8 @@ internal static class GitText
         return new Commit(fields[0], string.Join(" ", fields.Skip(1)), lines.Skip(1).ToList());
     }
 
-    private static LineRange Range(string path, string hunk)
+    private static LineRange Range(string path, Match match)
     {
-        var match = Regex.Match(hunk, HunkPattern);
         var start = int.Parse(match.Groups["start"].Value);
         var count = match.Groups["count"].Success ? int.Parse(match.Groups["count"].Value) : 1;
         return new LineRange(path, start, start + count - 1);

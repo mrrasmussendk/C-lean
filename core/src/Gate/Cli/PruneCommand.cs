@@ -21,7 +21,7 @@ internal static class PruneCommand
         NativeRunner.AnalyzeHead(root, config);
         var head = SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages);
         var bench = new Bench(root, GitChange.Tree(root, "nightly", "HEAD"), Path.Combine(root, Layout.Nightly));
-        TestBench.RunHead(bench, config, new MutationScope([], head));
+        TestBench.RunHead(bench, config, new MutationScope(null, head));
         Surroundings.Print($"c-lean: wrote the kill matrix to {Layout.Nightly}; `c-lean tests prune` lists the review candidates");
         return C6Hardening.Passed;
     }

@@ -33,6 +33,9 @@ internal sealed record Commit(string Id, string Author, IReadOnlyList<string> Pa
 
 internal sealed record LineRange(string Path, int Start, int End);
 
+/// <summary>A Git rename candidate and the added lines in the comparison between its two blobs.</summary>
+internal sealed record FileMove(string From, string To, IReadOnlyList<LineRange> Edits);
+
 /// <summary>What the change did to the repository: its commits, oldest first, and the lines it touched.</summary>
 internal sealed record ChangeSet(IReadOnlyList<Commit> Commits, IReadOnlyList<LineRange> Lines)
 {

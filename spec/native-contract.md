@@ -260,8 +260,9 @@ gate-<language> mutants --root <dir> --out <dir> --config <gate.yaml> --architec
 
 Writes `<out>/mutants.json`: every mutant of production code under `--root`, or only
 those whose mutated token starts on a line listed in `--lines` (YAML:
-`lines: [{path: app/a.py, start: 10, end: 14}]`, paths relative to the root). It does
-not run anything and does not change any file.
+`lines: [{path: app/a.py, start: 10, end: 14}]`, paths relative to the root). An explicit
+`lines: []` selects zero mutants. Omitting `--lines` selects the whole project.
+The command without `--switch` lists candidates without executing tests or rewriting sources.
 
 ```json
 {"spec": "1.0", "language": "python", "mutants": [

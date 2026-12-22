@@ -286,6 +286,26 @@ Measured on a 4-core machine, on the sample repositories used to test the loop:
 What remains for C# is one cold build and the start-up of one test host per mutant,
 about 0.35 s each on four cores.
 
+### Move production files
+
+During `c-lean check`, Git pairs deleted and added files at 90% similarity or
+higher. The gate narrows mutations only when both paths are regular files with
+the same extension and mode, and the same adapter identifies each as a unique
+production module in its revision.
+
+- Identical Git blobs contribute no new mutation sites.
+- For a move with edits, the filename must stay the same. The gate uses the
+  added lines in the zero-context diff between the old and new contents.
+  Without usable new-line ranges it keeps the full destination.
+- Copies, new files, moves from tests into production, and unverified moves
+  keep the ordinary changed-line scope.
+
+Inspect `.gate/out/<language>/lines.yaml` for the ranges passed to the adapter.
+An empty list selects no mutations. Both unmodified suites and the instrumented
+head suite still run. Protected paths, test changes, and repository rules retain
+the original change evidence, including both names. `c-lean tests nightly`
+continues to mutate the whole project.
+
 ### Select isolated Node test files
 
 For deterministic suites where each file runs in its own Node process and cannot

@@ -8,8 +8,11 @@ namespace Gate.Collect;
 /// <summary>Where a bench works: the repository, a throwaway checkout of it, and the directory its results go to.</summary>
 internal sealed record Bench(string Root, string Tree, string Out);
 
-/// <summary>What may be mutated (no lines: everything) and the analyzed head, from which the tests for each mutant are selected.</summary>
-internal sealed record MutationScope(IReadOnlyList<LineRange> Lines, Snapshot Head);
+/// <summary>Only nightly runs omit the line filter. An empty change selects zero mutants.</summary>
+internal sealed record MutationScope(IReadOnlyList<LineRange>? Lines, Snapshot Head)
+{
+    public IReadOnlyList<FileMove> Moves { get; init; } = [];
+}
 
 /// <summary>One language's turn on a bench: its test command and what it may mutate.</summary>
 internal sealed record Turn(Bench Bench, string Language, string Command, MutationScope Scope)
@@ -199,9 +202,7 @@ internal static class TestBench
     private static MutantSheet Sheet(Turn turn)
     {
         var bench = turn.Bench;
-        var lines = Files.Absolute(Path.Combine(bench.Out, turn.Language, "lines.yaml"));
-        Files.Write(lines, "lines:\n" + string.Concat(turn.Scope.Lines.Select(range => $"  - {{path: \"{range.Path}\", start: {range.Start}, end: {range.End}}}\n")));
-        var only = turn.Scope.Lines.Count > 0 ? new[] { "--lines", lines } : [];
+        var only = MutationLines.Arguments(turn);
         var arguments = new[] { "mutants", "--switch", "--root", bench.Tree, "--out", Files.Absolute(Path.Combine(bench.Out, turn.Language)) };
         NativeRunner.Run(new Analysis(bench.Root, bench.Tree, bench.Out), turn.Language, [.. arguments, .. Protected(bench.Root), .. only]);
         return Documents.Read(Path.Combine(bench.Out, turn.Language, "mutants.json"), MutationText.Sheet);

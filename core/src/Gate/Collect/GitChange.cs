@@ -18,10 +18,16 @@ internal static class GitChange
         return new ChangeSet(GitText.Commits(log), GitText.Lines(diff));
     }
 
+    /// <summary>Only mutation planning may pair deletions with additions. Rules still see both paths and every new line.</summary>
+    public static IReadOnlyList<FileMove> Moves(string root, string mergeBase) =>
+        GitText.Moves(Git(root, [.. Plain, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative",
+            "--src-prefix=a/", "--dst-prefix=b/", "-U0", "--raw", "--patch", "-z", "--no-abbrev",
+            "--find-renames=90%", "--diff-filter=R", mergeBase, "HEAD"]));
+
     /// <summary>
     /// Settings that make git's output the same on every machine, whatever the user's configuration: paths are
     /// printed as they are, not quoted and escaped, and the log ends each path with a NUL (`-z`), so that a name
-    /// with a quote, a tab or a backslash in it arrives unchanged. With them go, per command: no rename detection, so a file that
+    /// with a quote, a tab or a backslash in it arrives unchanged. The history and rule diff disable rename detection, so a file that
     /// is moved shows under both its old and its new name; `-c` on the log, so a merge commit lists the paths it
     /// changed itself; and fixed prefixes without colour on the diff.
     /// </summary>
