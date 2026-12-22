@@ -120,6 +120,7 @@ internal static class InterchangeText
         var seconds = double.TryParse(testcase.Attribute("time")?.Value, out var time) ? time : 0;
         return new TestRun(name, seconds)
         {
+            File = testcase.Attribute("file")?.Value ?? "",
             Failed = testcase.Elements().Any(child => child.Name.LocalName is "failure" or "error"),
         };
     }

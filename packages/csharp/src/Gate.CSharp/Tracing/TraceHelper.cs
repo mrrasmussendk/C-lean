@@ -18,6 +18,7 @@ internal static class TraceHelper
         internal static class CLASS
         {
             private const string TraceFile = @"TRACEFILE";
+            private static readonly bool Tracing = global::System.Environment.GetEnvironmentVariable("GATE_TRACE") != "0";
             private static readonly object Gate = string.Intern("gate.trace.lock");
 
             private static readonly global::System.Threading.AsyncLocal<string> Current =
@@ -28,6 +29,10 @@ internal static class TraceHelper
 
             public static string Enter(string component)
             {
+                if (!Tracing)
+                {
+                    return "";
+                }
                 var previous = Current.Value ?? "";
                 if (previous.Length != 0 && component.Length != 0 && previous != component
                     && Seen.TryAdd(previous + "\n" + component, true))
@@ -40,7 +45,10 @@ internal static class TraceHelper
 
             public static void Exit(string previous)
             {
-                Current.Value = previous;
+                if (Tracing)
+                {
+                    Current.Value = previous;
+                }
             }
 
             private static T Shared<T>(string key)

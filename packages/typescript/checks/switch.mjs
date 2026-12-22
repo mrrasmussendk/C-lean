@@ -3,7 +3,7 @@
 // mutant active, as the byte-wise mutated original with each mutant active, report exactly the mutants it reaches,
 // and keep doing so after `instrument` is run on it.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,6 +89,15 @@ const expectedReached = live.filter((mutant) => !isDead(mutant)).map((mutant) =>
 expect(mutants.some(isDead), "the sample has no mutant in the uncalled function");
 expect(JSON.stringify(reached) === JSON.stringify(expectedReached), `reached ${JSON.stringify(reached)}\nexpected ${JSON.stringify(expectedReached)}`);
 expect(reachedLines.length === 2 * reached.length, `two processes wrote ${reachedLines.length} lines, expected each reached id once per process`);
+
+const hitsFile = join(work, "hits.jsonl");
+execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--test", "run.test.ts"], {
+  cwd: switched,
+  env: { ...process.env, GATE_MUTANT: "", GATE_MUTANT_REACHED: join(work, "isolated.txt"), GATE_MUTANT_FILES: hitsFile },
+});
+const hits = readFileSync(hitsFile, "utf8").trim().split("\n").map(line => JSON.parse(line));
+expect(hits.every(hit => hit.root === realpathSync(switched) && hit.file === join(hit.root, "run.test.ts")), "incorrect test entry file");
+expect(JSON.stringify(hits.map(hit => hit.id).sort()) === JSON.stringify(expectedReached), "missing isolated switch hit");
 
 // instrument on top of the switched copy: traces right, switches still working.
 const traceFile = join(work, "trace.jsonl");

@@ -1,20 +1,18 @@
 using System.Text;
 using System.Text.Json;
-using Gate.Model;
 
 namespace Gate.Contracts;
 
 internal static class SelectionText
 {
-    public static string Report(IReadOnlyList<MutantPlan> plans, Snapshot head)
+    public static string Report(IReadOnlyList<SelectedMutant> plans)
     {
         using var stream = new MemoryStream();
         using (var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
         {
             json.WriteStartArray();
-            foreach (var plan in plans)
+            foreach (var (plan, selected) in plans)
             {
-                var selected = TestSelection.Reaching(head, [new LineRange(plan.File, plan.Line, plan.Line)]);
                 json.WriteStartObject();
                 json.WriteString("mutant", plan.Id);
                 json.WriteString("reason", selected.Reason);

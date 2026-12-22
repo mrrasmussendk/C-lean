@@ -227,7 +227,9 @@ runtime links are not proven absent. This operationalizes the design principle i
 ```mermaid
 flowchart TD
     Mutant[Mutated production line] --> Complete{Complete, valid call graph?}
-    Complete -->|No| All[Run full suite and record reason]
+    Complete -->|No| Files{Opted in and isolated file evidence valid?}
+    Files -->|No| All[Run full suite and record reason]
+    Files -->|Yes| Isolated[Run whole hitting files and transitive importers]
     Complete -->|Yes| Mapped{Changed region and test IDs resolved?}
     Mapped -->|No| All
     Mapped -->|Yes| Reverse[Find all reaching tests]
@@ -241,7 +243,16 @@ calls, dispatch targets, callbacks, external dependencies and test entry points.
 Every enabled language must supply it before the merged graph is complete. Missing or
 false metadata, dangling edges, duplicate symbols, ambiguous test names, and unmapped
 regions fall back to the full suite. The bundled adapters currently assert false, so
-the safe default costs more test runtime.
+the default is the full suite.
+
+[Isolated test files](workflow.md#select-isolated-node-test-files) use a separate
+assumption. In a deterministic, independent process, execution is identical up
+to the first evaluation of the active switch. A file that never evaluates that
+switch cannot observe its replacement. This reasoning requires stable inputs,
+independence from other files, and no direct use of the mutation environment
+by the project. Observing one run cannot establish those properties. The policy
+owner must opt in. Static imports widen the observed set, and the gate checks
+the reported test identities again after each selected run.
 
 Each mutation run writes `.gate/out/<language>/selection.json` (nightly uses
 `.gate/nightly/<language>/selection.json`) with the mutant ID, selected names/files,

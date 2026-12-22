@@ -6,6 +6,68 @@ namespace Gate.Parse;
 /// <summary>The Stryker mutation testing report schema. Test IDs are resolved to test names.</summary>
 internal static class MutationText
 {
+    /// <summary>An interrupted or malformed sidecar cannot justify selecting fewer files.</summary>
+    public static IReadOnlyList<SwitchHit> Hits(string text)
+    {
+        var hits = new List<SwitchHit>();
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!Json.IsObject(line))
+            {
+                return [];
+            }
+
+            using var document = JsonDocument.Parse(line);
+            var row = document.RootElement;
+            hits.Add(new SwitchHit(Json.Text(row, "id"), Json.Text(row, "root"), Json.Text(row, "file")));
+        }
+
+        return hits;
+    }
+
+    /// <summary>Only scheduling hints. Ignore partial writes and invalid durations.</summary>
+    public static IReadOnlyDictionary<string, double> Timings(string text)
+    {
+        var times = new Dictionary<string, double>();
+        if (!Json.IsObject(text))
+        {
+            return times;
+        }
+
+        using var document = JsonDocument.Parse(text);
+        foreach (var entry in document.RootElement.EnumerateObject())
+        {
+            var value = Json.Object(entry.Value, "seconds");
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var seconds) && double.IsFinite(seconds) && seconds >= 0)
+            {
+                times[entry.Name] = Json.Flag(entry.Value, "timeout") ? double.PositiveInfinity : seconds;
+            }
+        }
+
+        return times;
+    }
+
+    /// <summary>On upgrade, an existing kill matrix can still identify likely timeouts.</summary>
+    public static IReadOnlyDictionary<string, double> Timeouts(string text)
+    {
+        var times = new Dictionary<string, double>();
+        if (!Json.IsObject(text))
+        {
+            return times;
+        }
+
+        using var document = JsonDocument.Parse(text);
+        foreach (var mutant in Json.Members(document.RootElement, "files").SelectMany(file => Json.Items(file.Value, "mutants")))
+        {
+            if (Json.Text(mutant, "status") == "Timeout")
+            {
+                times[Json.Text(mutant, "id")] = double.PositiveInfinity;
+            }
+        }
+
+        return times;
+    }
+
     public static IReadOnlyList<Mutant> Mutants(string json)
     {
         if (json.Length == 0)

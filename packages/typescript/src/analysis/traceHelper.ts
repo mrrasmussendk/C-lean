@@ -10,12 +10,15 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { appendFileSync } from "node:fs";
 
 const TRACE_FILE = "__TRACE_FILE__";
+const tracing = (globalThis as any).process?.env?.GATE_TRACE !== "0";
 
 interface Scope {
   component: string;
   previous: string;
   active: boolean;
 }
+
+const inactive: Scope = { component: "", previous: "", active: false };
 
 interface Shared {
   current: AsyncLocalStorage<string>;
@@ -36,6 +39,7 @@ function observe(from: string, to: string): void {
 }
 
 export function enter(component: string): Scope {
+  if (!tracing) return inactive;
   const previous = shared.current.getStore() ?? "";
   observe(previous, component);
   shared.current.enterWith(component);
@@ -54,6 +58,7 @@ export function out<T>(scope: Scope, value: T): T {
 }
 
 export function back<T>(scope: Scope, value: T): T {
+  if (!tracing) return value;
   scope.previous = shared.current.getStore() ?? "";
   scope.active = true;
   shared.current.enterWith(scope.component);
@@ -61,6 +66,7 @@ export function back<T>(scope: Scope, value: T): T {
 }
 
 export function run<T>(component: string, body: () => T): T {
+  if (!tracing) return body();
   observe(shared.current.getStore() ?? "", component);
   return shared.current.run(component, body);
 }

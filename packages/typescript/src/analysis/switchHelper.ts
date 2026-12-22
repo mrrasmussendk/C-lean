@@ -12,12 +12,17 @@ const IDS: string[] = "__MUTANT_IDS__";
 const environment = (globalThis as any).process?.env ?? {};
 const active: number = environment.GATE_MUTANT ? IDS.indexOf(environment.GATE_MUTANT) : -1;
 const reachedFile: string = environment.GATE_MUTANT_REACHED ?? "";
+const files: string = environment.GATE_MUTANT_FILES ?? "";
+const runner = (globalThis as any).process;
+// Only an isolated node --test child can identify a single entry file.
+const entry = environment.NODE_TEST_CONTEXT === "child-v8" ? runner.argv[1] : "";
 const seen = new Uint8Array(IDS.length);
 let kept: unknown;
 
 function mark(index: number): void {
   seen[index] = 1;
   if (reachedFile) appendFileSync(reachedFile, IDS[index] + "\\n");
+  if (files) appendFileSync(files, JSON.stringify({ id: IDS[index], root: runner.cwd(), file: entry }) + "\\n");
 }
 
 /** True when the mutant with this index is the active one. The first evaluation of each switch is recorded. */

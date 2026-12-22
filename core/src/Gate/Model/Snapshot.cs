@@ -45,7 +45,11 @@ internal sealed record Mutant(string File, int Line, string Mutator, string Stat
 internal sealed record TestRun(string Name, double Seconds)
 {
     public bool Failed { get; init; }
+
+    public string File { get; init; } = "";
 }
+
+internal sealed record SwitchHit(string Id, string Root, string File);
 
 /// <summary>One mutant a native package proposes: replace bytes [Start, End) of the file with the replacement.</summary>
 internal sealed record MutantPlan(string Id, string File, string Mutator, string Replacement)

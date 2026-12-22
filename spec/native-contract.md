@@ -309,6 +309,10 @@ files are not rewritten.
   `--trace-file` as one JSON line: `{"from": "app", "to": "store"}`. Appends are whole
   lines so several test processes can share the file. The path is compiled into the
   helper; no environment variable is needed at run time.
+- Tracing defaults to enabled. The core sets `GATE_TRACE=1` for the instrumented
+  suite. Once it has saved the trace, it sets `GATE_TRACE=0` for switched mutant
+  runs so helpers can bypass context tracking and file writes. This leaves mutant
+  activation and reach reporting independent of tracing.
 - The rewritten code must behave as before: same results, same exceptions, generators
   and async functions still work, line count may change. Files in an unmapped
   component (empty name) are rewritten with the empty name and produce no edges.
@@ -362,7 +366,7 @@ switch, and the core builds once and runs the tests once per mutant, in parallel
 - A package that does not switch accepts the flag, changes no file, and writes
   `"switched": false`. The core then applies each mutant by replacing bytes, as before.
 
-The core sets `GATE_BUILT=1` for every test run after the first in a checkout, so a test
+The core sets `GATE_BUILT=1` for switched mutant runs after the instrumented suite, so a test
 command can skip its build: `dotnet test ${GATE_BUILT:+--no-build} ...`.
 
 ### Which mutants a run reaches
@@ -370,15 +374,16 @@ command can skip its build: `dotnet test ${GATE_BUILT:+--no-build} ...`.
 A switched checkout also reports coverage, with no coverage tool. When the environment
 variable `GATE_MUTANT_REACHED` names a file, the helper appends to it, once per process
 and as whole lines, the `id` of every mutant whose switch was evaluated in that process,
-whether or not that mutant was active. The core sets the variable for the suite run; a
-mutant that no test reaches is recorded as `NoCoverage` and is not run at all.
+whether or not that mutant was active. The core sets the variable for the instrumented
+suite. If any IDs are reported, an absent mutant is recorded as `NoCoverage` and is
+not run. An empty file provides no evidence, so all runnable mutants are tested.
 
 Evaluating a switch must be cheap: no string comparison and no file access on the hot
 path once a switch has been seen (compare a precomputed index or flag).
 
 ### Test selection per mutant
 
-For each mutant's run the core sets `GATE_TEST_FILES` and `GATE_TESTS` to selected
+For graph-based selection the core sets `GATE_TEST_FILES` and `GATE_TESTS` to selected
 files and `|`-separated names only when the merged graph explicitly has
 `callsComplete: true`, every dependency endpoint resolves, symbols/test names are
 unambiguous, and the changed region is fully mapped to a production unit. All enabled
@@ -386,6 +391,22 @@ languages must assert completeness. With missing evidence or no reaching tests, 
 variables are empty: **run every test**. Test names remove the symbol ID's language,
 package and parameters. `GATE_TEST_SELECTION_REASON` explains the decision; the core
 also writes `selection.json` per output language.
+
+For switched adapters with an incomplete call graph, a language listed in
+`tests.isolated_files` can supply independent file evidence. The policy asserts
+deterministic, isolated test processes, one entry file per process. During the
+instrumented suite the core sets `GATE_MUTANT_FILES` to the absolute path of a
+fresh `switch-hits.jsonl`. For each append to `GATE_MUTANT_REACHED`, append one
+JSON object with the same `id`, the absolute checkout `root` and absolute test
+entry `file`. Unknown entries must be empty. The bundled Node helper recognizes
+isolated test children and uses their entry script.
+
+The ID counts must agree, the two head suites must report the same unique test
+identities and file paths, and the paths must resolve to test modules. The core
+unions observed entry files with direct and transitive importers of the mutant's
+module. It sets only `GATE_TEST_FILES`, leaving names empty. Missing or ambiguous
+evidence falls back to the full suite. If a selected run returns a different
+test inventory the core retries in full. The normal timeout still applies.
 
 `callsComplete` defaults to false. It asserts complete modeling of dynamic dispatch,
 callbacks, external dependencies and test entry points; the bundled adapters currently

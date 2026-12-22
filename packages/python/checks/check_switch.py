@@ -75,6 +75,10 @@ def main() -> int:
         edges = {(row["from"], row["to"]) for row in map(json.loads, trace.read_text(encoding="utf-8").splitlines())}
         assert edges == EDGES, f"traced edges {sorted(edges)}"
         assert behaviour(switched, {"GATE_MUTANT": killed[0]})[:2] == results[killed[0]][:2], "a switch stopped working after instrumenting"
+        recorded = trace.read_bytes()
+        assert behaviour(switched, {"GATE_MUTANT": killed[0], "GATE_TRACE": "0"})[:2] == results[killed[0]][:2]
+        assert behaviour(switched, {"GATE_TRACE": "0"}) == baseline, "behaviour changed with tracing disabled"
+        assert trace.read_bytes() == recorded, "mutant runs appended to the suite trace"
     print(f"check_switch: ok, {len(live)} mutants switched and equal to byte-wise mutation, {len(killed)} change behaviour, 1 backed out, {len(uncalled)} unreached, instrument on top works")
     return 0
 

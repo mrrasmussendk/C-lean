@@ -105,6 +105,22 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         mutants = json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"]
         self.assertEqual(["Killed"], [m["status"] for m in mutants])
 
+    def test_mutation_history_never_replaces_a_test_run(self):
+        self.timed_suite(2)
+        self.check(0)
+        out = self.root / ".gate/out/python"
+        matrix = (out / "mutation.json").read_bytes()
+        times = out / "mutation-times.json"
+        previous = json.loads(times.read_text())
+        self.assertEqual(1, len(previous))
+        hint = next(iter(previous.values()))
+        self.assertGreater(hint["seconds"], 0)
+        hint["timeout"] = True
+        times.write_text(json.dumps(previous))
+        self.check(0)
+        self.assertEqual(matrix, (out / "mutation.json").read_bytes())
+        self.assertFalse(next(iter(json.loads(times.read_text()).values()))["timeout"])
+
     def test_fast_instrumentation_cannot_hide_a_real_runtime_increase(self):
         self.timed_suite(8, traced=1)
         result = self.check(1)
@@ -132,6 +148,98 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         report = json.loads((self.root / ".gate/out/python/mutation.json").read_text())
         mutants = report["files"]["calc.py"]["mutants"]
         self.assertEqual(["Killed"], [mutant["status"] for mutant in mutants])
+
+    def isolated_suite(self, partial=False):
+        config = self.root / "gate.yaml"
+        config.write_text(config.read_text().replace("  commands:", "  isolated_files: [python]\n  commands:"))
+        self.commit_suite(EMPTY, 0)
+        shutil.copy(SAMPLE / "calc.py", self.root)
+        (self.root / "wrapper.py").write_text("from calc import add\n")
+        (self.root / "test_import.py").write_text("from wrapper import add\n")
+        (self.root / "test_dynamic.py").write_text("pass\n")
+        (self.root / "test_other.py").write_text("pass\n")
+        # Simulate the file-hit protocol independently of any particular test framework.
+        (self.root / "suite.sh").write_text(r"""set -eu
+if test -n "$GATE_MUTANT_REACHED"; then
+    id=$(python3 -c 'import _gate_mutant; print(_gate_mutant.IDS[0])')
+    echo "$id" > "$GATE_MUTANT_REACHED"
+    printf '{"id":"%s","root":"/repo","file":"/repo/test_dynamic.py"}\n' "$id" > "$GATE_MUTANT_FILES"
+fi
+files=${GATE_TEST_FILES:-test_dynamic.py test_import.py test_other.py}
+if test -n "$GATE_MUTANT"; then
+    echo "$files" >> "$TMPDIR/calls"
+    if test -n "$GATE_TEST_FILES" && test -f partial; then files=test_dynamic.py; fi
+fi
+echo '<testsuite>' > "$GATE_JUNIT"
+for file in $files; do
+    failure=""
+    if test -n "$GATE_MUTANT" && test "$file" != test_other.py; then failure='<failure/>'; fi
+    echo "<testcase file='/repo/$file' name='$file'>$failure</testcase>" >> "$GATE_JUNIT"
+done
+echo '</testsuite>' >> "$GATE_JUNIT"
+""")
+        if partial:
+            (self.root / "partial").touch()
+        self.git("add", ".")
+        self.git("commit", "-qm", "isolated test files")
+        self.check(0)
+        out = self.root / ".gate/out/python"
+        mutant = json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"][0]
+        self.assertEqual(["test_dynamic.py", "test_import.py"], mutant["killedBy"])
+        return json.loads((out / "selection.json").read_text())[0], (self.root.parent / "calls").read_text().splitlines()
+
+    def test_isolated_hits_include_transitive_importers(self):
+        decision, calls = self.isolated_suite()
+        self.assertEqual(["test_dynamic.py test_import.py"], calls)
+        self.assertEqual(calls[0].split(), decision["files"])
+        self.assertFalse(decision["fullSuite"])
+
+    def test_partial_isolated_run_retries_every_test_and_records_fallback(self):
+        decision, calls = self.isolated_suite(partial=True)
+        self.assertEqual(["test_dynamic.py test_import.py", "test_dynamic.py test_import.py test_other.py"], calls)
+        self.assertTrue(decision["fullSuite"])
+        self.assertIn("expected tests", decision["reason"])
+
+    def test_switched_runs_keep_all_killers_and_only_the_suite_trace(self):
+        self.commit_suite(EMPTY, 0)
+        (self.root / "architecture.yaml").write_text(
+            "components:\n  - name: app\n    paths: ['calc.py']\n  - name: store\n    paths: ['store.py']\n"
+        )
+        (self.root / "store.py").write_text("def identity(x):\n    return x\n")
+        (self.root / "calc.py").write_text(
+            "from store import identity\n"
+            "def calc(x):\n    return identity(x + 2 + 0)\n"
+            "def unused(x):\n    return x + 3\n"
+        )
+        (self.root / "test_calc.py").write_text(
+            "import unittest\nfrom calc import calc\n"
+            "class Tests(unittest.TestCase):\n"
+            "    def test_a(self):\n        self.assertEqual(calc(3), 5)\n"
+            "    def test_b(self):\n        self.assertEqual(calc(4), 6)\n"
+        )
+        (self.root / "suite.sh").write_text(f'"{ADAPTER}" unittest\n')
+        self.git("add", ".")
+        self.git("commit", "-qm", "cover two of three mutants")
+        self.assertIn("C4.survivor", self.check(1).stdout)
+        out = self.root / ".gate/out/python"
+        mutants = json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"]
+        self.assertEqual(["Killed", "Survived", "NoCoverage"], [m["status"] for m in mutants])
+        self.assertEqual(["test_calc.Tests.test_a", "test_calc.Tests.test_b"], mutants[0]["killedBy"])
+        decisions = json.loads((out / "selection.json").read_text())
+        self.assertEqual([m["id"] for m in mutants], [d["mutant"] for d in decisions])
+        self.assertTrue(all(d["fullSuite"] for d in decisions))
+        edges = (out / "trace-edges.jsonl").read_text().splitlines()
+        self.assertEqual([{"from": "app", "to": "store"}], list(map(json.loads, edges)))
+
+        # Give the survivor first priority. Neither the matrix nor the selection report follows dispatch order.
+        history = out / "mutation-times.json"
+        hints = json.loads(history.read_text())
+        self.assertEqual({m["id"] for m in mutants[:2]}, set(hints))
+        hints[mutants[1]["id"]]["timeout"] = True
+        history.write_text(json.dumps(hints))
+        self.assertIn("C4.survivor", self.check(1).stdout)
+        self.assertEqual(mutants, json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"])
+        self.assertEqual(decisions, json.loads((out / "selection.json").read_text()))
 
 
 if __name__ == "__main__":

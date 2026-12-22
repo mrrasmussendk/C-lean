@@ -1,0 +1,90 @@
+using Gate.Model;
+
+namespace Gate.Contracts;
+
+internal sealed record FileCoverage(IReadOnlyList<string> Reached, IReadOnlyList<SwitchHit> Hits,
+    IReadOnlyList<TestRun> Plain, IReadOnlyList<TestRun> Traced);
+
+/// <summary>Independent test processes can report the entry file for each switch evaluation.
+/// Importers widen the observed set, including branches the tracing run did not take.</summary>
+internal static class IsolatedTests
+{
+    public static IReadOnlyList<SelectedMutant> Select(Graph graph, IReadOnlyList<SelectedMutant> plans, FileCoverage coverage)
+    {
+        if (coverage.Hits.Count == 0 || !Complete(coverage))
+        {
+            return plans;
+        }
+
+        var modules = graph.Nodes.Where(node => node.Kind == "module").ToList();
+        var imports = graph.Edges.Where(edge => edge.Kind == "import").ToList();
+        if (!ValidModules(modules, imports))
+        {
+            return plans;
+        }
+
+        var root = coverage.Hits[0].Root.Replace('\\', '/') + "/";
+        var tests = coverage.Traced.ToLookup(test => Relative(root, test.File));
+        var entries = modules.Where(module => module.Test).Select(module => module.File).ToHashSet();
+        if (tests.Any(group => !entries.Contains(group.Key) || !Safe(group.Key)))
+        {
+            return plans;
+        }
+
+        var files = modules.ToDictionary(node => node.Id, node => node.File);
+        var importers = imports.ToLookup(edge => files[edge.To], edge => files[edge.From]);
+        var hits = coverage.Hits.ToLookup(hit => hit.Id, hit => Relative(root, hit.File));
+        var sources = modules.Where(node => !node.Test).Select(node => node.File).ToHashSet();
+        var affected = plans.Select(item => item.Plan.File).Distinct().Where(sources.Contains)
+            .ToDictionary(file => file, file => TestSelection.Closure([file], importers));
+        return plans.Select(item => Narrow(item, hits[item.Plan.Id], affected.GetValueOrDefault(item.Plan.File), tests)).ToList();
+    }
+
+    private static SelectedMutant Narrow(SelectedMutant item, IEnumerable<string> hits,
+        IReadOnlySet<string>? affected, ILookup<string, TestRun> tests)
+    {
+        var observed = hits.ToHashSet();
+        if (affected is null || observed.Count == 0 || !observed.All(tests.Contains))
+        {
+            return item;
+        }
+
+        var files = tests.Select(group => group.Key).Where(file => affected.Contains(file) || observed.Contains(file)).ToList();
+        return files.Count == tests.Count ? item : item with
+        {
+            Tests = new Selection(files, [])
+            {
+                Reason = "isolated test files: observed switch hits and transitive module importers",
+                Expected = files.SelectMany(file => tests[file]).ToList(),
+            },
+        };
+    }
+
+    private static bool Complete(FileCoverage coverage) =>
+        coverage.Hits[0].Root.Length > 0 && coverage.Hits.All(hit => hit.Root == coverage.Hits[0].Root)
+        && coverage.Reached.Order().SequenceEqual(coverage.Hits.Select(hit => hit.Id).Order())
+        && coverage.Plain.Select(test => test.Name).Distinct().Count() == coverage.Plain.Count
+        && SameTests(coverage.Plain, coverage.Traced);
+
+    public static bool SameTests(IReadOnlyList<TestRun> expected, IReadOnlyList<TestRun> actual) =>
+        expected.Count == actual.Count && expected.Select(test => (test.File, test.Name)).ToHashSet()
+            .SetEquals(actual.Select(test => (test.File, test.Name)));
+
+    private static bool ValidModules(IReadOnlyList<Node> modules, IReadOnlyList<Edge> imports)
+    {
+        var ids = modules.Select(node => node.Id).ToHashSet();
+        return !ids.Contains("") && ids.Count == modules.Count
+            && modules.Select(node => node.File).Distinct().Count() == modules.Count
+            && imports.All(edge => ids.Contains(edge.From) && ids.Contains(edge.To));
+    }
+
+    private static string Relative(string root, string file)
+    {
+        var path = file.Replace('\\', '/');
+        return path.StartsWith(root, StringComparison.Ordinal) ? path[root.Length..] : "";
+    }
+
+    private static bool Safe(string file) =>
+        file.Length > 0 && file[0] != '-' && file.Split('/').All(part => part is not ("" or "." or ".."))
+        && file.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '.' or '-' or '_');
+}

@@ -16,7 +16,9 @@ const traceFile = join(work, "trace.jsonl");
 const tool = join(here, "..", "bin", "gate-typescript");
 const failures = [];
 const expect = (condition, message) => condition || failures.push(message);
-const runTests = () => execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(copy, "run.test.ts")], { encoding: "utf8" });
+const runTests = (tracing = "1") => execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(copy, "run.test.ts")], {
+  encoding: "utf8", env: { ...process.env, GATE_TRACE: tracing },
+});
 
 cpSync(join(here, "samples", "trace"), copy, { recursive: true });
 const before = runTests();
@@ -24,6 +26,7 @@ const testBefore = readFileSync(join(copy, "run.test.ts"), "utf8");
 execFileSync(tool, ["instrument", "--root", copy, "--config", join(copy, "gate.yaml"), "--architecture", join(copy, "architecture.yaml"), "--trace-file", traceFile], { stdio: "inherit" });
 const after = runTests();
 runTests();
+expect(runTests("0") === before, "behaviour changed with tracing disabled");
 
 const lines = existsSync(traceFile) ? readFileSync(traceFile, "utf8").split("\n").filter((line) => line !== "") : [];
 const edges = [...new Set(lines)].sort();

@@ -14,8 +14,9 @@ SAMPLE = os.path.join(HERE, "samples", "trace")
 EXPECTED = {("app", "store"), ("app", "audit"), ("app", "report"), ("store", "audit"), ("store", "app")}
 
 
-def run_sample(directory):
-    done = subprocess.run(["dotnet", "run", "--project", directory, "-v", "quiet", "--nologo"], capture_output=True, text=True)
+def run_sample(directory, tracing="1"):
+    done = subprocess.run(["dotnet", "run", "--project", directory, "-v", "quiet", "--nologo"],
+                          env={**os.environ, "GATE_TRACE": tracing}, capture_output=True, text=True)
     return done.returncode, done.stdout.strip(), done.stderr.strip()
 
 
@@ -38,6 +39,8 @@ def main():
         fail("the sample itself fails: %s %s" % (before[1], before[2]))
     if after != before:
         fail("behaviour changed: before %s, after %s" % (before, after))
+    if run_sample(traced, tracing="0") != before:
+        fail("behaviour changed with tracing disabled")
     with open(trace, encoding="utf-8") as handle:
         lines = [json.loads(line) for line in handle.read().splitlines()]
     edges = [(line["from"], line["to"]) for line in lines]

@@ -6,6 +6,9 @@ internal sealed record TestSettings(double RuntimeBudgetSeconds, string MissingR
 {
     public string Redundancy { get; init; } = "report";
 
+    /// <summary>Languages whose test files run independently in deterministic, isolated processes.</summary>
+    public IReadOnlyList<string> IsolatedFiles { get; init; } = [];
+
     /// <summary>Per language: the project's own command that runs its tests and writes JUnit XML to $GATE_JUNIT.</summary>
     public required IReadOnlyDictionary<string, string> Commands { get; init; }
 

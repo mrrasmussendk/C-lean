@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gate.Collect;
 using Gate.Contracts;
 using Gate.Model;
 using Gate.Parse;
@@ -74,21 +75,83 @@ for (var sample = 0; sample < 200; sample++)
     var testGraph = graph with { Nodes = [.. nodes, test], Edges = [.. edges, new(test.Id, nodes[0].Id, "call")] };
     var unit = new Unit(nodes[0].Id, "src/main", "hash", []) { StartLine = 1, EndLine = 10 };
     var snapshot = Snapshot(testGraph, [unit]);
-    var selected = TestSelection.Reaching(snapshot, [new("src/main", 1, 1)]);
+    var mutant = new MutantPlan("m", "src/main", "op", "replacement") { Line = 1 };
+    var batch = TestSelection.ForMutants(snapshot, [mutant, mutant with { Id = "missing", File = "deleted" }, mutant with { Id = "other" }]);
+    var selected = batch[0].Tests;
     Assert(selected.Names.SequenceEqual(["test"]), "complete reverse reachability selects test");
+    Assert(batch[1].Tests.Names.Count == 0 && batch[1].Tests.Reason.Contains("mapped"), "unmapped changes fall back");
+    Assert(batch[2].Plan.Id == "other" && batch[2].Tests.Names.SequenceEqual(selected.Names), "same-line mutants preserve order and selection");
     var imports = testGraph with
     {
         Nodes = [.. testGraph.Nodes, new("x:p:src/main", "module", "core", "src/main"),
             new("x:p:tests/other", "module", "tests", "tests/other") { Test = true }],
         Edges = [.. testGraph.Edges, new("x:p:tests/other", "x:p:src/main", "import")],
     };
-    var withImports = TestSelection.Reaching(snapshot with { Graph = imports }, [new("src/main", 1, 1)]);
+    var withImports = TestSelection.ForMutants(snapshot with { Graph = imports }, [mutant])[0].Tests;
     Assert(withImports.Names.SequenceEqual(selected.Names), "module imports preserve complete call-based test selection");
-    var incomplete = TestSelection.Reaching(snapshot with { Graph = testGraph with { CallsComplete = false } }, [new("src/main", 1, 1)]);
+    var incomplete = TestSelection.ForMutants(snapshot with { Graph = testGraph with { CallsComplete = false } }, [mutant])[0].Tests;
     Assert(incomplete.Names.Count == 0 && incomplete.Reason.Contains("completeness"), "lost completeness expands to full suite");
-    Assert(TestSelection.Reaching(snapshot, [new("deleted", 1, 1)]).Names.Count == 0, "unmapped changes fall back");
-    Assert(TestSelection.Reaching(snapshot with { Graph = testGraph with { Edges = [.. testGraph.Edges, new(test.Id, "missing", "call")] } }, [new("src/main", 1, 1)]).Names.Count == 0, "dangling edge falls back");
-    var report = SelectionText.Report([new("m", "src/main", "op", "replacement") { Line = 1 }], snapshot);
+    var dangling = testGraph with { Edges = [.. testGraph.Edges, new(test.Id, "missing", "call")] };
+    Assert(TestSelection.ForMutants(snapshot with { Graph = dangling }, [mutant])[0].Tests.Names.Count == 0, "dangling edge falls back");
+    var ambiguous = testGraph with { Nodes = [.. testGraph.Nodes, test with { Id = "x:other:test" }] };
+    var fallback = TestSelection.ForMutants(snapshot with { Graph = ambiguous }, [mutant])[0].Tests;
+    Assert(fallback.Files.Count == 0 && fallback.Names.Count == 0 && fallback.Reason.Contains("ambiguous"), "duplicate test names require the full suite");
+    var report = SelectionText.Report(batch);
     Assert(JsonDocument.Parse(report).RootElement[0].GetProperty("reason").GetString() == selected.Reason, "selection report carries decision evidence");
 }
+context = "isolated test files";
+var modules = new Graph([
+    new("source", "module", "app", "src/value.js"),
+    new("a", "module", "tests", "a.js") { Test = true },
+    new("b", "module", "tests", "b.js") { Test = true },
+    new("c", "module", "tests", "c.js") { Test = true },
+], []);
+var suite = new[] { "a", "b", "c" }.Select(name => new TestRun(name, 0) { File = $"/repo/{name}.js" }).ToList();
+var samplePlan = new MutantPlan("m", "src/value.js", "op", "-") { Line = 1 };
+var full = TestSelection.ForMutants(Snapshot(modules), [samplePlan]);
+var fileEvidence = new FileCoverage(["m", "m"], [new("m", "/repo", "/repo/a.js"), new("m", "/repo", "/repo/b.js")], suite, suite);
+Selection SelectFiles(FileCoverage evidence) => IsolatedTests.Select(modules, full, evidence)[0].Tests;
+Assert(SelectFiles(fileEvidence).Files.SequenceEqual(["a.js", "b.js"]), "both observed files must run");
+Assert(SelectFiles(fileEvidence with { Hits = [fileEvidence.Hits[0]] }).Files.Count == 0, "missing repeated hit expands to full suite");
+Assert(SelectFiles(fileEvidence with { Traced = suite.Skip(1).ToList() }).Files.Count == 0, "different traced inventory falls back");
+Assert(SelectFiles(fileEvidence with { Hits = [fileEvidence.Hits[0], new("m", "/repo", "")] }).Files.Count == 0, "unattributed hit falls back");
+Assert(SelectFiles(fileEvidence with { Hits = [fileEvidence.Hits[0], new("m", "/repo", "/else/b.js")] }).Files.Count == 0, "foreign entry falls back");
+Assert(MutationText.Hits("{\"id\":\"m\"}\n{").Count == 0, "partial hit record invalidates file evidence");
+var missingModule = modules with { Edges = [new("b", "missing", "import")] };
+Assert(IsolatedTests.Select(missingModule, full, fileEvidence)[0].Tests.Files.Count == 0, "unresolved imports fall back");
+
+context = "switched mutation scheduling";
+var hints = MutationText.Timings(MutationSchedule.Timings([("m", 4, Mutation.Killed), ("hang", 1, Mutation.Timeout)]));
+var parallelFiles = new Selection(["a.js", "b.js", "c.js"], [])
+{
+    Expected = suite.Select(testRun => testRun with { Seconds = 1 }).ToList(),
+};
+var work = new SelectedMutant[] { full[0], new(samplePlan with { Id = "slow" }, parallelFiles),
+    new(samplePlan with { Id = "hang" }, parallelFiles), new(samplePlan with { Id = "other" }, parallelFiles) };
+var jobs = MutationSchedule.Order(work, hints, 8).ToList();
+Assert(jobs.Select(job => job.Index).SequenceEqual([2, 0, 1, 3]), "timeouts first, longest next, original order for ties");
+Assert(jobs.Select(job => job.Slots).SequenceEqual([3, 1, 3, 3]), "account for concurrent file runners");
+Assert(MutationSchedule.Order(work, hints, 4).Last().Slots == 2, "leave capacity for a second command");
+Assert(MutationSchedule.Order(work, hints, 1).All(job => job.Slots == 1), "serial budget always progresses");
+Assert(MutationText.Timings("{").Count == 0 && MutationText.Timeouts("[").Count == 0, "truncated history is optional");
+Assert(MutationText.Timings("""{"m":{"seconds":-1},"n":{"seconds":1e999},"o":{"seconds":"x"}}""").Count == 0,
+    "negative, infinite and nonnumeric hints are ignored");
+var oldReport = Mutation.Report([new(samplePlan, Mutation.Timeout, [])], []);
+Assert(double.IsPositiveInfinity(MutationText.Timeouts(oldReport)["m"]), "use the prior report on upgrade");
+
+var seen = new int[work.Length];
+var occupied = 0;
+using var pair = new CountdownEvent(2);
+MutationScheduler.Dispatch(jobs, 4, job =>
+{
+    if (Interlocked.Add(ref occupied, job.Slots) > 4) throw new Exception("processor budget exceeded");
+    if (job.Index is 0 or 2)
+    {
+        pair.Signal();
+        if (!pair.Wait(TimeSpan.FromSeconds(10))) throw new Exception("independent jobs failed to overlap");
+    }
+    Interlocked.Increment(ref seen[job.Index]);
+    Interlocked.Add(ref occupied, -job.Slots);
+});
+Assert(seen.All(count => count == 1) && occupied == 0, "each job ran once and released its capacity");
 Console.WriteLine($"{checks} assertions passed; seed={seed}; 200 generated cases");

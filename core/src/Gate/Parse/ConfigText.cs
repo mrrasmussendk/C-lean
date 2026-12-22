@@ -61,6 +61,7 @@ internal static class ConfigText
         return new TestSettings(budget, Yaml.Text(map, "missing_report"))
         {
             Redundancy = Yaml.Keys(map).Contains("redundancy") ? Yaml.Text(map, "redundancy") : "report",
+            IsolatedFiles = Yaml.Texts(map, "isolated_files"),
             Commands = Table(Yaml.Map(map, "commands")),
             Setup = Table(Yaml.Map(map, "setup")),
         };

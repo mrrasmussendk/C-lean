@@ -2,17 +2,21 @@
 
 import contextvars
 import json
+import os
 import threading
 from typing import Callable
 
 TRACE_FILE = "__GATE_TRACE_FILE__"
+TRACING = os.environ.get("GATE_TRACE") != "0"
 CURRENT: contextvars.ContextVar[str] = contextvars.ContextVar("gate_component", default="")
 SEEN: set[tuple[str, str]] = set()
 LOCK = threading.Lock()
 
 
-def enter(component: str) -> str:
+def enter(component: str) -> str | None:
     """Makes the component current and returns the one that was; a change between two named components is an edge."""
+    if not TRACING:
+        return None
     previous = CURRENT.get()
     if previous and component and previous != component:
         record(previous, component)
@@ -28,7 +32,8 @@ def leave(previous: str | None) -> None:
 
 def suspend(previous: str | None, value: object) -> object:
     """Hands the current component back while a generator is suspended at a yield."""
-    CURRENT.set(previous or "")
+    if TRACING:
+        CURRENT.set(previous or "")
     return value
 
 
@@ -38,7 +43,7 @@ def call(component: str, body: Callable[[], object]) -> object:
     try:
         return body()
     finally:
-        CURRENT.set(previous)
+        leave(previous)
 
 
 def record(source: str, target: str) -> None:

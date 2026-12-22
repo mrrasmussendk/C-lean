@@ -4,8 +4,7 @@ from dataclasses import replace
 from pathlib import PurePath
 from typing import Mapping
 
-from gate_python import analyze
-from gate_python.effects import console, reader, testrun, writer
+from gate_python.effects import console
 from gate_python.model import InputError, Inputs, Options, Outputs, Problem
 from gate_python.rule_table import PACKAGE_VERSION, SPEC_VERSION
 
@@ -51,6 +50,9 @@ def _run(arguments: list[str]) -> int:
         return SUCCESS
     if arguments[:1] == [UNITTEST]:
         return _run_tests(arguments[1:])
+    # Each mutant starts a fresh unittest process. Keep the analyzer and YAML reader out of it.
+    from gate_python.effects import reader, writer
+
     if SWITCH in arguments and arguments[:1] != [MUTANTS]:
         raise InputError(Problem("", 0, 0, f"only {MUTANTS} takes {SWITCH}. Remove it"))
     plain = _options([argument for argument in arguments if argument != SWITCH])
@@ -63,6 +65,8 @@ def _run(arguments: list[str]) -> int:
 
 
 def _outputs(options: Options, inputs: Inputs) -> Outputs:
+    from gate_python import analyze
+
     if options.command == INSTRUMENT:
         return analyze.instrumented(inputs, options.trace_file)
     if options.command == MUTANTS and options.switch:
@@ -73,6 +77,8 @@ def _outputs(options: Options, inputs: Inputs) -> Outputs:
 
 
 def _run_tests(arguments: list[str]) -> int:
+    from gate_python.effects import testrun
+
     given = dict(zip(arguments[::PAIR], arguments[1::PAIR]))
     unknown = [name for name in arguments[::PAIR] if name not in TEST_ARGUMENTS]
     if unknown or len(arguments) % PAIR:

@@ -243,12 +243,31 @@ unsuccessfully without reporting a failed test, the gate returns a tooling error
 
 Each package compiles all mutants into the checkout behind a switch (`GATE_MUTANT`), so
 the core can reuse one instrumented build for tracing and run one test process
-per mutant in parallel without rebuilding. Four things keep that fast:
+per reached mutant. Workers take the next mutant as they finish, and the kill
+matrix retains the original mutant order.
 
-- The instrumented suite reports which mutants any test reaches. A mutant no test reaches is
-  recorded as not covered and is not run.
-- Each mutant's run gets the tests that reach the mutated function, as files in
-  `$GATE_TEST_FILES` and as `|`-separated names in `$GATE_TESTS`.
+The scheduler starts previous timeouts first, then the longest estimated runs.
+It saves elapsed seconds and timeout flags in `mutation-times.json` next to
+`mutation.json`. These hints affect scheduling only. Every reached mutant still
+runs with the same timeout and test selection. Without timing history, the
+scheduler uses timeout IDs from the last report and the instrumented durations
+of any isolated files. You can delete the timing file at any time.
+
+The processor count visible to .NET limits simultaneous mutant commands.
+Set `DOTNET_PROCESSOR_COUNT` to a smaller value to limit CPU use, or to `1`
+for serial runs. For isolated selections the gate reserves one processor per
+selected file up to half the available processors, with a minimum of one.
+This accounts for test commands that launch many files at once while allowing
+two commands to make progress when the processor budget permits.
+
+- The instrumented suite records component calls and reports which mutants any test
+  reaches. If the reach file is empty, the gate runs all runnable mutants. Otherwise
+  it records unreached mutants as `NoCoverage`. Subsequent switched runs set
+  `GATE_TRACE=0` because the gate has already saved the suite trace.
+- The gate computes graph-based selection once per source line and uses the same decision
+  for `selection.json` and the test command. A complete, valid call graph can select
+  files in `$GATE_TEST_FILES` and `|`-separated names in `$GATE_TESTS`. When the
+  evidence is incomplete, the gate runs the full suite.
 - `$GATE_BUILT` is set for switched mutant runs after tracing, so a test command can skip its
   build. For .NET, running the built test assembly directly, as above, is about a third
   cheaper per mutant than `dotnet test --no-build`.
@@ -266,6 +285,31 @@ Measured on a 4-core machine, on the sample repositories used to test the loop:
 
 What remains for C# is one cold build and the start-up of one test host per mutant,
 about 0.35 s each on four cores.
+
+### Select isolated Node test files
+
+For deterministic suites where each file runs in its own Node process and cannot
+affect other files, a policy owner can opt in under the existing `tests` key.
+Use the language key of your adapter, such as `javascript` for a registered
+JavaScript adapter built from the TypeScript package.
+
+```yaml
+tests:
+  isolated_files: [typescript]
+  commands:
+    typescript: 'node --experimental-strip-types --test --test-reporter=junit --test-reporter-destination="$GATE_JUNIT" ${GATE_TEST_FILES:-tests/*.test.ts}'
+```
+
+Both unmodified suites and the instrumented head suite still run in full. For
+each reached switch the gate reruns every file that hit it, plus every test
+file that directly or indirectly imports the changed module. It runs the whole
+file so all killing tests can be recorded. Inspect `selection.json` for the
+actual decisions. Missing file attribution, older helpers, or a JUnit reporter
+without file paths cause a full-suite fallback.
+
+Leave this off for suites with shared external state, variable test discovery,
+or nondeterministic coverage. Before adopting it, compare `mutation.json` with
+a full run on the same revision, including the `killedBy` lists.
 
 `tools/judge` is the judge command for `c-lean judge mint`: it calls the Claude Messages
 API with the Python standard library only and reads `ANTHROPIC_API_KEY`.

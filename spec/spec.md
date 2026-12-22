@@ -280,7 +280,7 @@ A test is admitted on what it adds, not on its existence.
 - **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold.
 - **Ignore list:** mutants in logging, tracing and argument guards are excluded. The list is a protected path.
 - **Runtime budget:** test time added by one change must not exceed `tests.runtime_budget_seconds` (default 5 seconds), based on the reported test durations.
-- **Selection:** the baseline suite always runs in full. Per-mutant selection requires an explicitly complete call graph and resolved units/test IDs; otherwise the full suite runs with a recorded reason. Bundled adapters do not assert completeness.
+- **Selection:** the baseline and trace suites always run in full. Graph-based selection requires an explicitly complete call graph and resolved units/test IDs. Bundled adapters do not assert completeness. For deterministic, independent test processes, `tests.isolated_files` can opt into [file-level switch evidence](native-contract.md#test-selection-per-mutant). Insufficient evidence falls back to the full suite.
 - **Pruning:** the nightly run produces the full matrix of which test kills which mutant. A test that kills nothing, or whose kills are a subset of another test's, is listed for human review, never automatic deletion.
 - Mutation testing does not catch code that special-cases the tested inputs. Property-based tests are required for components the model marks as core logic.
 

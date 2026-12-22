@@ -12,20 +12,10 @@ internal sealed record Bench(string Root, string Tree, string Out);
 internal sealed record MutationScope(IReadOnlyList<LineRange> Lines, Snapshot Head);
 
 /// <summary>One language's turn on a bench: its test command and what it may mutate.</summary>
-internal sealed record Turn(Bench Bench, string Language, string Command, MutationScope Scope);
-
-/// <summary>One run of the test command. A mutant ID switches that mutant on; Built says an earlier run built the checkout.</summary>
-internal sealed record TestCall(Selection Tests, double Limit)
+internal sealed record Turn(Bench Bench, string Language, string Command, MutationScope Scope)
 {
-    public string Mutant { get; init; } = "";
-
-    /// <summary>A file the switched code appends the IDs of the mutants it reaches to.</summary>
-    public string Reached { get; init; } = "";
-
-    public string Built { get; init; } = "";
+    public string HitFile { get; init; } = "";
 }
-
-internal sealed record TestOutcome(int ExitCode, string Junit, string Error);
 
 /// <summary>
 /// Runs the project's own test command: for the suite, per mutant, and instrumented.
@@ -63,11 +53,20 @@ internal static class TestBench
         Measure(bench, config);
         foreach (var language in config.Tests.Commands.Keys)
         {
-            var turn = new Turn(bench, language, config.Tests.Commands[language], scope);
+            var turn = new Turn(bench, language, config.Tests.Commands[language], scope)
+            {
+                HitFile = config.Tests.IsolatedFiles.Contains(language) && !scope.Head.Graph.CallsComplete
+                    ? Files.Absolute(Path.Combine(bench.Out, language, "switch-hits.jsonl")) : "",
+            };
             var tests = Documents.Read(Path.Combine(bench.Out, language, "tests.xml"), InterchangeText.Tests);
             var sheet = Sheet(turn);
-            Files.Write(Path.Combine(bench.Out, language, "selection.json"), SelectionText.Report(sheet.Plans, scope.Head));
-            var plans = Runnable(tests, sheet.Plans);
+            var selected = TestSelection.ForMutants(scope.Head, sheet.Plans);
+            var plans = Runnable(tests, selected);
+            if (!sheet.Switched || plans.Count == 0)
+            {
+                Files.Write(Path.Combine(bench.Out, language, "selection.json"), SelectionText.Report(selected));
+            }
+
             var results = sheet.Switched ? Switched(turn, plans, tests) : Rewritten(turn, plans, tests);
             Files.Write(Path.Combine(bench.Out, language, "mutation.json"), Mutation.Report(results, tests.Select(test => test.Name).ToList()));
             Surroundings.Print($"c-lean: {language}: {results.Count} mutants, {results.Count(result => result.Status == Mutation.Survived)} survived{(sheet.Switched ? ", switched in one build" : "")}");
@@ -78,17 +77,56 @@ internal static class TestBench
     /// The mutants are compiled into the checkout behind a switch. One instrumented build supplies the traces and
     /// the list of mutants any test reaches; then one test run per reached mutant, in parallel, without rebuilding.
     /// </summary>
-    private static IReadOnlyList<MutantResult> Switched(Turn turn, IReadOnlyList<MutantPlan> plans, IReadOnlyList<TestRun> tests)
+    private static IReadOnlyList<MutantResult> Switched(Turn turn, IReadOnlyList<SelectedMutant> plans, IReadOnlyList<TestRun> tests)
     {
         var reachedFile = Files.Absolute(Path.Combine(turn.Bench.Out, turn.Language, "reached.txt"));
         Files.Write(reachedFile, "");
+        if (turn.HitFile.Length > 0)
+        {
+            Files.Write(turn.HitFile, "");
+        }
+
         var suite = TraceSuite(turn, reachedFile, tests);
-        var reached = Files.Read(reachedFile).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+        var ids = Files.Read(reachedFile).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var reached = ids.ToHashSet();
+        var hits = turn.HitFile.Length == 0 ? [] : MutationText.Hits(Files.Read(turn.HitFile));
+        var selected = IsolatedTests.Select(turn.Scope.Head.Graph, plans, new FileCoverage(ids, hits, tests, suite));
+        var report = Path.Combine(turn.Bench.Out, turn.Language, "selection.json");
+        if (selected.Count > 0)
+        {
+            Files.Write(report, SelectionText.Report(selected));
+        }
+
         var limit = Limit(suite);
-        return plans
-            .AsParallel().AsOrdered().WithDegreeOfParallelism(Surroundings.Processors())
-            .Select(plan => Known(plan, reached) ?? Result(plan, RunTests(turn, new TestCall(For(turn, plan), limit) { Mutant = plan.Id, Built = AlreadyBuilt })))
-            .ToList();
+        var runs = MutationScheduler.Run(Path.Combine(turn.Bench.Out, turn.Language), selected,
+            item => Execute(turn, item, reached, limit));
+        if (!runs.Select(run => run.Item).SequenceEqual(selected))
+        {
+            Files.Write(report, SelectionText.Report(runs.Select(run => run.Item).ToList()));
+        }
+
+        return runs.Select(run => run.Result).ToList();
+    }
+
+    private static (SelectedMutant Item, MutantResult Result) Execute(Turn turn, SelectedMutant item, IReadOnlySet<string> reached, double limit)
+    {
+        var known = Known(item.Plan, reached);
+        if (known is not null)
+        {
+            return (item, known);
+        }
+
+        var call = new TestCall(item.Tests, limit) { Mutant = item.Plan.Id, Built = AlreadyBuilt };
+        var outcome = TestRunner.Run(turn, call);
+        if (item.Tests.Expected.Count > 0 && outcome.ExitCode != Processes.TimedOut
+            && !IsolatedTests.SameTests(item.Tests.Expected, outcome.Tests))
+        {
+            var full = TestSelection.Everything with { Reason = "isolated run did not report the expected tests" };
+            item = item with { Tests = full };
+            outcome = TestRunner.Run(turn, call with { Tests = full });
+        }
+
+        return (item, TestRunner.Result(item.Plan, outcome));
     }
 
     /// <summary>The outcome of a mutant that needs no run: the package backed it out, or no test reaches it.</summary>
@@ -98,7 +136,7 @@ internal static class TestBench
         : null;
 
     /// <summary>Each mutant is applied by replacing bytes of its file, one at a time; then the code is instrumented and the suite run once more.</summary>
-    private static IReadOnlyList<MutantResult> Rewritten(Turn turn, IReadOnlyList<MutantPlan> plans, IReadOnlyList<TestRun> tests)
+    private static IReadOnlyList<MutantResult> Rewritten(Turn turn, IReadOnlyList<SelectedMutant> plans, IReadOnlyList<TestRun> tests)
     {
         var limit = Limit(tests);
         var results = plans.Select(plan => Try(turn, plan, limit)).ToList();
@@ -106,12 +144,8 @@ internal static class TestBench
         return results;
     }
 
-    /// <summary>The tests that reach the mutated function.</summary>
-    private static Selection For(Turn turn, MutantPlan plan) =>
-        TestSelection.Reaching(turn.Scope.Head, [new LineRange(plan.File, plan.Line, plan.Line)]);
-
     /// <summary>While the suite is red every mutant would look killed, so none is run.</summary>
-    private static IReadOnlyList<MutantPlan> Runnable(IReadOnlyList<TestRun> suite, IReadOnlyList<MutantPlan> plans) =>
+    private static IReadOnlyList<SelectedMutant> Runnable(IReadOnlyList<TestRun> suite, IReadOnlyList<SelectedMutant> plans) =>
         suite.Any(test => test.Failed) ? [] : plans;
 
     private static double Limit(IReadOnlyList<TestRun> suite) =>
@@ -147,13 +181,13 @@ internal static class TestBench
     /// <summary>A test failure belongs to C4. A command failure without a failed test is a tooling error.</summary>
     private static string Suite(Turn turn, string reachedFile)
     {
-        var outcome = RunTests(turn, new TestCall(TestSelection.Everything, 0) { Reached = reachedFile });
+        var outcome = TestRunner.Run(turn, new TestCall(TestSelection.Everything, 0) { Reached = reachedFile });
         if (outcome.Junit.Length == 0)
         {
             throw new GateFailure($"gate.yaml: the test command `{turn.Command}` wrote no JUnit XML or TRX to the path in $GATE_JUNIT. It must run the tests and write their results there. Its output:\n      {Tail(outcome.Error)}");
         }
 
-        if (outcome.ExitCode != 0 && !Readable(outcome.Junit).Any(test => test.Failed))
+        if (outcome.ExitCode != 0 && !outcome.Tests.Any(test => test.Failed))
         {
             throw new GateFailure($"gate.yaml: the test command `{turn.Command}` exited with code {outcome.ExitCode} but $GATE_JUNIT reported no failed test. Check the test runner and its output:\n      {Tail(outcome.Error)}");
         }
@@ -183,59 +217,20 @@ internal static class TestBench
         return edges;
     }
 
-    private static MutantResult Try(Turn turn, MutantPlan plan, double limit)
+    private static MutantResult Try(Turn turn, SelectedMutant item, double limit)
     {
+        var plan = item.Plan;
         var path = Path.Combine(turn.Bench.Tree, plan.File);
         var original = Files.ReadBytes(path);
         Files.WriteBytes(path, Mutation.Apply(original, plan));
         try
         {
-            return Result(plan, RunTests(turn, new TestCall(For(turn, plan), limit)));
+            return TestRunner.Result(plan, TestRunner.Run(turn, new TestCall(item.Tests, limit)));
         }
         finally
         {
             Files.WriteBytes(path, original);
         }
-    }
-
-    private static MutantResult Result(MutantPlan plan, TestOutcome outcome)
-    {
-        var tests = Readable(outcome.Junit);
-        var killers = tests.Where(test => test.Failed).Select(test => test.Name).ToList();
-        return new MutantResult(plan, outcome.ExitCode == Processes.TimedOut ? Mutation.Timeout : Mutation.Status(tests), killers);
-    }
-
-    /// <summary>A failed command can leave a partial report. It provides no evidence of a test failure.</summary>
-    private static IReadOnlyList<TestRun> Readable(string junit)
-    {
-        try
-        {
-            return InterchangeText.Tests(junit);
-        }
-        catch (System.Xml.XmlException)
-        {
-            return [];
-        }
-    }
-
-    private static TestOutcome RunTests(Turn turn, TestCall call)
-    {
-        var junit = Surroundings.TemporaryDirectory() + ".xml";
-        var variables = new Dictionary<string, string>
-        {
-            ["GATE_JUNIT"] = junit,
-            ["GATE_TEST_FILES"] = string.Join(' ', call.Tests.Files),
-            ["GATE_TESTS"] = string.Join('|', call.Tests.Names),
-            ["GATE_TEST_SELECTION_REASON"] = call.Tests.Reason,
-            ["GATE_MUTANT"] = call.Mutant,
-            ["GATE_MUTANT_REACHED"] = call.Reached,
-            ["GATE_BUILT"] = call.Built,
-            ["PYTHONDONTWRITEBYTECODE"] = "1",
-        };
-        var result = Processes.Run(new ProcessCall("sh", ["-c", turn.Command], turn.Bench.Tree) { Variables = variables, TimeoutSeconds = call.Limit });
-        var text = Files.Read(junit);
-        Files.Remove(junit);
-        return new TestOutcome(result.ExitCode, text, result.Error + result.Output);
     }
 
     private static IReadOnlyList<string> Protected(string root) =>
