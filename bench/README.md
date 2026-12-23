@@ -23,6 +23,7 @@ read -s ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
 bench/bench run        # one problem, four arms, at most $20
 unset ANTHROPIC_API_KEY
 bench/bench score      # hidden tests, quality metrics and the report
+bench/bench violations # which of C-Lean's rules each arm's code still breaks; not a score
 ```
 
 If it stops for any reason, such as an expired key, run the same `run` command again. Finished checkpoints are kept.

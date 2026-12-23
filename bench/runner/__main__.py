@@ -3,7 +3,7 @@ import argparse
 import os
 import sys
 
-from . import plan, report, run, selftest, setup
+from . import audit, plan, report, run, selftest, setup
 from .errors import BenchError
 
 ARMS = ("bare", "prompt", "linter", "c-lean")
@@ -24,6 +24,8 @@ def parser():
     start.add_argument("--name", help="Result directory under bench/results (default: the problem list).")
     score = commands.add_parser("score", help="Run the hidden tests and quality metrics, then write the report. Needs no key.")
     score.add_argument("name", nargs="?", default="pilot")
+    violations = commands.add_parser("violations", help="Count the C-Lean rules that each arm's finished code still breaks. Needs no key.")
+    violations.add_argument("name", nargs="?", default="pilot")
     return top
 
 
@@ -34,6 +36,8 @@ def execute(options):
         selftest.main()
     elif options.command == "score":
         report.main(options.name)
+    elif options.command == "violations":
+        audit.main(options.name)
     else:
         key = os.environ.get("ANTHROPIC_API_KEY", "")
         if not key:
