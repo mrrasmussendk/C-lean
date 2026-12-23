@@ -70,16 +70,26 @@ def refused():
 
 
 def run_claude(arguments, usd, root):
-    """Runs Claude Code and returns its exit code and its result line, or None when it never printed one."""
-    result = None
+    """Runs Claude Code and returns its exit code, whether the model answered at all, and the result line or None."""
+    answered, result = False, None
     command = ["claude", "--max-budget-usd", f"{usd:.2f}", *arguments]
     with subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, text=True, env=environment()) as claude:
         for line in claude.stdout:
             sys.stdout.write(line)
             sys.stdout.flush()
+            answered = answered or '"type":"assistant"' in line
             if '"type":"result"' in line:
                 result = json.loads(line)
-    return claude.returncode, result
+    return claude.returncode, answered, result
+
+
+def closing(answered, result):
+    """The ledger's last word on a call: its cost and how it ended. None when it died after an answer: then its whole limit counts."""
+    if result is None:
+        return None if answered else {"usd": 0, "outcome": "never_started", "message": "Claude Code printed no answer; see stderr.log in the checkpoint's agent directory"}
+    failed = result.get("is_error", False)
+    outcome = "api_error" if failed and result["subtype"] == "success" else result["subtype"]
+    return {"usd": result["total_cost_usd"], "outcome": outcome, "message": str(result.get("result", ""))[:300] if failed else ""}
 
 
 def main(arguments):
@@ -95,13 +105,12 @@ def main(arguments):
     start_repository(root)
     layers.INSTALL[arm](root)
     commit_start(root)
-    code, result = run_claude(arguments, left, root)
+    code, answered, result = run_claude(arguments, left, root)
     report = {"type": "c_lean_bench", "arm": arm, "checks": layers.checks(root), "conflicts": layers.conflicts(root)}
     layers.remove(root)
-    if result is not None:
-        failed = result.get("is_error", False)
-        ledger.write(call, result["total_cost_usd"], outcome=result["subtype"] if result["subtype"] != "success" or not failed else "api_error",
-                     message=str(result.get("result", ""))[:300] if failed else "")
+    end = closing(answered, result)
+    if end is not None:
+        ledger.write(call, **end)
     print(json.dumps(report), flush=True)
     return code
 

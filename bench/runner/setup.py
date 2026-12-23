@@ -97,9 +97,10 @@ def agent(directory, arm, base_url=None):
     template.write_text((BENCH / "container/agent.docker.j2").read_text().replace("TOOLS_IMAGE", tools_image()))
     config = {
         "type": "claude_code", "binary": "bench-agent", "version": CLAUDE_CODE, "permission_mode": "bypassPermissions",
-        "docker_template": str(template), "env": {"BENCH_ARM": arm},
+        "docker_template": str(template), "env": {"BENCH_ARM": arm} | ({"IS_SANDBOX": "1"} if os.getuid() == 0 else {}),
         # No limit on turns: a layer that sends the agent back needs more of them. Money is the limit, and it is the same for all.
-        "cost_limits": {"cost_limit": 0, "step_limit": 0, "net_cost_limit": 0},
+        # No retries: a second try would start from the first one's half-finished files. Running the command again starts the checkpoint afresh.
+        "cost_limits": {"cost_limit": 0, "step_limit": 0, "net_cost_limit": 0, "max_retries": 0},
     } | ({"base_url": base_url} if base_url else {})
     path = directory / f"agent-{arm}.yaml"
     path.write_text(yaml.safe_dump(config, sort_keys=False))
