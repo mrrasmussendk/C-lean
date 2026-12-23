@@ -176,6 +176,20 @@ back while one passes before the work, unless it says `before: pass`, or cannot 
 Failing is not proof that a check is right: read them, correct them and commit them before
 `c-lean run`. The options are those of `run`, and an existing committed record is never changed.
 
+With `--scenarios`, every criterion has to be a scenario with a check. Where the task can be
+read in two ways, the agent chooses one and says so in `assumes`, instead of leaving a sentence
+that starts with `Unclear:`. A wrong choice is then enforced too, so read those first.
+
+```yaml
+acceptance:
+  - id: missing-column
+    given: a CSV file without the column price
+    when: the report is made
+    then: the exit code is 3
+    assumes: the column is required; the task could also mean that it counts as empty
+    verification: {type: test, command: python3 checks/add-invoices/missing_column.py}
+```
+
 ### How a run ends
 
 | Exit code | Meaning |

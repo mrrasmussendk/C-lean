@@ -99,6 +99,8 @@ passed every rule; reading it showed four things the rules got wrong or missed.
   each acceptance check to fail before the work, and runs the checks itself after every round.
   `before: pass` marks a check that guards existing behaviour and is covered by the approval digest.
   `c-lean plan` has an agent write the record and its checks from a task first, under the same rules.
+  `--scenarios` accepts only criteria in the form given, when, then, each with a check. The three
+  are joined into the description, which the approval digest covers.
 
 ## Evidence-backed extension policies
 

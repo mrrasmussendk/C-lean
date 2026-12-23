@@ -42,7 +42,7 @@ internal static class CommandCatalogue
         new("change list", "List change records, waiting proposals first.", (args, _) => ChangeStatus.List(args)),
         new("change show", "Read a change record and its approval state.", ChangeStatus.Show) { Operand = "id" },
         new("change approve", "Approve as a non-implementer and commit the approval. Required with require_human_approval: true or verified GitHub reviews.", ChangeCommands.Approve) { Operand = "id" },
-        new("plan", "Have a coding agent write a change record with checks from a task, before the work.", PlanCommand.Run) { Operand = "id", Options = AgentLoop.Choices },
+        new("plan", "Have a coding agent write a change record with checks from a task, before the work.", PlanCommand.Run) { Operand = "id", Options = PlanCommand.Choices },
         new("run", "Have a coding agent do a change, and check the result until it holds.", RunCommand.Run) { Operand = "id", Options = RunCommand.Choices },
         new("rules", "List built-in rules and repository extensions.", (args, _) => RuleCatalogue.Run(args)),
         new("explain", "Explain a rule or fitness function and its fix guidance.", ExplainCommand.Run) { Operand = "ID" },

@@ -11,6 +11,9 @@ internal sealed record AcceptanceCriterion(string Id, string Description, string
 
     /// <summary>The check guards something that works already. Every other check has to fail before the work.</summary>
     public bool PassesBefore { get; init; }
+
+    /// <summary>Written as given, when and then, which the description joins into one sentence.</summary>
+    public bool IsScenario { get; init; }
 }
 
 /// <summary>One change.yaml (C1).</summary>

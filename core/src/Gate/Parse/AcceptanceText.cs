@@ -7,6 +7,8 @@ namespace Gate.Parse;
 /// <summary>Read each criterion explicitly. A malformed test must never become a review reminder.</summary>
 internal static class AcceptanceText
 {
+    private static readonly IReadOnlyList<string> ScenarioFields = ["given", "when", "then"];
+
     public static IReadOnlyList<AcceptanceCriterion> Criteria(YamlMappingNode root)
     {
         if (!root.Children.TryGetValue("acceptance", out var value))
@@ -36,9 +38,10 @@ internal static class AcceptanceText
             throw Invalid(node, "a criterion must be a sentence or a mapping");
         }
 
-        Fields(map, ["id", "description", "verification"]);
+        var scenario = ScenarioFields.Append("assumes").Any(name => map.Children.ContainsKey(name));
+        Fields(map, scenario ? ["id", .. ScenarioFields, "assumes", "verification"] : ["id", "description", "verification"]);
         var id = Required(map, "id");
-        var description = Required(map, "description");
+        var description = scenario ? Scenario(map) : Required(map, "description");
         var verification = Yaml.Map(map, "verification");
         if (id.Any(char.IsWhiteSpace) || id.Any(char.IsControl) || verification.Children.Count == 0)
         {
@@ -46,7 +49,15 @@ internal static class AcceptanceText
         }
 
         var type = Required(verification, "type");
-        return new AcceptanceCriterion(id, description, type, Command(verification, type)) { PassesBefore = PassesBefore(verification) };
+        return new AcceptanceCriterion(id, description, type, Command(verification, type)) { PassesBefore = PassesBefore(verification), IsScenario = scenario };
+    }
+
+    /// <summary>One sentence, so that prompts, summaries and the approval digest treat a scenario like any description.</summary>
+    private static string Scenario(YamlMappingNode map)
+    {
+        var parts = ScenarioFields.Select(name => $"{name} {Required(map, name).Trim().TrimEnd('.')}");
+        var assumed = map.Children.ContainsKey("assumes") ? $" Assumes: {Required(map, "assumes").Trim().TrimEnd('.')}." : "";
+        return $"{string.Join(", ", parts)}.{assumed}";
     }
 
     private static string Command(YamlMappingNode verification, string type)

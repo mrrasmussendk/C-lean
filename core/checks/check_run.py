@@ -245,6 +245,24 @@ class RunChecks(unittest.TestCase):
         self.assertIn("--task <path> is required", self.plan(task=" ", expected=2))
         self.assertEqual([], self.turns())
 
+    def test_a_plan_with_scenarios_leaves_nothing_as_a_sentence(self):
+        test = {"type": "test", "command": "sh checks/new/there.sh"}
+        scenario = {"id": "there", "given": "a question.", "when": "it is answered", "then": "answer.txt exists", "verification": test}
+        described = {"id": "loose", "description": "There is an answer.", "verification": test}
+        said = self.plan({"do": self.proposal(acceptance=[scenario, "Unclear: it may be empty.", described, scenario | {"id": "seen", "verification": {"type": "human"}}])},
+                         {"do": self.proposal(acceptance=[scenario | {"assumes": "an empty answer counts"}])}, options=["--scenarios"])
+        first, second = (turn["prompt"] for turn in self.turns())
+        self.assertIn("plain sentences are refused", first)
+        for unsettled in ("Unclear: it may be empty.", "loose: write it", "seen: write it"):
+            self.assertIn(unsettled, second)
+        self.assertNotIn("there: write it", second)
+        self.assertIn("given a question, when it is answered, then answer.txt exists. Assumes: an empty answer counts.", said)
+
+    def test_a_scenario_that_is_not_whole_is_refused(self):
+        half = {"id": "there", "given": "a question", "then": "an answer", "verification": {"type": "test", "command": "sh checks/new/there.sh"}}
+        self.assertIn("'when' must be a nonempty string", self.plan({"do": self.proposal(acceptance=[half])}, options=["--rounds", "1"], expected=1))
+        self.assertIn("unexpected field 'description'", self.plan({"do": self.proposal(acceptance=[half | {"when": "asked", "description": "Both"}])}, options=["--rounds", "1"], expected=1))
+
     def test_the_exception_for_a_guard_is_part_of_what_is_approved(self):
         subprocess.run([GATE, "change", "approve", "answer"], cwd=self.root, check=True, capture_output=True, timeout=10)
         before = yaml.safe_load((self.root / "changes/answer.yaml").read_text())["approval"]["digest"]

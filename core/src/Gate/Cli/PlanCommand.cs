@@ -11,6 +11,11 @@ namespace Gate.Cli;
 /// </summary>
 internal static class PlanCommand
 {
+    private const string Scenarios = "--scenarios";
+
+    public static readonly IReadOnlyList<CommandOption> Choices =
+        [.. AgentLoop.Choices, new(Scenarios, "", "Require given, when, then and a check for every criterion, also where the task can be read in two ways.")];
+
     public static int Run(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
         var work = AgentLoop.Read(arguments);
@@ -27,7 +32,8 @@ internal static class PlanCommand
         }
 
         var before = RunFiles.Loose(root);
-        var progress = AgentLoop.Run(work with { Brief = PlanRules.Brief(id, task), Open = () => Open(root, id, before) });
+        var style = Options.Has(arguments, Scenarios) ? PlanStyle.Scenarios : PlanStyle.Sentences;
+        var progress = AgentLoop.Run(work with { Brief = PlanRules.Brief(id, task, style), Open = () => Open(root, id, before, style) });
         Surroundings.Print("");
         Surroundings.Print($"c-lean plan: {AgentLoop.Ending(progress)}");
         foreach (var line in progress.Done ? Proposal(root, id) : progress.Open.Select(item => $"  open  {item.Name}: {item.Detail}"))
@@ -44,7 +50,7 @@ internal static class PlanCommand
         $"Read the checks in {PlanRules.Checks(id)}: they decide what counts as done. Commit them with the record, then run `c-lean run {id}`.",
     ];
 
-    private static IReadOnlyList<OpenItem> Open(string root, string id, IReadOnlyDictionary<string, string> before)
+    private static IReadOnlyList<OpenItem> Open(string root, string id, IReadOnlyDictionary<string, string> before, PlanStyle style)
     {
         var strayed = RunFiles.Loose(root).Where(file => before.GetValueOrDefault(file.Key, "") != file.Value).Select(file => file.Key)
             .Concat(before.Keys.Except(RunFiles.Loose(root).Keys)).Where(path => !PlanRules.Allowed(id, path)).ToList();
@@ -55,7 +61,7 @@ internal static class PlanCommand
 
         try
         {
-            return Files.Exists(Path.Combine(root, Layout.Record(id))) ? Judge(root, id)
+            return Files.Exists(Path.Combine(root, Layout.Record(id))) ? Judge(root, id, style)
                 : [new OpenItem("change record", $"{Layout.Record(id)} is not there yet.")];
         }
         catch (GateFailure unreadable)
@@ -64,10 +70,10 @@ internal static class PlanCommand
         }
     }
 
-    private static IReadOnlyList<OpenItem> Judge(string root, string id)
+    private static IReadOnlyList<OpenItem> Judge(string root, string id, PlanStyle style)
     {
         var record = ChangeStatus.Existing(root, id);
-        var problems = PlanRules.Problems(id, record);
+        var problems = PlanRules.Problems(id, record, style);
         if (problems.Count > 0)
         {
             return [new OpenItem("change record", string.Join('\n', problems))];
