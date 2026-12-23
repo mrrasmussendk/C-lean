@@ -1,0 +1,27 @@
+# Fixed on 2026-12-23, before the first run. Do not move a problem from one list to the other after looking at its results.
+# Counts are checkpoints. Both lists mix easy, medium and hard problems.
+
+# The first run: is everything wired up, what does a run cost, how long does it take?
+pilot: [file_backup]
+
+# Look at these as often as you like while changing C-Lean.
+tuning:
+  - file_backup           # 4, easy
+  - code_search           # 5, easy
+  - etl_pipeline          # 5, easy
+  - log_query             # 5, medium
+  - pwd_manager           # 5, medium
+  - database_migration    # 5, medium
+  - metric_transform_lang # 5, hard
+  - eve_industry          # 6, hard
+
+# Score these once, with C-Lean frozen. A second look makes them tuning problems.
+held_out:
+  - xjq                        # 5, easy
+  - cfgpipe                    # 6, easy
+  - execution_server           # 6, easy
+  - file_query_tool            # 5, medium
+  - mvvault                    # 6, medium
+  - layered_config_synthesizer # 4, medium
+  - rejector                   # 5, hard
+  - sith                       # 6, hard

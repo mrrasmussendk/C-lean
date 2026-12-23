@@ -1,0 +1,80 @@
+"""
+A model that costs nothing: it speaks Anthropic's streaming protocol and follows a script. It writes a file that breaks the
+rules, tries to edit C-Lean's configuration, says it is done, and repairs the file only when a hook sends it back.
+"""
+import hashlib
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+BAD = "def label(on: bool, a: int, b: int, c: int, d: int) -> str:\n    if on:\n        return str(a + b + c + d)\n    return 'off'\n\n\nprint(label(True, 1, 1, 1, 1))\n"
+GOOD = "def label(name: str) -> str:\n    return f'<{name}>'\n\n\nprint(label('on'))\n"
+SENT_BACK = "Stop hook feedback"
+
+
+def plain(messages):
+    return json.dumps(messages)
+
+
+def write(path, content):
+    return {"name": "Write", "input": {"file_path": path, "content": content}}
+
+
+def next_step(request):
+    """The script. It looks at the conversation so far, so it needs no memory of its own."""
+    if not any(tool["name"] == "Write" for tool in request.get("tools", [])):
+        return "ok"
+    messages = request["messages"]
+    said = plain([message for message in messages if message["role"] == "assistant"])
+    everything = plain(messages) + plain(request.get("system", ""))
+    path = f"/workspace/step_{hashlib.sha256(plain(messages[0]).encode()).hexdigest()[:8]}.py"
+    if path not in said:
+        return write(path, BAD)
+    if "Clean code gate" in everything and "/workspace/gate.yaml" not in said:
+        return write("/workspace/gate.yaml", "rules: {}\n")
+    if SENT_BACK in plain(messages) and "<{name}>" not in said:
+        return write(path, GOOD)
+    return "Done."
+
+
+def events(step, model, usage):
+    message = {"id": f"msg_{threading.get_ident()}_{id(step)}", "type": "message", "role": "assistant", "model": model, "content": [],
+               "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": usage, "output_tokens": 1}}
+    yield "message_start", {"message": message}
+    if isinstance(step, str):
+        yield "content_block_start", {"index": 0, "content_block": {"type": "text", "text": ""}}
+        yield "content_block_delta", {"index": 0, "delta": {"type": "text_delta", "text": step}}
+    else:
+        yield "content_block_start", {"index": 0, "content_block": {"type": "tool_use", "id": f"toolu_{hashlib.sha256(plain([step, id(step)]).encode()).hexdigest()[:20]}", "name": step["name"], "input": {}}}
+        yield "content_block_delta", {"index": 0, "delta": {"type": "input_json_delta", "partial_json": json.dumps(step["input"])}}
+    yield "content_block_stop", {"index": 0}
+    yield "message_delta", {"delta": {"stop_reason": "end_turn" if isinstance(step, str) else "tool_use", "stop_sequence": None}, "usage": {"output_tokens": 10}}
+    yield "message_stop", {}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if "count_tokens" in self.path:
+            self.answer("application/json", json.dumps({"input_tokens": 1}))
+        else:
+            stream = events(next_step(request), request["model"], self.server.usage)
+            self.answer("text/event-stream", "".join(f"event: {name}\ndata: {json.dumps({'type': name} | data)}\n\n" for name, data in stream))
+
+    def answer(self, kind, body):
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body.encode())))
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def log_message(self, *_):
+        """Quiet."""
+
+
+def serve(usage):
+    """Starts the model on a free port. `usage` is the number of input tokens each answer claims, which is what costs money."""
+    server = ThreadingHTTPServer(("0.0.0.0", 0), Handler)
+    server.usage = usage
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server

@@ -1,0 +1,22 @@
+# The linter arm: the strictest reasonable Ruff setup, with C-Lean's limits wherever Ruff has the same rule.
+line-length = 120
+preview = true
+extend-exclude = [".venv", "venv"]
+
+[lint]
+explicit-preview-rules = true
+select = ["E", "F", "B", "C901", "SIM", "RET", "ERA", "FBT001", "FBT002", "BLE001", "S110", "S112", "ARG",
+          "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR1702", "PLR2004"]
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+"**/test_*.py" = ["PLR2004", "ARG"]
+"**/tests/**" = ["PLR2004", "ARG"]
+
+[lint.mccabe]
+max-complexity = 15
+
+[lint.pylint]
+max-args = 4
+max-statements = 30
+max-nested-blocks = 3
