@@ -77,6 +77,7 @@ internal static class InterchangeText
         return new Finding(Json.Text(result, "ruleId"), Severities.Named(Json.Text(result, "level")), new Location(file, line), message)
         {
             Fingerprint = Json.Text(Json.Object(result, "partialFingerprints"), "gate/v1"),
+            Unfinished = Json.Flag(Json.Object(result, "properties"), "unfinished"),
         };
     }
 

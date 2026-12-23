@@ -29,6 +29,10 @@ pass-through. Corpus case: `FR02/e3-effect-wrapper`.
   intended to be code. Counterexamples belong in the neutral corpus.
 - **GR01 — resolved for untyped receivers.** The Python rule reports both unresolved
   and untyped targets. Imported external symbols are distinct from unresolved calls.
+- **GR01 while a change is being made — resolved.** An agent often writes a call one edit
+  before the function it names. The hook after an edit held it up for that, so it now
+  leaves such a finding to the finish check. The definition also says to annotate every
+  parameter: an agent that read the old one annotated only after it was sent back.
 - **AR02 — language-specific syntax.** C# has the try-parse exception; Python and
   TypeScript use optional/result values instead.
 - **Graph — representation detail.** Packages may use different symbol nodes for

@@ -269,6 +269,8 @@ hooks:
   `AGENTS.md` always holds everything.
 - **Hooks run native rules only.** Repository rules, contracts, fitness functions and tests
   wait for the full check.
+- **A call to something that does not exist yet waits for the finish check.** The function may
+  be the agent's next edit. `c-lean check --file` does report it.
 - **Hooks fail open.** If the gate itself fails inside a hook, the agent is not held up.
   CI is the gate.
 

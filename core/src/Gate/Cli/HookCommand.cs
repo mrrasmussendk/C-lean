@@ -46,7 +46,7 @@ internal static class HookCommand
             return C6Hardening.Passed;
         }
 
-        var examined = FileCheck.Check(hook.Directory, hook.File, Caller.Of(hook));
+        var examined = FileCheck.AfterEdit(hook.Directory, hook.File, Caller.Of(hook));
         return examined.ExitCode == C6Hardening.Passed ? C6Hardening.Passed
             : Tell([AfterEdit, .. FileCheck.Lines(hook.Directory, examined, Files.Relative(hook.Directory, hook.File))]);
     }

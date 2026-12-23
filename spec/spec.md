@@ -186,7 +186,7 @@ These are the brakes on the size rules. FR03 is measured per change, because abs
 
 | ID | Rule | Default | Severity | Basis |
 | --- | --- | --- | --- | --- |
-| GR01 | A call whose target cannot be resolved is a blocking finding, not a missing edge | on | block | design; Python only |
+| GR01 | Every call target must resolve: annotate every parameter, and define or import what you call | on | block | design; Python only |
 
 ### Joint interpretation
 

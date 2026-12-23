@@ -56,11 +56,23 @@ internal static class FileCheck
         return examined.ExitCode;
     }
 
-    /// <summary>The check that follows one edit. It also counts how many edits each finding has survived.</summary>
+    /// <summary>The check of one file. It also counts how many edits each finding has survived.</summary>
     public static Examined Check(string root, string path, RunContext context)
     {
         var file = Files.Relative(root, path);
+        return Counted(root, file, context, Examine(root, [file]));
+    }
+
+    /// <summary>The check that follows one edit. An agent in the middle of a change is not told what its next edit may settle; the finish check tells it.</summary>
+    public static Examined AfterEdit(string root, string path, RunContext context)
+    {
+        var file = Files.Relative(root, path);
         var examined = Examine(root, [file]);
+        return Counted(root, file, context, examined with { Findings = examined.Findings.Where(finding => !finding.Unfinished).ToList() });
+    }
+
+    private static Examined Counted(string root, string file, RunContext context, Examined examined)
+    {
         if (!examined.Judged)
         {
             return examined;

@@ -33,4 +33,4 @@ rules:
   HD01: {owner: native, severity: block, definition: "An inline suppression must name the rule ID, a reason, an expiry date and an approver"}
   HD02: {owner: core, severity: block, definition: "A change by the implementer must not touch a protected path"}
   HD03: {owner: core, severity: block, definition: "A change must not modify or delete existing tests unless its change record declares it"}
-  GR01: {owner: native, severity: block, definition: "A call whose target cannot be resolved is a blocking finding, not a missing edge", languages: [python]}
+  GR01: {owner: native, severity: block, definition: "Every call target must resolve: annotate every parameter, and define or import what you call", languages: [python]}

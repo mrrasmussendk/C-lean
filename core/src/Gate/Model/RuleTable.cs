@@ -40,7 +40,7 @@ internal static class RuleTable
         Block("HD01", "An inline suppression must name the rule ID, a reason, an expiry date and an approver", "on", "Use `gate:allow <RULE-ID> reason=\"...\" expires=<YYYY-MM-DD> approver=<name>`, or fix the finding."),
         Block("HD02", "A change by the implementer must not touch a protected path", "on", "Revert the edit. If the task cannot be done without it, run `c-lean conflict`."),
         Block("HD03", "A change must not modify or delete existing tests unless its change record declares it", "on", "Restore the test, or have the change record declare it before implementation."),
-        Block("GR01", "A call whose target cannot be resolved is a blocking finding, not a missing edge", "on", "Annotate the receiver's type so the call resolves."),
+        Block("GR01", "Every call target must resolve: annotate every parameter, and define or import what you call", "on", "Annotate the parameter the call is made on, or define or import the function it names."),
     ];
 
     private static RuleEntry Block(string id, string definition, string limit, string guidance) =>

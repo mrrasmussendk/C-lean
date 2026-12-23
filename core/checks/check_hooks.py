@@ -92,6 +92,18 @@ class HookChecks(unittest.TestCase):
         event["tool_input"]["file_path"] = str(self.root / "app.py")
         self.gate("hook", event=event)
 
+    def test_a_missing_function_is_left_to_the_finish_check(self):
+        self.gate("init")
+        self.commit("Base")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        event = {"cwd": str(self.root), "tool_input": {"file_path": str(self.root / "app.py")}}
+        self.write("app.py", "def total(a: int) -> int:\n    return later(a) + 1\n")
+        self.assertNotIn("GR01", self.gate("hook", event=event))
+        self.assertIn("GR01 app.py:2", self.gate("check", "--file", "app.py", expected=1))
+        self.assertIn("GR01 app.py:2", self.stop(expected=2))
+        self.write("app.py", "def total(a) -> int:\n    return a.sum()\n")
+        self.assertIn("GR01 app.py:2", self.gate("hook", expected=2, event=event))
+
     def test_finishing_checks_files_however_they_were_written(self):
         self.gate("init")
         self.commit("Base")

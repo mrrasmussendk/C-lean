@@ -82,6 +82,10 @@ One run; `tool.driver.name` is `gate-<language>`. Per result:
   a symbol, else `<ID>|<file>|<sha256 of the trimmed source line>`.
 - A finding silenced by a valid suppression is still written, with
   `suppressions: [{"kind": "inSource"}]`.
+- `properties: {"unfinished": true}`, optional: the next edit may well settle the finding,
+  such as a call to a function that is still to be written. The hook that runs after an
+  edit leaves it out. Every other check reports it. The Python package sets it on a GR01
+  finding whose target names nothing; not on one that lacks an annotation.
 
 **Finding line.** A finding on a function or type is on the line of its name (for an
 anonymous function, the line it starts on). A finding on a parameter is on the
