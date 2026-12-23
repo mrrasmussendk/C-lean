@@ -1,0 +1,57 @@
+# The C-Lean benchmark
+
+Does C-Lean make a coding agent's work better, compared with cheaper ways to ask for the same? It runs Claude Code on
+[SlopCodeBench](https://github.com/SprocketLab/slop-code-bench), where an agent keeps extending its own program, in four arms:
+
+| Arm | Around Claude Code |
+| --- | --- |
+| `bare` | Nothing |
+| `prompt` | C-Lean's rules as text in `CLAUDE.md` |
+| `linter` | Ruff after each edit and at the finish, with C-Lean's limits where Ruff has the rule |
+| `c-lean` | C-Lean's hooks and rules |
+
+Everything else is the same: model, image, prompt, git repository and money per run.
+
+## Run it
+
+Needs [uv](https://docs.astral.sh/uv/), Docker with 8 GB of memory and 20 GB of disk, and an Anthropic API key for the third step only.
+
+```sh
+bench/bench setup      # 5 to 15 minutes the first time
+bench/bench selftest   # the real Claude Code, a scripted model, no cost
+read -s ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+bench/bench run        # one problem, four arms, at most $20
+unset ANTHROPIC_API_KEY
+bench/bench score      # hidden tests, quality metrics and the report
+```
+
+If it stops for any reason, such as an expired key, run the same `run` command again. Finished checkpoints are kept.
+`bench/bench run --help` lists the options for more problems, repeats, another model or another cap.
+
+Results are in `bench/results/<name>`, which git ignores: the transcripts contain SlopCodeBench's problems, and publishing
+those spoils them.
+
+## Money
+
+- `--cap` is the most a result directory may ever cost. Each run may use an equal share of it.
+- Claude Code enforces its limit between answers, so a run can go over by the cost of one answer.
+- A call that dies without reporting its cost counts with its whole limit.
+- A run whose money runs out is reported as cut, and its problem is not compared.
+- Set a spend limit on the key's workspace in the Claude Console as well.
+
+## What a result means
+
+- Fewer than five problems say nothing about which arm is better. The pilot is for cost and wiring.
+- Tune C-Lean on the `tuning` problems only. Score `held_out` once, with C-Lean frozen. Both lists in
+  [problems.yaml](problems.yaml) were fixed before the first run.
+- SlopCodeBench scores the code. C-Lean's own findings are never the score.
+
+## What it does not measure
+
+- C-Lean's component, effect and structure rules: the problems have no architecture to enforce.
+- The full `c-lean check`: change records, test admission and mutation testing. The `c-lean` arm's instructions leave them
+  out, and its hooks do not run them.
+- Languages other than Python, and agents other than Claude Code.
+
+Python files that a problem ships and that do not parse go into `.c-leanignore`. One such file would otherwise make
+C-Lean's adapter fail for the whole project. The report counts hooks that fail, because a failed hook looks like a passed one.

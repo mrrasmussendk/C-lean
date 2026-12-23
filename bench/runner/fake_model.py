@@ -58,14 +58,17 @@ def events(step, model, usage):
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if "count_tokens" in self.path:
+        self.server.answered += 1
+        if self.server.answered > self.server.key_lasts:
+            self.answer("application/json", json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}), 401)
+        elif "count_tokens" in self.path:
             self.answer("application/json", json.dumps({"input_tokens": 1}))
         else:
             stream = events(next_step(request), request["model"], self.server.usage)
             self.answer("text/event-stream", "".join(f"event: {name}\ndata: {json.dumps({'type': name} | data)}\n\n" for name, data in stream))
 
-    def answer(self, kind, body):
-        self.send_response(200)
+    def answer(self, kind, body, status=200):
+        self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body.encode())))
         self.end_headers()
@@ -75,9 +78,9 @@ class Handler(BaseHTTPRequestHandler):
         """Quiet."""
 
 
-def serve(usage):
-    """Starts the model on a free port. `usage` is the number of input tokens each answer claims, which is what costs money."""
+def serve(usage, key_lasts=float("inf")):
+    """Starts the model on a free port. `usage` is the number of input tokens each answer claims, which is what costs money; the key expires after `key_lasts` answers."""
     server = ThreadingHTTPServer(("0.0.0.0", 0), Handler)
-    server.usage = usage
+    server.usage, server.key_lasts, server.answered = usage, key_lasts, 0
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
