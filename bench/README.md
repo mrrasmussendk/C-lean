@@ -45,6 +45,8 @@ those spoils them.
 - Tune C-Lean on the `tuning` problems only. Score `held_out` once, with C-Lean frozen. Both lists in
   [problems.yaml](problems.yaml) were fixed before the first run.
 - SlopCodeBench scores the code. C-Lean's own findings are never the score.
+- Some hidden tests expect things that a problem's text does not say, and then every arm fails them. `own failures` leaves out the
+  failures that all arms share on a problem. The test scores still count them, so they compare with other SlopCodeBench results.
 
 ## What it does not measure
 
