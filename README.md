@@ -112,7 +112,8 @@ still requires approval. Run `c-lean instructions` after switching modes.
 See the [workflow](docs/workflow.md) for protected paths, test commands and hooks.
 
 `c-lean init` also installs [agent hooks](docs/workflow.md#agent-hooks). Claude Code and
-OpenCode get findings after each edit; Claude Code is also checked when it finishes.
+OpenCode are refused edits of protected files and get findings after each edit; Claude Code
+is also sent back while findings are left when it finishes.
 Hooks are feedback, and CI remains the gate. Already using C-Lean?
 [Update your repository](docs/installation.md#update-a-repository-to-050).
 
@@ -130,6 +131,7 @@ of the exact pull request commit before the full gate runs.
 | How does this command work? | `c-lean check --help` | Usage, options and defaults |
 | What is wrong with this edited file? | `c-lean check --file <path>` | Native rules for one file |
 | Can this change merge? | `c-lean check --base origin/main` | All stages and hardening |
+| How does a script read the result? | `c-lean check --json` | One JSON object with findings and fixes |
 | Which rule applies? | `c-lean rules`, `c-lean explain <ID>` | Current policy and guidance |
 | What are my metrics now? | `c-lean fitness` | Enabled fitness functions; fixed limits |
 | Why did one stage fail? | `c-lean check --stage fitness` | Selected stage; ratchets use the base |

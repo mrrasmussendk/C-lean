@@ -127,6 +127,17 @@ predates the updater, run the current installer once with `GATE_VERSION=latest`,
 your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes the updater.
 `GATE_HOME/current` records the active release directory.
 
+### Update a repository for the newer hooks
+
+After an update to a release later than 0.5.0:
+
+1. Run `c-lean init`. It adds the `PreToolUse` and `SessionStart` hooks to
+   `.claude/settings.json` and refreshes the generated instructions.
+2. For OpenCode, delete `.opencode/plugins/c-lean.js` before that, so `init` writes the
+   new plugin. An existing file is kept.
+3. Expect a finishing agent to be sent back up to five times instead of once. Set
+   `hooks.finish_attempts` in `gate.yaml` to change it; see [agent hooks](workflow.md#agent-hooks).
+
 ### Update a repository to 0.5.0
 
 `c-lean update` replaces the tool, not the files in your repositories. In each

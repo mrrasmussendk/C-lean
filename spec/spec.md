@@ -313,8 +313,8 @@ The judge is advisory in this version. The contract exists so its verdicts are r
 
 - **Protected paths:** `gate.yaml`, `architecture.yaml`, existing `changes/<id>.yaml` files (the implementer may create the current record), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions, linter severity settings, and the agents' own instruction and hook files. The core compares the change's paths against the list and blocks on a match from the implementer identity: the author of a commit or anyone in its `Co-authored-by` trailers.
 - **Suppressions:** the only accepted form is HD01. Compiler-level and linter-level disable switches are violations.
-- **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
-- **Hooks:** agent hooks check each edit and, in Claude Code, all changed files when the agent finishes. They give fast feedback only. CI is the gate, because hooks can fail open.
+- **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. With `--rule` and `--file` it names one finding, and the hooks excuse that finding only. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
+- **Hooks:** agent hooks refuse an edit of a protected path, check each edit and, in Claude Code, all changed files when the agent finishes. The finish check holds the agent up a bounded number of times. They give fast feedback only. CI is the gate, because hooks can fail open.
 - **Single-responsibility report:** from the change records, the core counts distinct reasons and actors per component over a trailing window. It is a report only; nothing validates it against defects yet.
 
 ## Interchange formats
@@ -363,7 +363,7 @@ The CLI is `c-lean`; `install.sh` installs the core and available native package
 | `c-lean contracts test` | Runs shared API examples against every implementation |
 | `c-lean tests prune` | Prints tests to review from the latest nightly kill matrix |
 | `c-lean judge mint` | Mints verdicts for unjudged hashes. CI only |
-| `c-lean conflict "<text>"` | Files a conflict record and exits with code 3 |
+| `c-lean conflict "<text>" [--rule <ID> --file <path>]` | Files a conflict record and exits with code 3 |
 | `c-lean explain <rule ID>` | Prints the rule's definition, default and fix guidance |
 | `c-lean rules` | Prints every rule with its definition and the limit and severity this repository has set |
 | `c-lean rule new <ID>` | Writes `.gate/rules/<ID>.yaml`, a rule of the repository that is complete and switched off |

@@ -220,29 +220,53 @@ The agent should meet the rules before and while it writes, not at merge.
 - **Feedback while it works.** `c-lean init` installs [agent hooks](#agent-hooks) that hand
   findings straight back to the agent.
 - **A limit on thrashing.** A finding that is still there after three edits of the file
-  comes back with the instruction to stop and run `c-lean conflict`.
-- **Measurement.** Every check appends a line to `.gate/log/checks.jsonl`. `c-lean stats`
-  prints the number and duration of full and per-file checks, which rules stopped the
+  comes back with the `c-lean conflict` command for that rule and file.
+- **Measurement.** Every check appends a line to `.gate/log/checks.jsonl`, with the
+  session, attempt, agent, model and C-Lean version. A runner can name them in
+  `GATE_SESSION`, `GATE_ATTEMPT`, `GATE_AGENT` and `GATE_MODEL`. `c-lean stats`
+  prints the number and duration of full, per-file and finish checks, which rules stopped the
   most checks, and per branch how many edits were stopped. A rule that costs more
   iterations than it is worth goes back to report level in `gate.yaml`.
 
 ### Agent hooks
 
-| When | Files checked | Claude Code | OpenCode |
+| When | What happens | Claude Code | OpenCode |
 | --- | --- | --- | --- |
-| After an edit with the agent's edit tool | The edited file | Yes | Yes |
-| When the agent finishes | Every file that differs from the default branch on `origin`, committed or not | Yes | No |
+| Before an edit with the agent's edit tool | An edit of a `protected` path is refused | Yes | Yes |
+| After that edit | The edited file is checked | Yes | Yes |
+| When the agent finishes | Every file that differs from the default branch on `origin`, committed or not, is checked | Yes | No |
+| Before a read or edit, and after a compaction | With `guidance: scoped`, the agent is told what concerns the file | Yes | No |
 
 Both run `c-lean hook`, installed in `.claude/settings.json` and
 `.opencode/plugins/c-lean.js`. `init` adds the hooks to an existing `settings.json` and
 keeps the rest. If it cannot merge the file, for example because it contains comments, it
 leaves the file alone and prints the hooks to add.
 
-- **Files written through the shell** are not seen by the edit check. The finish check
-  covers them. Until then, or in OpenCode, run `c-lean check --file <path>`.
-- **The finish check holds the agent up once.** The next time it stops, it may, even with
-  findings left. It is not held up when the change files a conflict. Without a known
-  branch on `origin`, only files that differ from `HEAD` are checked.
+```yaml
+hooks:
+  finish_attempts: 5   # 0 never holds the agent up
+  guidance: full       # or scoped
+```
+
+- **Files written through the shell** are not seen by the edit checks. The finish check
+  covers their findings, and `HD02` in CI covers protected paths. In OpenCode, run
+  `c-lean check --file <path>`.
+- **The agent may write its own change record**, one the default branch does not have.
+  Every other protected path is refused, also when you asked for the edit: make it yourself.
+- **The finish check holds the agent up** until no finding stops it. It lets go after
+  `finish_attempts` tries, or when the same findings have come back twice running, and
+  Claude Code then shows you how many are left. Without a known branch on `origin`, only
+  files that differ from `HEAD` are checked. Claude Code has a cap of its own: eight
+  continuations in a row without a tool call.
+- **A conflict excuses one rule in one file.** After
+  `c-lean conflict "<why>" --rule SZ04 --file src/handler.py` the hooks report that finding
+  without stopping on it, and keep enforcing the rest. A conflict without `--rule` and
+  `--file` is about the whole task and excuses nothing in the hooks. Either kind makes the
+  full check exit 3, so the change still waits for a human.
+- **Scoped guidance is an experiment.** `CLAUDE.md` then keeps the workflow and the rules
+  but not the components. The hook gives the component, its edges and the change record
+  when the agent first opens a file there. Run `c-lean instructions` after switching.
+  `AGENTS.md` always holds everything.
 - **Hooks run native rules only.** Repository rules, contracts, fitness functions and tests
   wait for the full check.
 - **Hooks fail open.** If the gate itself fails inside a hook, the agent is not held up.
