@@ -64,7 +64,7 @@ class Ledger:
 
 
 def refused():
-    """What Claude Code prints when its budget is used up, for when there is nothing left to start it with."""
+    """What Claude Code prints when its budget is used up. SlopCodeBench needs a result line when Claude Code is not started at all."""
     return {"type": "result", "subtype": "error_max_budget_usd", "is_error": True, "total_cost_usd": 0,
             "usage": {"input_tokens": 0, "output_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}
 
@@ -105,6 +105,12 @@ def main(arguments):
     start_repository(root)
     layers.INSTALL[arm](root)
     commit_start(root)
+    problem = layers.broken(arm, root)
+    if problem:
+        layers.remove(root)
+        print(json.dumps(refused()), flush=True)
+        ledger.write(call, 0, outcome="layer_broken", message=f"the {arm} hook misses a file that breaks its rules: {problem}")
+        return 1
     code, answered, result = run_claude(arguments, left, root)
     report = {"type": "c_lean_bench", "arm": arm, "checks": layers.checks(root), "conflicts": layers.conflicts(root)}
     layers.remove(root)

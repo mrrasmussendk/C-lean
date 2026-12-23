@@ -90,6 +90,29 @@ def install_c_lean(root):
 INSTALL = {"bare": install_bare, "prompt": install_prompt, "linter": install_linter, "c-lean": install_c_lean}
 
 
+HOOK = {"linter": "/opt/bench/bin/bench-linter", "c-lean": C_LEAN}
+PROBE = "bench_probe.py"
+BAD = "def label(on: bool, a: int, b: int, c: int, d: int) -> str:\n    if on:\n        return str(a + b + c + d)\n    return 'off'\n"
+CAUGHT = 2
+
+
+def broken(arm, root):
+    """Why the arm's hook does not catch a file that breaks its rules, or empty. Hooks fail open, so a broken layer looks like a quiet one."""
+    if arm not in HOOK:
+        return ""
+    path = root / PROBE
+    path.write_text(BAD)
+    results = [subprocess.run([HOOK[arm], *(["hook"] if arm == "c-lean" else [])], cwd=root, capture_output=True, text=True, check=False,
+                              input=json.dumps({"hook_event_name": name, "cwd": str(root), "session_id": "probe", "tool_name": "Write",
+                                                "tool_input": {"file_path": str(path)}})) for name in ("PostToolUse", "Stop")]
+    path.unlink()
+    for trace in (".gate/log", ".gate/edit"):
+        shutil.rmtree(root / trace, ignore_errors=True)
+    for trace in (".claude/linter.jsonl", ".claude/finish.json"):
+        (root / trace).unlink(missing_ok=True)
+    return "\n".join(result.stderr[-300:] or "it found nothing" for result in results if result.returncode != CAUGHT)
+
+
 def remove(root):
     """Takes the layer out again, so that every arm hands in only what the agent wrote."""
     for name in FILES:

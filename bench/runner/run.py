@@ -70,10 +70,10 @@ def main(planned, base_url=None):
     waiting = [run for run in plan.runs() if run not in state.read()]
     print(f"{len(waiting)} of {len(plan.runs())} runs to go. Spent ${ledger.spent():.2f} of ${cap:.2f}. C-Lean {plan.c_lean}, {plan.model}.", flush=True)
     for position, run in enumerate(waiting):
-        # What earlier runs left over is shared by the runs that are left.
-        share = (cap - ledger.spent()) / (len(waiting) - position)
+        # The same limit for every run, whatever the earlier ones left over: an arm must not win because it came last.
+        share = min(cap / len(plan.runs()), cap - ledger.spent())
         if share < SMALLEST:
-            raise BenchError(f"${cap - ledger.spent():.2f} of the cap is left, too little for {len(waiting) - position} runs. Raise it with --cap to go on.")
+            raise BenchError(f"${cap - ledger.spent():.2f} of the cap is left for {len(waiting) - position} runs. Raise it with --cap to go on.")
         started = time.monotonic()
         print(f"[{position + 1}/{len(waiting)}] {run}, at most ${share:.2f}", flush=True)
         launch = ledger.allow(run, share)

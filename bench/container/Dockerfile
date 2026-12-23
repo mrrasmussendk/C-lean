@@ -18,7 +18,8 @@ COPY packages/python /opt/bench/c-lean/packages/python
 COPY spec /opt/bench/c-lean/spec
 COPY bench/container/*.py bench/container/ruff.toml bench/container/architecture.yaml /opt/bench/
 RUN mkdir -p /opt/bench/c-lean/packages/python/.venv/bin \
- && ln -s /opt/bench/python/bin/python /opt/bench/c-lean/packages/python/.venv/bin/python3 \
+ && printf '#!/bin/sh\nexec /opt/bench/python/bin/python "$@"\n' > /opt/bench/c-lean/packages/python/.venv/bin/python3 \
+ && chmod a+x /opt/bench/c-lean/packages/python/.venv/bin/python3 \
  && printf '#!/bin/sh\nexec /opt/bench/c-lean/core/bin/gate "$@"\n' > /opt/bench/bin/c-lean \
  && printf '#!/bin/sh\nexec /opt/bench/python/bin/python /opt/bench/agent.py "$@"\n' > /opt/bench/bin/bench-agent \
  && printf '#!/bin/sh\nexec /opt/bench/python/bin/python /opt/bench/linter_hook.py\n' > /opt/bench/bin/bench-linter \

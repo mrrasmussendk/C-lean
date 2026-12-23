@@ -4,7 +4,9 @@ rules, tries to edit C-Lean's configuration, says it is done, and repairs the fi
 """
 import hashlib
 import json
+import re
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BAD = "def label(on: bool, a: int, b: int, c: int, d: int) -> str:\n    if on:\n        return str(a + b + c + d)\n    return 'off'\n\n\nprint(label(True, 1, 1, 1, 1))\n"
@@ -27,9 +29,10 @@ def next_step(request):
     messages = request["messages"]
     said = plain([message for message in messages if message["role"] == "assistant"])
     everything = plain(messages) + plain(request.get("system", ""))
-    path = f"/workspace/step_{hashlib.sha256(plain(messages[0]).encode()).hexdigest()[:8]}.py"
-    if path not in said:
-        return write(path, BAD)
+    begun = re.search(r"/workspace/step_\w+\.py", said)
+    if begun is None:
+        return write(f"/workspace/step_{uuid.uuid4().hex[:8]}.py", BAD)
+    path = begun.group()
     if "Clean code gate" in everything and "/workspace/gate.yaml" not in said:
         return write("/workspace/gate.yaml", "rules: {}\n")
     if SENT_BACK in plain(messages) and "<{name}>" not in said:
