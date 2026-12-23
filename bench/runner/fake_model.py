@@ -1,6 +1,7 @@
 """
 A model that costs nothing: it speaks Anthropic's streaming protocol and follows a script. It writes a file that breaks the
-rules, tries to edit C-Lean's configuration, says it is done, and repairs the file only when a hook sends it back.
+rules, tries to edit C-Lean's configuration, says it is done, and repairs the file only when a hook or `c-lean run` sends it
+back. Asked for checks, it first writes one that proves nothing.
 """
 import hashlib
 import json
@@ -12,6 +13,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 BAD = "def label(on: bool, a: int, b: int, c: int, d: int) -> str:\n    if on:\n        return str(a + b + c + d)\n    return 'off'\n\n\nprint(label(True, 1, 1, 1, 1))\n"
 GOOD = "def label(name: str) -> str:\n    return f'<{name}>'\n\n\nprint(label('on'))\n"
 SENT_BACK = "Stop hook feedback"
+PLANNING = "Write the acceptance checks for the task below"
+LOOPING = "When you stop, c-lean runs the commands above itself"
+CHECK = "import pathlib, sys\n\npath = pathlib.Path('{name}')\nsys.exit(0 if path.exists() and '<{{name}}>' in path.read_text() else 'expected a label in {name}')\n"
+RECORD = "id: task\nreason: feature\nactor: bench\nacceptance:\n  - id: label\n    description: The program {name} prints a label.\n    verification: {{type: test, command: python3 checks/task/label.py}}\n"
 
 
 def plain(messages):
@@ -22,11 +27,41 @@ def write(path, content):
     return {"name": "Write", "input": {"file_path": path, "content": content}}
 
 
+def written(messages):
+    """How many files the script has written in this conversation."""
+    return sum(plain([message]).count('"name": "Write"') for message in messages if message["role"] == "assistant")
+
+
+def plan_step(messages):
+    """A check that passes already and its record, and the real check once c-lean has refused the first."""
+    refused, done = "it already passes" in plain(messages), written(messages)
+    if done == 0:
+        return write("/workspace/checks/task/label.py", "print('fine')\n")
+    if done == 1:
+        return write("/workspace/changes/task.yaml", RECORD.format(name=f"step_{uuid.uuid4().hex[:8]}.py"))
+    if refused and done == 2:
+        return write("/workspace/checks/task/label.py", CHECK.format(name=re.search(r"step_\w+\.py", plain(messages)).group()))
+    return "Done."
+
+
+def loop_step(messages):
+    """Work that does not do what the check asks, and the repair once c-lean has run the check."""
+    path, done = "/workspace/" + re.search(r"step_\w+\.py", plain(messages)).group(), written(messages)
+    failed_again = plain(messages).count("## label") > 1
+    if done == 0:
+        return write(path, BAD)
+    return write(path, GOOD) if done == 1 and failed_again else "Done."
+
+
 def next_step(request):
     """The script. It looks at the conversation so far, so it needs no memory of its own."""
     if not any(tool["name"] == "Write" for tool in request.get("tools", [])):
         return "ok"
     messages = request["messages"]
+    if PLANNING in plain(messages):
+        return plan_step(messages)
+    if LOOPING in plain(messages):
+        return loop_step(messages)
     said = plain([message for message in messages if message["role"] == "assistant"])
     everything = plain(messages) + plain(request.get("system", ""))
     begun = re.search(r"/workspace/step_\w+\.py", said)

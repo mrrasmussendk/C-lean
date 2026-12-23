@@ -1,4 +1,4 @@
-"""bench/bench: run C-Lean against a bare Claude Code, a prompt and a linter on SlopCodeBench."""
+"""bench/bench: run C-Lean, as hooks and as a loop, against a bare Claude Code, a prompt and a linter on SlopCodeBench."""
 import argparse
 import os
 import sys
@@ -6,7 +6,7 @@ import sys
 from . import audit, plan, report, run, selftest, setup
 from .errors import BenchError
 
-ARMS = ("bare", "prompt", "linter", "c-lean")
+ARMS = ("bare", "prompt", "linter", "c-lean", "c-lean-run")
 
 
 def parser():
@@ -18,7 +18,7 @@ def parser():
     start.add_argument("--problems", choices=("pilot", "tuning", "held_out"), default="pilot", help="A list in bench/problems.yaml (default: pilot).")
     start.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
     start.add_argument("--repeats", type=int, default=1, help="Runs per arm and problem (default: 1).")
-    start.add_argument("--cap", type=float, default=20.0, metavar="USD", help="Most to spend in this result directory, ever (default: 20).")
+    start.add_argument("--cap", type=float, default=25.0, metavar="USD", help="Most to spend in this result directory, ever (default: 25).")
     start.add_argument("--model", default="anthropic/sonnet-5", help="A model SlopCodeBench knows (default: anthropic/sonnet-5).")
     start.add_argument("--thinking", choices=("none", "low", "medium", "high"), default="medium")
     start.add_argument("--name", help="Result directory under bench/results (default: the problem list).")

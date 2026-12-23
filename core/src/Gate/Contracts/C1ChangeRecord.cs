@@ -74,9 +74,13 @@ internal static class C1ChangeRecord
     public static bool Approved(Config config, ChangeRecord record) =>
         record.Approval is { } approval && !config.Implementers.Contains(approval.Approver) && approval.Digest == Digest(record);
 
+    /// <summary>What is missing from the record itself, whoever approves it.</summary>
+    public static IReadOnlyList<string> Lacks(ChangeRecord record) =>
+        Problems(record).Select(problem => problem.Message).ToList();
+
     /// <summary>What a record still lacks before an agent may start on it.</summary>
     public static IReadOnlyList<string> Unready(Config config, ChangeRecord record) =>
-        [.. Problems(record).Select(problem => problem.Message),
+        [.. Lacks(record),
             .. config.RequireHumanApproval && !Approved(config, record) ? new[] { $"It is {Status(config, record)}." } : []];
 
     /// <summary>Where a record stands, in words, for the list a human reads before approving.</summary>

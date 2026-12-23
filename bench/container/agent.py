@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import layers
+import loop
 
 LEDGER = Path("/bench-ledger")
 CENT = 0.01
@@ -56,6 +57,14 @@ class Ledger:
                 calls[entry["call"]] = entry["usd"]
         return self.launch["usd"] - sum(calls.values())
 
+    def allowance(self):
+        """An equal share of what is left for each checkpoint that is still to come, this one included. Call it once per checkpoint."""
+        begun = self.path.with_name("checkpoints.jsonl")
+        with begun.open("a") as checkpoints:
+            checkpoints.write(json.dumps({"launch": self.launch["id"]}) + "\n")
+        started = sum(1 for line in begun.read_text().splitlines() if json.loads(line)["launch"] == self.launch["id"])
+        return self.left() / max(self.launch["checkpoints"] - started + 1, 1)
+
     def write(self, call, usd, **details):
         with self.path.open("a") as ledger:
             ledger.write(json.dumps({"launch": self.launch["id"], "call": call, "usd": usd, **details}) + "\n")
@@ -92,6 +101,16 @@ def closing(answered, result):
     return {"usd": result["total_cost_usd"], "outcome": outcome, "message": str(result.get("result", ""))[:300] if failed else ""}
 
 
+def run_loop(arguments, ledger, root):
+    """The c-lean-run arm. Returns what run_claude does after its transcript is printed, and what the loop did."""
+    work = loop.Loop(root, arguments, ledger.allowance(), environment())
+    report = work.work()
+    sys.stdout.write(work.transcript())
+    result = work.result()
+    print(json.dumps(result or refused() | {"subtype": "error_during_execution"}), flush=True)
+    return (0 if result and not result.get("is_error") else 1), report
+
+
 def main(arguments):
     arm, root, ledger = os.environ["BENCH_ARM"], Path.cwd(), Ledger(LEDGER)
     left = ledger.left()
@@ -99,8 +118,10 @@ def main(arguments):
         print(json.dumps(refused()), flush=True)
         ledger.write("refused", 0, outcome="error_max_budget_usd")
         return 1
+    looped = arm == "c-lean-run"
     call = os.urandom(8).hex()
-    ledger.write(call, left, outcome="started")
+    if not looped:
+        ledger.write(call, left, outcome="started")
     os.environ.update(environment())
     start_repository(root)
     layers.INSTALL[arm](root)
@@ -111,10 +132,14 @@ def main(arguments):
         print(json.dumps(refused()), flush=True)
         ledger.write(call, 0, outcome="layer_broken", message=f"the {arm} hook misses a file that breaks its rules: {problem}")
         return 1
-    code, answered, result = run_claude(arguments, left, root)
-    report = {"type": "c_lean_bench", "arm": arm, "checks": layers.checks(root), "conflicts": layers.conflicts(root), "failures": layers.failures(root)}
+    looping = {}
+    if looped:
+        code, looping = run_loop(arguments, ledger, root)
+    else:
+        code, answered, result = run_claude(arguments, left, root)
+    report = {"type": "c_lean_bench", "arm": arm, "checks": layers.checks(root), "conflicts": layers.conflicts(root), "failures": layers.failures(root), "loop": looping}
     layers.remove(root)
-    end = closing(answered, result)
+    end = None if looped else closing(answered, result)
     if end is not None:
         ledger.write(call, **end)
     print(json.dumps(report), flush=True)

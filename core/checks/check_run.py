@@ -1,4 +1,4 @@
-"""`c-lean run`: the loop around a coding agent. The agents are scripts that speak the real ones' output formats (recorded from
+"""`c-lean plan` and `c-lean run`: the loop around a coding agent. The agents are scripts that speak the real ones' output formats (recorded from
 Claude Code 2.1.357, Codex 0.180.0 and OpenCode 1.19.6)."""
 import json
 import os
@@ -72,9 +72,9 @@ class RunChecks(unittest.TestCase):
             self.git("add", ".")
             self.git("commit", "-qm", "Describe the change")
 
-    def go(self, *steps, agent="claude", expected=0, options=()):
+    def go(self, *steps, agent="claude", expected=0, options=(), command=("run", "answer")):
         environment = os.environ | {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "AGENT_LOG": str(self.log), "PLAY": json.dumps(steps or [{}])}
-        result = subprocess.run([GATE, "run", "answer", "--agent", agent, *options], cwd=self.root, env=environment, capture_output=True, text=True, timeout=60)
+        result = subprocess.run([GATE, *command, "--agent", agent, *options], cwd=self.root, env=environment, capture_output=True, text=True, timeout=60)
         self.assertEqual(expected, result.returncode, result.stdout + result.stderr)
         return result.stdout + result.stderr
 
@@ -197,6 +197,53 @@ class RunChecks(unittest.TestCase):
         self.record([ANSWER, "It reads well."])
         self.assertIn("you decide  It reads well.", self.go({"do": "printf 42 > answer.txt"}, options=["--task", "task.md"]))
         self.assertIn("Think about the question first.", self.turns()[0]["prompt"])
+
+    def test_code_rules_do_not_judge_the_checks_themselves(self):
+        self.script(self.root / "checks/answer/magic.py", "import sys\n\n\ndef judge(on: bool) -> int:\n    if on:\n        return 0\n    return 1\n\n\nsys.exit(judge(open('answer.txt').read() == '42'))\n")
+        self.record([ANSWER | {"verification": {"type": "test", "command": "python3 checks/answer/magic.py"}}])
+        self.go({"do": "printf 42 > answer.txt"})
+
+    def plan(self, *steps, expected=0, options=(), task="Give the answer."):
+        (self.root / "task.md").write_text(task)
+        self.git("add", "task.md")
+        self.git("commit", "-qm", "Task", "--allow-empty")
+        return self.go(*steps, command=("plan", "new"), expected=expected, options=["--task", "task.md", *options])
+
+    @staticmethod
+    def proposal(check="[ -e answer.txt ]", acceptance=None, identity="new"):
+        criteria = [{"id": "there", "description": "There is an answer.", "verification": {"type": "test", "command": "sh checks/new/there.sh"}}] if acceptance is None else acceptance
+        record = json.dumps({"id": identity, "reason": "feature", "actor": "Dana", "acceptance": criteria})
+        return f"mkdir -p checks/new changes; echo '{check}' > checks/new/there.sh; echo '{record}' > changes/new.yaml"
+
+    def test_a_plan_is_accepted_when_its_checks_can_prove_something(self):
+        said = self.plan({}, {"do": self.proposal(check="true")}, {"do": self.proposal()})
+        first, second, third = self.turns()
+        self.assertIn("Give the answer.", first["prompt"])
+        self.assertIn("is not there yet", second["prompt"])
+        self.assertIn("there: it already passes", third["prompt"])
+        self.assertIn("There is an answer.", said)
+        self.git("add", ".")
+        self.git("commit", "-qm", "Agree on the checks")
+        self.log.unlink()
+        self.assertIn("now passes  there", self.go({"do": "touch answer.txt; echo true > checks/new/there.sh"}, {"do": "git checkout -q checks"}, command=("run", "new")))
+        self.assertIn("committed already", self.plan(expected=2))
+
+    def test_a_plan_does_not_do_the_work(self):
+        said = self.plan({"do": f"{self.proposal()}; echo >> app.py; touch early.py"}, {"do": "git checkout -q app.py; rm early.py"})
+        self.assertIn("still open: other files", said)
+        self.assertIn("app.py", self.turns()[1]["prompt"])
+        self.assertIn("early.py", self.turns()[1]["prompt"])
+
+    def test_a_plan_that_lacks_something_is_sent_back(self):
+        outside = [{"id": "x", "description": "X", "verification": {"type": "test", "command": "tools/verify 42"}}]
+        cases = {"No acceptance criterion": ["It is good."], "must run a file in checks/new/": outside, "unknown verification type": [outside[0] | {"verification": {"type": "magic"}}]}
+        for reason, acceptance in cases.items():
+            with self.subTest(reason=reason):
+                self.assertIn(reason, self.plan({"do": self.proposal(acceptance=acceptance)}, options=["--rounds", "1"], expected=1))
+        self.assertIn("must be 'new'", self.plan({"do": self.proposal(identity="old")}, options=["--rounds", "1"], expected=1))
+        self.log.unlink()
+        self.assertIn("--task <path> is required", self.plan(task=" ", expected=2))
+        self.assertEqual([], self.turns())
 
     def test_the_exception_for_a_guard_is_part_of_what_is_approved(self):
         subprocess.run([GATE, "change", "approve", "answer"], cwd=self.root, check=True, capture_output=True, timeout=10)

@@ -98,6 +98,7 @@ passed every rule; reading it showed four things the rules got wrong or missed.
   not yet right code. `c-lean run` starts Claude Code, Codex or OpenCode from outside, requires
   each acceptance check to fail before the work, and runs the checks itself after every round.
   `before: pass` marks a check that guards existing behaviour and is covered by the approval digest.
+  `c-lean plan` has an agent write the record and its checks from a task first, under the same rules.
 
 ## Evidence-backed extension policies
 

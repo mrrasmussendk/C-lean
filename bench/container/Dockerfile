@@ -10,7 +10,7 @@ RUN dotnet publish core/src/Gate -c Release --self-contained -p:PublishSingleFil
 FROM ${BASE}
 ENV UV_PYTHON_INSTALL_DIR=/opt/bench/pythons
 # C-Lean's Python adapter needs 3.13. The benchmark's own code runs on the image's 3.12, so this one stays private.
-RUN mkdir -p /opt/bench/bin /opt/bench/c-lean/core/bin && uv venv --python 3.13 /opt/bench/python \
+RUN mkdir -p /opt/bench/bin /opt/bench/turns /opt/bench/c-lean/core/bin && uv venv --python 3.13 /opt/bench/python \
  && uv pip install --python /opt/bench/python/bin/python pyyaml==6.0.3 ruff==0.14.10
 COPY --from=core /gate /opt/bench/c-lean/core/native
 COPY core/bin/gate /opt/bench/c-lean/core/bin/gate
@@ -23,4 +23,5 @@ RUN mkdir -p /opt/bench/c-lean/packages/python/.venv/bin \
  && printf '#!/bin/sh\n/opt/bench/c-lean/core/bin/gate "$@"\ncode=$?\n[ "$1" = hook ] && [ $code = 1 ] && echo failed >> /workspace/.gate/log/failures\nexit $code\n' > /opt/bench/bin/c-lean \
  && printf '#!/bin/sh\nexec /opt/bench/python/bin/python /opt/bench/agent.py "$@"\n' > /opt/bench/bin/bench-agent \
  && printf '#!/bin/sh\n/opt/bench/python/bin/python /opt/bench/linter_hook.py\ncode=$?\n[ $code = 1 ] && echo failed >> /workspace/.claude/failures\nexit $code\n' > /opt/bench/bin/bench-linter \
- && chmod -R a+rX /opt/bench && chmod a+x /opt/bench/bin/* && /opt/bench/bin/c-lean version
+ && printf '#!/bin/sh\nexec /opt/bench/python/bin/python /opt/bench/turn.py "$@"\n' > /opt/bench/turns/claude \
+ && chmod -R a+rX /opt/bench && chmod a+x /opt/bench/bin/* /opt/bench/turns/claude && /opt/bench/bin/c-lean version

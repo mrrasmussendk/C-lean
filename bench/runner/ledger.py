@@ -22,9 +22,9 @@ class Ledger:
     def spent(self, run=None):
         return sum(call["usd"] for call in self.calls() if run in (None, call["run"]))
 
-    def allow(self, run, usd):
-        """Names the run that starts now and the most it may cost. Returns the id of the launch."""
-        launch = {"id": uuid.uuid4().hex, "run": run, "usd": usd}
+    def allow(self, run, usd, checkpoints):
+        """Names the run that starts now, the most it may cost and the checkpoints it has to go. Returns the id of the launch."""
+        launch = {"id": uuid.uuid4().hex, "run": run, "usd": usd, "checkpoints": checkpoints}
         with (self.directory / "launches.jsonl").open("a") as launches:
             launches.write(json.dumps(launch) + "\n")
         (self.directory / "launch.json").write_text(json.dumps(launch))

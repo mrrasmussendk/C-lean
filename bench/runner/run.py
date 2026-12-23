@@ -76,7 +76,8 @@ def main(planned, base_url=None):
             raise BenchError(f"${cap - ledger.spent():.2f} of the cap is left for {len(waiting) - position} runs. Raise it with --cap to go on.")
         started = time.monotonic()
         print(f"[{position + 1}/{len(waiting)}] {run}, at most ${share:.2f}", flush=True)
-        launch = ledger.allow(run, share)
+        problem = run.split("/")[0]
+        launch = ledger.allow(run, share, checkpoints(problem) - finished(plan.directory / "runs" / run, problem))
         setup.slop_code(arguments(plan, run, base_url))
         state.set(run, outcome(plan, run, ledger.last_call(launch)))
         print(f"    {state.read()[run]} in {(time.monotonic() - started) / 60:.0f} min, ${ledger.spent(run):.2f}", flush=True)

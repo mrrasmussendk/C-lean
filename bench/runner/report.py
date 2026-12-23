@@ -8,7 +8,7 @@ from .errors import BenchError
 from .ledger import Ledger
 from .run import CUT, DONE, State, checkpoints, finished
 
-COLUMNS = ("arm", "runs", "cut", "strict", "tests", "tests, last", "own failures, last", "erosion, last", "erosion slope", "verbosity, last", "$ per checkpoint", "held up", "let go", "hook failed", "conflicts")
+COLUMNS = ("arm", "runs", "cut", "strict", "tests", "tests, last", "own failures, last", "erosion, last", "erosion slope", "verbosity, last", "$ per checkpoint", "held up", "let go", "hook failed", "conflicts", "proven")
 
 
 def lines(path):
@@ -33,7 +33,8 @@ def layer(directory):
             "released": sum(1 for check in finishes if check["released"]),
             "edits": sum(1 for report in reports for check in report["checks"] if check["mode"] == "file"),
             "failures": sum(report["failures"] for report in reports),
-            "conflicts": sum(len(report["conflicts"]) for report in reports)}
+            "conflicts": sum(len(report["conflicts"]) for report in reports),
+            "loops": [report["loop"] for report in reports if report.get("loop")]}
 
 
 def failed(directory):
@@ -76,12 +77,18 @@ def shown(value, digits=2):
     return "-" if value is None else f"{value:.{digits}f}" if isinstance(value, float) else str(value)
 
 
+def proven(runs):
+    """The checkpoints that ended with every check of the loop passing. None for an arm without a loop."""
+    loops = [loop for run in runs for loop in run["loops"]]
+    return f"{sum(loop['proved'] for loop in loops)}/{len(loops)}" if loops else None
+
+
 def row(arm, runs, cut):
     solved = [passed for run in runs for passed in run["strict"]]
     finished_checkpoints = sum(run["checkpoints"] for run in runs)
     return [arm, len(runs), cut, f"{sum(solved)}/{len(solved)}", mean([rate for run in runs for rate in run["tests"]]), mean([last(run, "tests") for run in runs]), mean([last(run, "own_failures") for run in runs]),
             mean([last(run, "erosion") for run in runs]), mean([run["erosion_slope"] for run in runs]), mean([last(run, "verbosity") for run in runs]),
-            sum(run["usd"] for run in runs) / finished_checkpoints if finished_checkpoints else None, *(sum(run[key] for run in runs) for key in ("held", "released", "failures", "conflicts"))]
+            sum(run["usd"] for run in runs) / finished_checkpoints if finished_checkpoints else None, *(sum(run[key] for run in runs) for key in ("held", "released", "failures", "conflicts")), proven(runs)]
 
 
 def comparable(plan, state):
@@ -103,6 +110,7 @@ def text(plan, runs, state, spent):
         "- **own failures:** tests the arm failed at the final checkpoint, without those that every arm failed on the same problem. Lower is better. summary.json has every checkpoint.",
         "- **erosion, verbosity:** SlopCodeBench's own measures; lower is better. C-Lean's rules are not used for scoring.",
         "- **held up, let go:** how often the finish check sent the agent back, and let it go with findings left. **hook failed:** checks that broke down; the agent was not held up.",
+        "- **proven:** checkpoints where c-lean-run's own checks all passed at the end. They were written from the task text by the agent, so they can miss or misread a requirement; summary.json has them.",
         "- **cut:** runs whose money ran out. They are not scored.", ""])
 
 

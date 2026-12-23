@@ -159,9 +159,24 @@ verification, and the record and its checks have to be committed. Then:
 4. **What is still open goes back to the agent,** in the same session, up to `--rounds` times.
 
 The agent may not change the record, the protected files, or the files a check consists of:
-those its command names, and those in a test directory it names. While one of them differs,
+those its command names, those in a test directory it names, and everything in
+`checks/<id>/`. While one of them differs,
 the checks do not count. A script that a check calls indirectly is not covered. Do not name
 a file in a command that the work has to change; put the check in a script of its own.
+
+### Have the checks written
+
+```sh
+c-lean plan add-invoices --task task.md --agent claude
+```
+
+An agent reads the task and writes `changes/add-invoices.yaml` and the checks in
+`checks/add-invoices/`. It may write nothing else. c-lean runs each check and sends the agent
+back while one passes before the work, unless it says `before: pass`, or cannot be started.
+Failing is not proof that a check is right: read them, correct them and commit them before
+`c-lean run`. The options are those of `run`, and an existing committed record is never changed.
+
+### How a run ends
 
 | Exit code | Meaning |
 | --- | --- |

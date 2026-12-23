@@ -39,11 +39,19 @@ internal static class RunFiles
         return state.Fixed.Where(file => now[file.Key] != file.Value).Select(file => file.Key).ToList();
     }
 
+    /// <summary>Every file that differs from the last commit, with its content now.</summary>
+    public static IReadOnlyDictionary<string, string> Loose(string root)
+    {
+        var changed = GitChange.Git(root, ["diff", "--name-only", "--no-renames", "--relative", "-z", "HEAD"]);
+        var added = GitChange.Git(root, ["ls-files", "--others", "--exclude-standard", "-z"]);
+        return Contents(root, (changed + added).Split('\0', StringSplitOptions.RemoveEmptyEntries));
+    }
+
     /// <summary>Those of the paths that differ from the last commit or were never committed.</summary>
     public static IReadOnlyList<string> Uncommitted(string root, IReadOnlyList<string> paths) =>
         paths.Where(path => GitChange.Git(root, ["status", "--porcelain", "--untracked-files=all", "--", path]).Length > 0).ToList();
 
-    private static IReadOnlyList<string> Tracked(string root) =>
+    public static IReadOnlyList<string> Tracked(string root) =>
         GitChange.Git(root, ["ls-files", "-z"]).Split('\0', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>The content of each file as git's name for it; empty for a file that is not there.</summary>

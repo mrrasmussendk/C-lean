@@ -24,7 +24,7 @@ internal static class RunRules
         : "";
 
     /// <summary>
-    /// The repository's files that a check consists of: those its command names, and those in a test directory it names.
+    /// The repository's files that a check consists of: those its command names, those in a test directory it names, and the change's own directory of checks.
     /// A test that the record allows the agent to modify is left out.
     /// </summary>
     public static IReadOnlyList<string> CheckFiles(ChangeRecord record, IReadOnlyList<string> tracked)
@@ -33,6 +33,7 @@ internal static class RunRules
             .SelectMany(check => check.Command.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Select(word => word.Split("::")[0]).Select(word => word.StartsWith(Here) ? word[Here.Length..] : word).Select(word => word.TrimEnd('/')).ToHashSet();
         var directories = named.Where(name => TestDirectories.Any(name.Contains)).Select(name => name + "/").ToList();
+        directories.Add(PlanRules.Checks(record.Id));
         return tracked.Where(path => named.Contains(path) || directories.Any(path.StartsWith))
             .Where(path => !Glob.MatchesAny(record.DeclaredTests, path)).ToList();
     }

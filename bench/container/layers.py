@@ -10,7 +10,7 @@ TOOLS = Path("/opt/bench")
 C_LEAN = str(TOOLS / "bin/c-lean")
 SEED = "bench_seed.py"
 FILES = ("gate.yaml", "architecture.yaml", "gate.lock", ".c-leanignore", "CLAUDE.md", "AGENTS.md")
-DIRECTORIES = (".claude", ".opencode", ".gate", ".github", "changes", "conflicts")
+DIRECTORIES = (".claude", ".opencode", ".gate", ".github", "changes", "conflicts", "checks/task")
 
 HOW_TO_WORK = """## Clean code gate
 
@@ -104,7 +104,18 @@ def install_c_lean(root):
     (root / "CLAUDE.md").write_text(HOW_TO_WORK + rules_table((root / "CLAUDE.md").read_text()))
 
 
-INSTALL = {"bare": install_bare, "prompt": install_prompt, "linter": install_linter, "c-lean": install_c_lean}
+def install_c_lean_run(root):
+    """The text of the prompt arm and no hooks: what differs from that arm is the loop alone."""
+    initialize(root)
+    with (root / ".c-leanignore").open("a") as ignored:
+        ignored.write("".join(f"{name}\n" for name in unreadable(root)))
+    table = rules_table((root / "CLAUDE.md").read_text())
+    for name in (".claude", ".opencode"):
+        shutil.rmtree(root / name, ignore_errors=True)
+    (root / "CLAUDE.md").write_text(PROMPT + table)
+
+
+INSTALL = {"c-lean-run": install_c_lean_run, "bare": install_bare, "prompt": install_prompt, "linter": install_linter, "c-lean": install_c_lean}
 
 
 HOOK = {"linter": "/opt/bench/bin/bench-linter", "c-lean": C_LEAN}
@@ -130,12 +141,20 @@ def broken(arm, root):
     return "\n".join(result.stderr[-300:] or "it found nothing" for result in results if result.returncode != CAUGHT)
 
 
+def remove_plan(root):
+    """The checks of the c-lean-run arm, when they cannot be used."""
+    for name in ("changes", "checks/task"):
+        shutil.rmtree(root / name, ignore_errors=True)
+
+
 def remove(root):
     """Takes the layer out again, so that every arm hands in only what the agent wrote."""
     for name in FILES:
         (root / name).unlink(missing_ok=True)
     for name in DIRECTORIES:
         shutil.rmtree(root / name, ignore_errors=True)
+    if (root / "checks").is_dir() and not any((root / "checks").iterdir()):
+        (root / "checks").rmdir()
 
 
 def checks(root):

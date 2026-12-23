@@ -18,6 +18,7 @@ list their subcommands. Help never executes the requested operation.
 | `change list` | List records, showing pending approvals first when required |
 | `change show <id>` | Read a record and its approval status |
 | `change approve <id>` | Record a non-implementer’s approval, then commit it. Optional by default |
+| `plan <id>` | [Have a coding agent write the record and its checks](workflow.md#have-the-checks-written) from a task, before the work |
 | `run <id>` | [Have a coding agent do a change](workflow.md#let-c-lean-run-the-agent) and check the result until it holds |
 | `rules` | List built-in rules and repository extensions |
 | `explain <ID>` | Read a definition, the instruction the agent is given, and fix guidance |
@@ -63,12 +64,12 @@ unexpected positional arguments fail with exit 2 before the handler runs.
 | `--stage <name>` | `check` | `all` (default), `policy`, `compatibility`, `contracts`, `effects`, `boundaries`, `structure`, `rules`, `fitness`, `delta`, `tests`, `trace`, `judge` |
 | `--file <path>` | `check` | Fast native-rule feedback for one file |
 | `--json` | `check` | Print one JSON object instead of text |
-| `--agent <name>` | `run` | `claude`, `codex` or `opencode`. Required |
-| `--task <path>` | `run` | A text file with the task in full |
-| `--model <name>` | `run` | The model, in the agent's own notation |
-| `--rounds <number>`, `--minutes <number>` | `run` | How often the agent may be sent to work (default 4), and how long one round may take (default 60) |
-| `--budget <dollars>` | `run` | Start no round after this much is spent. Not for `codex`, which does not report cost |
-| `--full-access` | `run` | Let the agent run any command without asking |
+| `--agent <name>` | `plan`, `run` | `claude`, `codex` or `opencode`. Required |
+| `--task <path>` | `plan`, `run` | A text file with the task in full. Required for `plan` |
+| `--model <name>` | `plan`, `run` | The model, in the agent's own notation |
+| `--rounds <number>`, `--minutes <number>` | `plan`, `run` | How often the agent may be sent to work (default 4), and how long one round may take (default 60) |
+| `--budget <dollars>` | `plan`, `run` | Start no round after this much is spent. Not for `codex`, which does not report cost |
+| `--full-access` | `plan`, `run` | Let the agent run any command without asking |
 | `--fresh` | `run` | Forget an earlier run and record the state before the work again |
 | `--rule <ID>`, `--file <path>` | `conflict` | The rule that cannot be satisfied, and where |
 
