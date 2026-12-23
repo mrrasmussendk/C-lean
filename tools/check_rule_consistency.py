@@ -28,6 +28,11 @@ def main():
         lines = result.stdout.splitlines()
         if result.returncode or not lines or lines[0] != f"{rule}: {policy['definition']}":
             failures.append(f'{rule}: core explanation differs from rules.yaml')
+        instruction = policy.get('instruction', '').replace('{limit}', str(policy.get('limit', '')))
+        if not instruction or f'do: {instruction}' not in lines:
+            failures.append(f'{rule}: core instruction differs from rules.yaml')
+        if ('{limit}' in policy.get('instruction', '')) != ('limit' in policy):
+            failures.append(f'{rule}: the instruction must state the limit exactly when the rule has one')
         if len(row) < 3 or not row[2].startswith(policy['severity']):
             failures.append(f'{rule}: specification severity differs from rules.yaml')
         if 'limit' in policy and (len(row) < 2 or not row[1].startswith(str(policy['limit']))):

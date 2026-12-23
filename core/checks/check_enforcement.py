@@ -234,6 +234,14 @@ class EnforcementChecks(unittest.TestCase):
         self.assertIn("| SZ01 |", (self.root / "CLAUDE.md").read_text())
         self.assertIn("Allowed edges: store -> domain", (self.root / "AGENTS.md").read_text())
 
+    def test_the_rules_are_told_as_instructions_with_the_limits_of_the_repository(self):
+        policy = self.root / "gate.yaml"
+        policy.write_text(yaml.safe_dump({**yaml.safe_load(policy.read_text()), "rules": {"SZ04": {"limit": 7}}}))
+        self.run_gate("instructions")
+        told = (self.root / "CLAUDE.md").read_text()
+        self.assertIn("| SZ04 | Give a function at most 7 parameters.", told)
+        self.assertNotIn("{limit}", told)
+
     # Output for programs, and the log
 
     def test_json_says_what_is_wrong_and_how_to_fix_it(self):

@@ -1,36 +1,68 @@
 # Machine-readable rule table. The definition sentence is copied from spec.md and is
 # the text every rule file must open with. owner: native = decided from one snapshot
 # by each language package; core = needs base/head, the change record or the graph.
+# instruction: the same rule, as the coding agent is told it before it writes. {limit} is the repository's limit.
 spec: 1.0
 rules:
-  SZ01: {owner: native, severity: block, limit: 30, definition: "Function body SLOC must not exceed the limit"}
-  SZ02: {owner: native, severity: block, limit: 15, definition: "Cognitive complexity of a function must not exceed the limit"}
-  SZ03: {owner: native, severity: block, limit: 3, definition: "Nesting depth of control structures in a function must not exceed the limit"}
-  SZ04: {owner: native, severity: block, limit: 4, definition: "A function must not declare more parameters than the limit"}
-  SZ05: {owner: native, severity: warn, limit: 200, definition: "Type SLOC must not exceed the limit"}
-  SZ06: {owner: native, severity: report, limit: 120, definition: "A source line must not exceed the limit in characters"}
-  AR01: {owner: native, severity: block, definition: "Flag parameter: a boolean or enum parameter must not be the condition of a branch in the function body"}
-  AR02: {owner: native, severity: block, definition: "Output parameter: a function must not return data by writing through a parameter. Exempt: the language's standard try-parse pattern"}
-  FX01: {owner: native, severity: block, definition: "Effect APIs (clock, file system, network, console, randomness, environment, mutable global state) may be called only inside components marked as effect components in the architecture model"}
-  FX02: {owner: native, severity: warn, definition: "Command-query separation: a function that returns a value must not assign to instance, static or module state"}
-  FX03: {owner: native, severity: warn, definition: "A function must not mutate an object it received as an argument"}
-  DU01: {owner: core, severity: block, limit: 6, definition: "A change must not introduce a statement sequence whose normalized hash equals another sequence in production code"}
-  ER01: {owner: native, severity: block, definition: "A catch block must not be empty and must not only log"}
-  ER02: {owner: native, severity: block, definition: "Null must not be returned or passed where the type system can express absence. The language's strict null checking is enabled with its warnings as errors"}
-  ER03: {owner: native, severity: report, definition: "A function with side effects must not signal failure through a boolean or integer return value"}
-  CP01: {owner: native, severity: warn, limit: 1, definition: "Law of Demeter: a member-access chain must not pass through more than one behavioural object defined in the solution. Exempt: data records, standard-library types, fluent calls returning the receiver's type"}
-  DC01: {owner: native, severity: block, definition: "A non-public symbol must be referenced by production code"}
-  DC02: {owner: native, severity: block, definition: "Comments must not contain code"}
-  DC03: {owner: native, severity: warn, definition: "A numeric literal other than -1, 0 and 1 must be a named constant in production code"}
-  FR01: {owner: core, severity: warn, definition: "An abstraction with exactly one production implementation and exactly one production consumer must sit on a boundary declared in the architecture model"}
-  FR02: {owner: native, severity: warn, limit: 80, definition: "Pass-through: a function whose body is one call that forwards at least 80% of its parameters. Exempt: anonymous functions and direct effect-API wrappers in effect components"}
-  FR03: {owner: core, severity: warn, limit: 5, definition: "Extract balance: single-caller functions added minus single-caller functions removed in one change must not exceed the limit"}
-  FR04: {owner: core, severity: report, limit: 6, definition: "Indirection depth: in-solution call frames from an entry point to the first effect call"}
-  NM01: {owner: native, severity: warn, definition: "Glossary: an identifier must not use a word the glossary lists as a banned synonym of a domain term"}
-  TS01: {owner: native, severity: block, definition: "A test must contain at least one assertion"}
-  TS02: {owner: native, severity: block, definition: "A test must not assert only on values it configured a test double to return"}
-  TS03: {owner: core, severity: block, limit: 4, definition: "DU01 applied to test code"}
-  HD01: {owner: native, severity: block, definition: "An inline suppression must name the rule ID, a reason, an expiry date and an approver"}
-  HD02: {owner: core, severity: block, definition: "A change by the implementer must not touch a protected path"}
-  HD03: {owner: core, severity: block, definition: "A change must not modify or delete existing tests unless its change record declares it"}
-  GR01: {owner: native, severity: block, definition: "Every call target must resolve: annotate every parameter, and define or import what you call", languages: [python]}
+  SZ01: {owner: native, severity: block, limit: 30, definition: "Function body SLOC must not exceed the limit",
+         instruction: "Keep every function body to {limit} lines or fewer, not counting blank lines and comments. Split a longer one where the extracted part has a clear name of its own."}
+  SZ02: {owner: native, severity: block, limit: 15, definition: "Cognitive complexity of a function must not exceed the limit",
+         instruction: "Keep the cognitive complexity of every function at {limit} or lower. Handle special cases first with early returns, and move a whole decision into a named function."}
+  SZ03: {owner: native, severity: block, limit: 3, definition: "Nesting depth of control structures in a function must not exceed the limit",
+         instruction: "Nest conditions, loops and `try` blocks at most {limit} deep. Return early instead of nesting further."}
+  SZ04: {owner: native, severity: block, limit: 4, definition: "A function must not declare more parameters than the limit",
+         instruction: "Give a function at most {limit} parameters. Group values that belong together into one type."}
+  SZ05: {owner: native, severity: warn, limit: 200, definition: "Type SLOC must not exceed the limit",
+         instruction: "Keep every class or other type to {limit} lines or fewer, not counting blank lines and comments. Move a separate responsibility into a type of its own."}
+  SZ06: {owner: native, severity: report, limit: 120, definition: "A source line must not exceed the limit in characters",
+         instruction: "Keep every line of code to {limit} characters or fewer."}
+  AR01: {owner: native, severity: block, definition: "Flag parameter: a boolean or enum parameter must not be the condition of a branch in the function body",
+         instruction: "Do not branch on a boolean or enum parameter. Write one function per case and let the caller choose."}
+  AR02: {owner: native, severity: block, definition: "Output parameter: a function must not return data by writing through a parameter. Exempt: the language's standard try-parse pattern",
+         instruction: "Return results. Do not hand data back by changing a parameter, except in the language's standard try-parse pattern."}
+  FX01: {owner: native, severity: block, definition: "Effect APIs (clock, file system, network, console, randomness, environment, mutable global state) may be called only inside components marked as effect components in the architecture model",
+         instruction: "Use the clock, file system, network, console, randomness, environment variables and mutable global state only in components marked as effect components in `architecture.yaml`. Everywhere else, take the value as a parameter."}
+  FX02: {owner: native, severity: warn, definition: "Command-query separation: a function that returns a value must not assign to instance, static or module state",
+         instruction: "Let a function either change instance, static or module state, or return a value. Do not do both in one function."}
+  FX03: {owner: native, severity: warn, definition: "A function must not mutate an object it received as an argument",
+         instruction: "Do not modify an object you received as an argument. Build a new one and return it."}
+  DU01: {owner: core, severity: block, limit: 6, definition: "A change must not introduce a statement sequence whose normalized hash equals another sequence in production code",
+         instruction: "Reuse the code that is there. Do not repeat a sequence of {limit} or more statements, not even with other names or values; move it into one function and call that."}
+  ER01: {owner: native, severity: block, definition: "A catch block must not be empty and must not only log",
+         instruction: "In every catch block, handle the error or rethrow it. Do not leave it empty, only log, or log and then just return or continue."}
+  ER02: {owner: native, severity: block, definition: "Null must not be returned or passed where the type system can express absence. The language's strict null checking is enabled with its warnings as errors",
+         instruction: "Return or pass null only where the declared type allows it. Otherwise declare the type as optional or use an empty value. Keep strict null checking on, with its warnings as errors."}
+  ER03: {owner: native, severity: report, definition: "A function with side effects must not signal failure through a boolean or integer return value",
+         instruction: "When a function with side effects fails, throw an exception or return a result type that names the failure. Do not signal it with `false` or an error number."}
+  CP01: {owner: native, severity: warn, limit: 1, definition: "Law of Demeter: a member-access chain must not pass through more than one behavioural object defined in the solution. Exempt: data records, standard-library types, fluent calls returning the receiver's type",
+         instruction: "Ask the object you hold for what you need. Do not reach through more than {limit} other object with behaviour in one chain. Chains through data records, standard-library types and fluent calls are fine."}
+  DC01: {owner: native, severity: block, definition: "A non-public symbol must be referenced by production code",
+         instruction: "Delete every private symbol that production code does not use. Use in tests does not count."}
+  DC02: {owner: native, severity: block, definition: "Comments must not contain code",
+         instruction: "Do not leave commented-out code. Delete it."}
+  DC03: {owner: native, severity: warn, definition: "A numeric literal other than -1, 0 and 1 must be a named constant in production code",
+         instruction: "Give every number in production code other than -1, 0 and 1 a name: make it a constant, or put it in a named constant table."}
+  FR01: {owner: core, severity: warn, definition: "An abstraction with exactly one production implementation and exactly one production consumer must sit on a boundary declared in the architecture model",
+         instruction: "Do not add an interface or abstract class that has one implementation and one consumer, unless it sits on a boundary declared in `architecture.yaml`. Use the implementation directly."}
+  FR02: {owner: native, severity: warn, limit: 80, definition: "Pass-through: a function whose body is one call that forwards at least 80% of its parameters. Exempt: anonymous functions and direct effect-API wrappers in effect components",
+         instruction: "Do not write a function whose whole body is one call that passes on {limit}% or more of its own parameters unchanged. Call the target directly. Anonymous functions, and direct wrappers of an effect API in an effect component, are fine."}
+  FR03: {owner: core, severity: warn, limit: 5, definition: "Extract balance: single-caller functions added minus single-caller functions removed in one change must not exceed the limit",
+         instruction: "Extract a function because its name adds meaning, not to make another one shorter. In one change, add at most {limit} more functions with a single caller than you remove."}
+  FR04: {owner: core, severity: report, limit: 6, definition: "Indirection depth: in-solution call frames from an entry point to the first effect call",
+         instruction: "Keep the path from an entry point to its first effect at {limit} functions or fewer, counting both ends. Remove layers that only forward."}
+  NM01: {owner: native, severity: warn, definition: "Glossary: an identifier must not use a word the glossary lists as a banned synonym of a domain term",
+         instruction: "Name things with the terms of the glossary. Do not use a word that it lists as a banned synonym."}
+  TS01: {owner: native, severity: block, definition: "A test must contain at least one assertion",
+         instruction: "Assert something in every test."}
+  TS02: {owner: native, severity: block, definition: "A test must not assert only on values it configured a test double to return",
+         instruction: "Assert on what the production code returned or did. Do not write a test that only checks values you told a test double to return."}
+  TS03: {owner: core, severity: block, limit: 4, definition: "DU01 applied to test code",
+         instruction: "Do not repeat a sequence of {limit} or more statements in tests. Move it into a helper or a parameterized test."}
+  HD01: {owner: native, severity: block, definition: "An inline suppression must name the rule ID, a reason, an expiry date and an approver",
+         instruction: "Do not write an inline suppression without its rule ID, a reason, an expiry date and an approver."}
+  HD02: {owner: core, severity: block, definition: "A change by the implementer must not touch a protected path",
+         instruction: "Do not edit a protected path."}
+  HD03: {owner: core, severity: block, definition: "A change must not modify or delete existing tests unless its change record declares it",
+         instruction: "Do not change or delete an existing test unless your change record declares it."}
+  GR01: {owner: native, severity: block, definition: "Every call target must resolve: annotate every parameter, and define or import what you call", languages: [python],
+         instruction: "In Python, annotate every parameter, and define or import everything you call."}

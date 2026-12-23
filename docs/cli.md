@@ -19,7 +19,7 @@ list their subcommands. Help never executes the requested operation.
 | `change show <id>` | Read a record and its approval status |
 | `change approve <id>` | Record a non-implementer’s approval, then commit it. Optional by default |
 | `rules` | List built-in rules and repository extensions |
-| `explain <ID>` | Read a definition and fix guidance |
+| `explain <ID>` | Read a definition, the instruction the agent is given, and fix guidance |
 | `rule new <ID>` | Create a custom rule, initially off |
 | `fitness` | Measure enabled fitness functions now |
 | `fitness new <ID>` | Create a fitness definition, initially off |

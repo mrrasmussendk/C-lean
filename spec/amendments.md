@@ -90,6 +90,10 @@ passed every rule; reading it showed four things the rules got wrong or missed.
   too easy and missing features, and nothing showed that. `acceptance:` in
   `changes/<id>.yaml` lists what the change must do; it is covered by the approval digest and
   `c-lean check` prints each item for the reviewer. The gate does not decide them.
+- **The agent is told what to do, not what a violation looks like.** The generated rules table
+  copied the definitions, which are written for whoever implements a check. Each rule in
+  `rules.yaml` now also has an `instruction`: one or two sentences in the imperative, with the
+  repository's own limit. The definitions, and what the rules enforce, are unchanged.
 
 ## Evidence-backed extension policies
 

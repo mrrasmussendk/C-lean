@@ -81,8 +81,8 @@ internal static class Instructions
     [
         "### Rules",
         "",
-        "| Rule | Requirement | Limit | Effect |",
-        "| --- | --- | --- | --- |",
+        "| Rule | What to do | Effect |",
+        "| --- | --- | --- |",
         .. RuleTable.Entries.Where(entry => !Settings.SwitchedOff(config, entry.Id)).Select(entry => Row(config, entry)),
         "",
     ];
@@ -127,8 +127,8 @@ internal static class Instructions
 
     private static string Row(Config config, RuleEntry entry)
     {
-        var limit = entry.Default.Any(char.IsDigit) ? Settings.Limit(config, entry.Id).ToString() : "";
-        return $"| {entry.Id} | {entry.Definition} | {limit} | {Settings.Severity(config, entry.Id).Name} |";
+        int? limit = entry.DefaultLimit is null ? null : Settings.Limit(config, entry.Id);
+        return $"| {entry.Id} | {entry.InstructionAt(limit)} | {Settings.Severity(config, entry.Id).Name} |";
     }
 
     public static string Component(Component component)
