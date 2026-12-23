@@ -15,6 +15,40 @@ internal static class CheckCommand
             return FileCheck.Run(arguments);
         }
 
+        return Options.Has(arguments, Report.JsonOption) ? ForPrograms(arguments) : ForPeople(arguments);
+    }
+
+    private static int ForPeople(IReadOnlyList<string> arguments)
+    {
+        var decision = Decide(arguments);
+        Print(Options.Value(arguments, Options.RootOption, Options.Here), decision);
+        return decision.ExitCode;
+    }
+
+    /// <summary>A program gets one JSON object on standard output however the check ends, also when the gate itself fails.</summary>
+    private static int ForPrograms(IReadOnlyList<string> arguments)
+    {
+        try
+        {
+            var decision = Decide(arguments);
+            Surroundings.Print(Report.Json(Options.Value(arguments, Options.RootOption, Options.Here), decision, Stats.Full, []));
+            return decision.ExitCode;
+        }
+        catch (ReviewDenied denied)
+        {
+            var finding = Blocking.At("C1.review", new Location(C1ChangeRecord.Directory, 0), denied.Message);
+            Surroundings.Print(Report.Json(Options.Value(arguments, Options.RootOption, Options.Here), new Decision(C6Hardening.Blocked, [finding]), Stats.Full, []));
+            return C6Hardening.Blocked;
+        }
+        catch (GateFailure failure)
+        {
+            Surroundings.Print(Report.JsonFailure(failure.Message, Stats.Full));
+            return C6Hardening.GateFailed;
+        }
+    }
+
+    private static Decision Decide(IReadOnlyList<string> arguments)
+    {
         var stage = Options.Value(arguments, "--stage", Stages.All);
         if (stage != Stages.All && Stages.Named.All(named => named.Name != stage))
         {
@@ -24,13 +58,12 @@ internal static class CheckCommand
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         var started = Surroundings.Seconds();
         var decision = stage == "structure" ? Structure(root) : Evaluate(Collect(arguments), stage);
-        Print(root, decision);
         if (!Options.Has(arguments, "--offline"))
         {
-            CheckLog.Write(root, new Measured(Stats.Full, Surroundings.Seconds() - started, decision.ExitCode), decision.Findings);
+            CheckLog.Write(root, new Measured(Stats.Full, Surroundings.Seconds() - started, decision.ExitCode) { Context = Caller.FromEnvironment() }, decision.Findings);
         }
 
-        return decision.ExitCode;
+        return decision;
     }
 
     private static Decision Evaluate(CheckInput input, string stage) =>
@@ -43,7 +76,7 @@ internal static class CheckCommand
         var architecture = InputReader.Architecture(root);
         if (architecture.Structure.All(rule => rule.Severity == Severities.Off))
         {
-            Surroundings.Print("c-lean: no active structure rules. Add a structure list to architecture.yaml to check project layout.");
+            Surroundings.PrintError("c-lean: no active structure rules. Add a structure list to architecture.yaml to check project layout.");
         }
 
         var paths = ProjectFiles.Inventory(root, config, architecture, "");

@@ -51,7 +51,7 @@ internal static class InitCommand
     {
         WriteMissing(root, ".github/CODEOWNERS", GitHubTemplates.Owners);
         InstallHooks(root);
-        WriteMissing(root, ".opencode/plugins/c-lean.js", Templates.OpenCodePlugin);
+        WriteMissing(root, ".opencode/plugins/c-lean.js", HookTemplates.OpenCode);
         WriteMissing(root, ".gate/.gitignore", Templates.Ignored);
         WriteMissing(root, Layout.MutationIgnore, Templates.MutationIgnore);
         WriteMissing(root, Layout.Ignore, Templates.Ignore);
@@ -63,15 +63,15 @@ internal static class InitCommand
         var path = Path.Combine(root, Layout.ClaudeSettings);
         if (!Files.Exists(path))
         {
-            WriteMissing(root, Layout.ClaudeSettings, Templates.Hooks);
+            WriteMissing(root, Layout.ClaudeSettings, HookTemplates.ClaudeCode);
             return;
         }
 
         var before = Files.Read(path);
-        var after = HookSettings.Merged(before, Templates.Hooks);
+        var after = HookSettings.Merged(before, HookTemplates.ClaudeCode);
         if (after.Length == 0)
         {
-            Surroundings.PrintError($"warning: {Layout.ClaudeSettings} is not plain JSON with a `hooks` object of lists, so the c-lean hooks were NOT added and edits are not checked. Add these yourself:\n{Templates.Hooks}");
+            Surroundings.PrintError($"warning: {Layout.ClaudeSettings} is not plain JSON with a `hooks` object of lists, so the c-lean hooks were NOT added and edits are not checked. Add these yourself:\n{HookTemplates.ClaudeCode}");
             return;
         }
 
@@ -88,10 +88,13 @@ internal static class InitCommand
     {
         var root = Options.Value(arguments, Options.RootOption, Options.Here);
         var architecture = Documents.Read(Path.Combine(root, Layout.Architecture), ConfigText.Architecture);
-        var block = Instructions.Block(InputReader.Config(root), architecture, InputReader.Extensions(root));
+        var config = InputReader.Config(root);
+        var extensions = InputReader.Extensions(root);
+        var full = Instructions.Block(config, architecture, extensions);
         foreach (var file in Layout.AgentInstructions)
         {
-            WriteSection(root, file, block);
+            // Only Claude Code's hook can add to what the agent knows, so only its file may leave the model out.
+            WriteSection(root, file, config.Hooks.IsScoped && file == Layout.ClaudeInstructions ? Instructions.ScopedBlock(config, extensions) : full);
         }
 
         return C6Hardening.Passed;

@@ -6,7 +6,12 @@ using Gate.Parse;
 
 namespace Gate.Cli;
 
-internal sealed record Measured(string Mode, double Seconds, int ExitCode);
+internal sealed record Measured(string Mode, double Seconds, int ExitCode)
+{
+    public required RunContext Context { get; init; }
+
+    public bool Released { get; init; }
+}
 
 /// <summary>Appends what one check cost and found to the gate's own log, which `c-lean stats` reads.</summary>
 internal static class CheckLog
@@ -20,6 +25,8 @@ internal static class CheckLog
         {
             ExitCode = measured.ExitCode,
             Findings = stopping,
+            Context = measured.Context,
+            Released = measured.Released,
         };
         Files.Append(Path.Combine(root, Layout.Log), LogText.Line(run));
     }

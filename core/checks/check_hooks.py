@@ -57,7 +57,7 @@ class HookChecks(unittest.TestCase):
         self.assertEqual({"allow": ["Bash(ls:*)"]}, merged["permissions"])
         self.assertEqual(own, merged["hooks"]["PostToolUse"][0])
         self.assertIn("fmt 'é' && lint", (self.root / SETTINGS).read_text())
-        for event in ("PostToolUse", "Stop"):
+        for event in ("PreToolUse", "PostToolUse", "Stop", "SessionStart"):
             self.assertEqual("c-lean hook", merged["hooks"][event][-1]["hooks"][0]["command"])
         before = (self.root / SETTINGS).read_text()
         self.assertIn(f"kept {SETTINGS}", self.gate("init"))
@@ -101,8 +101,7 @@ class HookChecks(unittest.TestCase):
         self.assertIn("AR01 untracked file.py", self.stop(expected=2))
         self.commit("Commit it")
         self.assertIn("AR01 untracked file.py", self.stop(expected=2))
-        self.stop(stop_hook_active=True)
-        self.write("conflicts/c.yaml", "rule: AR01\n")
+        self.write("untracked file.py", CLEAN)
         self.stop()
 
     def test_finishing_ignores_files_the_change_did_not_touch(self):

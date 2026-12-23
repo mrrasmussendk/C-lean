@@ -20,17 +20,27 @@ internal static class Layout
     public const string TraceEdges = "trace-edges.jsonl";
     public const string EditOut = ".gate/edit";
     public const string Attempts = ".gate/edit/attempts.tsv";
+    public const string Sessions = ".gate/edit/sessions";
     public const string Log = ".gate/log/checks.jsonl";
     public const string Conflicts = "conflicts";
 
     /// <summary>The instruction files of the agents the gate knows: Claude Code reads the first, OpenCode the second.</summary>
-    public static readonly IReadOnlyList<string> AgentInstructions = ["CLAUDE.md", "AGENTS.md"];
+    public static readonly IReadOnlyList<string> AgentInstructions = [ClaudeInstructions, "AGENTS.md"];
+
+    public const string ClaudeInstructions = "CLAUDE.md";
 
     public const string ClaudeSettings = ".claude/settings.json";
 
     /// <summary>What steers an agent: its instructions and the hooks that check it. An agent that edits these checks itself.</summary>
     public static readonly IReadOnlyList<string> AgentFiles =
         [.. AgentInstructions, ClaudeSettings, ".claude/settings.local.json", ".claude/hooks/**", ".opencode/plugins/**"];
+
+    /// <summary>What the hooks remember of one agent session.</summary>
+    public static string Session(string id) => $"{Sessions}/{FileName(id)}";
+
+    /// <summary>A name made of letters, digits and dashes only: an id from outside must not become a path.</summary>
+    public static string FileName(string id) =>
+        id.Any(char.IsAsciiLetterOrDigit) ? string.Concat(id.Where(letter => char.IsAsciiLetterOrDigit(letter) || letter == '-')) : "unnamed";
 
     public const string Records = "changes";
 

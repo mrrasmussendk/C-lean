@@ -75,12 +75,20 @@ internal static class GitChange
     /// </summary>
     public static IReadOnlyList<string> Touched(string root)
     {
-        var start = Targets.Select(target => Processes.Run(new ProcessCall("git", ["merge-base", target, "HEAD"], root)))
-            .Where(found => found.ExitCode == 0).Select(found => found.Output.Trim()).FirstOrDefault("HEAD");
+        var start = LeftTarget(root).FirstOrDefault("HEAD");
         var changed = Git(root, ["diff", "--name-only", "--no-renames", "--diff-filter=d", "--relative", "-z", start]);
         var added = Git(root, ["ls-files", "--others", "--exclude-standard", "-z"]);
         return (changed + added).Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
     }
+
+    /// <summary>Whether the branch's target already had the file. Without a known target nothing says so, and CI decides.</summary>
+    public static bool OnTarget(string root, string path) =>
+        LeftTarget(root).Any(start => Processes.Run(new ProcessCall("git", ["cat-file", "-e", $"{start}:./{path}"], root)).ExitCode == 0);
+
+    /// <summary>The commit where the branch left its target, or nothing when no target is known.</summary>
+    private static IReadOnlyList<string> LeftTarget(string root) =>
+        Targets.Select(target => Processes.Run(new ProcessCall("git", ["merge-base", target, "HEAD"], root)))
+            .Where(found => found.ExitCode == 0).Select(found => found.Output.Trim()).Take(1).ToList();
 
     private static readonly IReadOnlyList<string> Targets = ["origin/HEAD", "origin/main", "origin/master"];
 

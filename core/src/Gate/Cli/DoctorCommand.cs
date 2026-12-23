@@ -35,7 +35,7 @@ internal static class DoctorCommand
     /// <summary>What a repository set up by an older version, or by hand, lacks. Advice: the exit code does not depend on it.</summary>
     private static IEnumerable<string> Unguarded(string root, Config config)
     {
-        if (!HookSettings.Complete(Files.Read(Path.Combine(root, Layout.ClaudeSettings)), Templates.Hooks))
+        if (!HookSettings.Complete(Files.Read(Path.Combine(root, Layout.ClaudeSettings)), HookTemplates.ClaudeCode))
         {
             yield return $"{Layout.ClaudeSettings} lacks a c-lean hook, so Claude Code edits or finished work go unchecked until CI. Run `c-lean init` to add it.";
         }

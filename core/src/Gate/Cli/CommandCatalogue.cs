@@ -35,7 +35,8 @@ internal static class CommandCatalogue
         {
             Options = [Base, Offline,
                 new("--stage", "name", $"Stage: {string.Join(", ", Stages.Named.Select(stage => stage.Name))}, or all (default)."),
-                new("--file", "path", "Fast native-rule feedback for one file; excludes contracts and repository extensions.")],
+                new("--file", "path", "Fast native-rule feedback for one file; excludes contracts and repository extensions."),
+                new(Report.JsonOption, "", "Print one JSON object instead of text; see spec/schemas/check-result.schema.json.")],
         },
         new("change new", "Create a change record to commit before implementation. Human approval is optional by default.", ChangeCommands.New) { Operand = "id" },
         new("change list", "List change records, waiting proposals first.", (args, _) => ChangeStatus.List(args)),
@@ -51,10 +52,14 @@ internal static class CommandCatalogue
         new("tests nightly", "Build the full test kill matrix.", (args, _) => PruneCommand.Nightly(args)),
         new("tests prune", "List tests to review using the nightly matrix; never deletes tests.", (args, _) => PruneCommand.Run(args)),
         new("judge mint", "Mint advisory verdicts in CI.", (args, _) => MintCommand.Run(args)) { Options = [Base, Offline] },
-        new("conflict", "File a conflict for human review and exit 3.", ChangeCommands.Conflict) { Operand = "text", MaximumWords = int.MaxValue },
+        new("conflict", "File a conflict for human review and exit 3.", ChangeCommands.Conflict)
+        {
+            Operand = "text", MaximumWords = int.MaxValue,
+            Options = [new("--rule", "ID", "The rule that cannot be satisfied; needs --file."), new("--file", "path", "The file it is about; needs --rule.")],
+        },
         new("stats", "Show check durations and recurring findings.", (args, _) => StatsCommand.Run(args)),
         new("instructions", "Refresh the generated agent instructions.", (args, _) => InitCommand.Instruct(args)),
-        new("hook", "Handle an agent edit or finish event from standard input.", (_, _) => HookCommand.Run()),
+        new("hook", "Handle an agent's hook event from standard input.", (_, _) => HookCommand.Run()),
         new("version", "Print the core and specification versions.", (_, _) => Guide.Version()),
     ];
 
