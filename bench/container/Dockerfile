@@ -20,7 +20,7 @@ COPY bench/container/*.py bench/container/ruff.toml bench/container/architecture
 RUN mkdir -p /opt/bench/c-lean/packages/python/.venv/bin \
  && printf '#!/bin/sh\nexec /opt/bench/python/bin/python "$@"\n' > /opt/bench/c-lean/packages/python/.venv/bin/python3 \
  && chmod a+x /opt/bench/c-lean/packages/python/.venv/bin/python3 \
- && printf '#!/bin/sh\nexec /opt/bench/c-lean/core/bin/gate "$@"\n' > /opt/bench/bin/c-lean \
+ && printf '#!/bin/sh\n/opt/bench/c-lean/core/bin/gate "$@"\ncode=$?\n[ "$1" = hook ] && [ $code = 1 ] && echo failed >> /workspace/.gate/log/failures\nexit $code\n' > /opt/bench/bin/c-lean \
  && printf '#!/bin/sh\nexec /opt/bench/python/bin/python /opt/bench/agent.py "$@"\n' > /opt/bench/bin/bench-agent \
- && printf '#!/bin/sh\nexec /opt/bench/python/bin/python /opt/bench/linter_hook.py\n' > /opt/bench/bin/bench-linter \
+ && printf '#!/bin/sh\n/opt/bench/python/bin/python /opt/bench/linter_hook.py\ncode=$?\n[ $code = 1 ] && echo failed >> /workspace/.claude/failures\nexit $code\n' > /opt/bench/bin/bench-linter \
  && chmod -R a+rX /opt/bench && chmod a+x /opt/bench/bin/* && /opt/bench/bin/c-lean version

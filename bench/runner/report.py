@@ -8,7 +8,7 @@ from .errors import BenchError
 from .ledger import Ledger
 from .run import CUT, DONE, State, finished
 
-COLUMNS = ("arm", "runs", "cut", "strict", "tests", "tests, last", "erosion, last", "erosion slope", "verbosity, last", "$ per checkpoint", "held up", "let go", "conflicts")
+COLUMNS = ("arm", "runs", "cut", "strict", "tests", "tests, last", "erosion, last", "erosion slope", "verbosity, last", "$ per checkpoint", "held up", "let go", "hook failed", "conflicts")
 
 
 def lines(path):
@@ -32,6 +32,7 @@ def layer(directory):
     return {"held": sum(1 for check in finishes if check["exit"] and not check["released"]),
             "released": sum(1 for check in finishes if check["released"]),
             "edits": sum(1 for report in reports for check in report["checks"] if check["mode"] == "file"),
+            "failures": sum(report["failures"] for report in reports),
             "conflicts": sum(len(report["conflicts"]) for report in reports)}
 
 
@@ -58,7 +59,7 @@ def row(arm, runs, cut):
     checkpoints = sum(run["checkpoints"] for run in runs)
     return [arm, len(runs), cut, f"{sum(solved)}/{len(solved)}", mean([rate for run in runs for rate in run["tests"]]), mean([last(run, "tests") for run in runs]),
             mean([last(run, "erosion") for run in runs]), mean([run["erosion_slope"] for run in runs]), mean([last(run, "verbosity") for run in runs]),
-            sum(run["usd"] for run in runs) / checkpoints if checkpoints else None, *(sum(run[key] for run in runs) for key in ("held", "released", "conflicts"))]
+            sum(run["usd"] for run in runs) / checkpoints if checkpoints else None, *(sum(run[key] for run in runs) for key in ("held", "released", "failures", "conflicts"))]
 
 
 def comparable(plan, state):
@@ -78,7 +79,7 @@ def text(plan, runs, state, spent):
         *("| " + " | ".join(shown(value) for value in line) + " |" for line in table), "",
         "- **strict:** checkpoints where every hidden test passes, including tests of earlier checkpoints. **tests:** mean share of tests passed; **last** is the final checkpoint.",
         "- **erosion, verbosity:** SlopCodeBench's own measures; lower is better. C-Lean's rules are not used for scoring.",
-        "- **held up, let go:** how often the finish check sent the agent back, and let it go with findings left.",
+        "- **held up, let go:** how often the finish check sent the agent back, and let it go with findings left. **hook failed:** checks that broke down; the agent was not held up.",
         "- **cut:** runs whose money ran out. They are not scored.", ""])
 
 

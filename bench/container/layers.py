@@ -1,4 +1,5 @@
 """What each arm puts around Claude Code. Every arm starts from the same git repository; `bare` adds nothing."""
+import ast
 import json
 import re
 import shutil
@@ -56,6 +57,20 @@ def rules_table(instructions):
     return "".join(line for line in table.group().splitlines(keepends=True) if not line.startswith("| HD"))
 
 
+def unreadable(root):
+    """Python files that do not parse. Some problems ship them as data, and a single one makes C-Lean's adapter give up on the project."""
+    broken = []
+    for path in sorted(root.rglob("*.py")):
+        name = path.relative_to(root)
+        if name.parts[0] in (".venv", "venv"):
+            continue
+        try:
+            ast.parse(path.read_bytes())
+        except (SyntaxError, ValueError):
+            broken.append(name.as_posix())
+    return broken
+
+
 def initialize(root):
     """A repository as `c-lean init` sets it up, for a project that is still empty."""
     (root / SEED).write_text("")
@@ -84,6 +99,8 @@ def install_linter(root):
 
 def install_c_lean(root):
     initialize(root)
+    with (root / ".c-leanignore").open("a") as ignored:
+        ignored.write("".join(f"{name}\n" for name in unreadable(root)))
     (root / "CLAUDE.md").write_text(HOW_TO_WORK + rules_table((root / "CLAUDE.md").read_text()))
 
 
@@ -108,7 +125,7 @@ def broken(arm, root):
     path.unlink()
     for trace in (".gate/log", ".gate/edit"):
         shutil.rmtree(root / trace, ignore_errors=True)
-    for trace in (".claude/linter.jsonl", ".claude/finish.json"):
+    for trace in (".claude/linter.jsonl", ".claude/finish.json", ".claude/failures"):
         (root / trace).unlink(missing_ok=True)
     return "\n".join(result.stderr[-300:] or "it found nothing" for result in results if result.returncode != CAUGHT)
 
@@ -128,6 +145,12 @@ def checks(root):
         if log.exists():
             lines += [json.loads(line) for line in log.read_text().splitlines()]
     return lines
+
+
+def failures(root):
+    """How often a hook failed itself. The agent is not held up then, so nothing was checked."""
+    logs = [root / ".gate/log/failures", root / ".claude/failures"]
+    return sum(len(log.read_text().splitlines()) for log in logs if log.exists())
 
 
 def conflicts(root):

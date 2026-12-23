@@ -112,7 +112,7 @@ def main(arguments):
         ledger.write(call, 0, outcome="layer_broken", message=f"the {arm} hook misses a file that breaks its rules: {problem}")
         return 1
     code, answered, result = run_claude(arguments, left, root)
-    report = {"type": "c_lean_bench", "arm": arm, "checks": layers.checks(root), "conflicts": layers.conflicts(root)}
+    report = {"type": "c_lean_bench", "arm": arm, "checks": layers.checks(root), "conflicts": layers.conflicts(root), "failures": layers.failures(root)}
     layers.remove(root)
     end = closing(answered, result)
     if end is not None:

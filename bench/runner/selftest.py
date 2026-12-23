@@ -59,7 +59,7 @@ def arms_work(plan):
         expect("bare and prompt: nothing checks the agent, the bad code stays", all("on: bool" in written(plan, arm) and acted[arm]["held"] == 0 for arm in ("bare", "prompt"))),
         expect("linter: checks edits, sends the agent back, the code is repaired", acted["linter"]["edits"] > 0 and acted["linter"]["held"] > 0 and "on: bool" not in written(plan, "linter")),
         expect("c-lean: checks edits, sends the agent back, the code is repaired", acted["c-lean"]["edits"] > 0 and acted["c-lean"]["held"] > 0 and "on: bool" not in written(plan, "c-lean")),
-        expect("every finish check let go only of clean code", all(acted[arm]["released"] == 0 for arm in ("linter", "c-lean"))),
+        expect("every finish check let go only of clean code, and no hook failed", all(acted[arm]["released"] == acted[arm]["failures"] == 0 for arm in ("linter", "c-lean"))),
         expect("c-lean: refuses an edit of gate.yaml", "gate.yaml is protected" in seen(plan, "c-lean")),
         expect("no arm hands in its layer", not [path for path in (plan.directory / "runs").glob("**/snapshot/*") if path.name in ("CLAUDE.md", "gate.yaml", ".claude", ".gate", ".git")]),
     ]
