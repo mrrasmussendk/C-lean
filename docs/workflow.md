@@ -129,6 +129,56 @@ with saved evidence when verified GitHub reviews are disabled. By default, these
 commands run without a human approving them. A plain sentence still works as a
 review reminder and existing sentence-only approvals remain valid.
 
+## Let c-lean run the agent
+
+`c-lean run` starts a coding agent, checks the result itself, and sends the agent back
+with the real errors until everything holds. The loop uses only the agent's command
+line, so it is the same for Claude Code, Codex and OpenCode. Install the agent and log
+in to it first.
+
+```sh
+c-lean run add-invoices --agent claude --budget 5
+```
+
+It works from the change record. At least one acceptance criterion needs a `test`
+verification, and the record and its checks have to be committed. Then:
+
+1. **Every check runs before the work, and has to fail.** One that already passes proves
+   nothing, so the run stops before an agent is paid. Say `before: pass` for a check that
+   guards something that works already:
+
+   ```yaml
+   - id: old-totals
+     description: Existing invoices keep their totals.
+     verification: {type: test, command: tools/verify-old-totals, before: pass}
+   ```
+
+2. **The agent works.** It gets the criteria, and the text of `--task <path>` if there is one.
+3. **c-lean runs the checks.** What the agent says about its work does not count. Once the
+   checks pass, the code rules are checked on the changed files too.
+4. **What is still open goes back to the agent,** in the same session, up to `--rounds` times.
+
+The agent may not change the record, the protected files, or the files a check consists of:
+those its command names, and those in a test directory it names. While one of them differs,
+the checks do not count. A script that a check calls indirectly is not covered. Do not name
+a file in a command that the work has to change; put the check in a script of its own.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Everything holds. Criteria for a person are listed; nothing is committed |
+| 1 | Not done: the rounds or the budget are used up, the agent failed, or a check proves nothing |
+| 2 | The run could not start or c-lean failed |
+| 3 | The agent filed a conflict that waits for you |
+
+The state is in `.gate/edit/runs/<id>.json`, not in the agent's session. The same command
+goes on after an interruption, also with another agent. The budget and the rounds then
+start anew.
+
+By default the agent may edit files, and its own settings decide what else it may do. An
+agent that has to ask for permission is refused, because nobody is there to answer.
+`--full-access` removes that limit; use it only in a container. The checks run with your own
+permissions and execute what the agent wrote, so run this only where you would run that code.
+
 ## Verified GitHub approvals
 
 To require independent review on github.com, add a policy to `gate.yaml` on

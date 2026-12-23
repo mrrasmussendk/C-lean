@@ -100,6 +100,7 @@ flowchart LR
 ```sh
 c-lean change new add-invoices          # fill in and commit the record before coding
 c-lean change show add-invoices         # review scope and approval status
+c-lean run add-invoices --agent claude  # or let c-lean drive Claude Code, Codex or OpenCode
 c-lean check --file src/invoices.py     # fast feedback while editing
 c-lean check --base origin/main         # complete merge decision
 ```
@@ -129,6 +130,7 @@ of the exact pull request commit before the full gate runs.
 | --- | --- | --- |
 | What can I run? | `c-lean help` | Commands and setup checklist |
 | How does this command work? | `c-lean check --help` | Usage, options and defaults |
+| Can an agent do this change, with proof? | [`c-lean run <id> --agent <name>`](docs/workflow.md#let-c-lean-run-the-agent) | Works in rounds until the acceptance checks pass |
 | What is wrong with this edited file? | `c-lean check --file <path>` | Native rules for one file |
 | Can this change merge? | `c-lean check --base origin/main` | All stages and hardening |
 | How does a script read the result? | `c-lean check --json` | One JSON object with findings and fixes |

@@ -21,10 +21,13 @@ internal static class Layout
     public const string EditOut = ".gate/edit";
     public const string Attempts = ".gate/edit/attempts.tsv";
     public const string Sessions = ".gate/edit/sessions";
+    /// <summary>The state and evidence of `c-lean run`, in a directory that git already ignores.</summary>
+    public static string Run(string id) => $".gate/edit/runs/{FileName(id)}.json";
+
     public const string Log = ".gate/log/checks.jsonl";
     public const string Conflicts = "conflicts";
 
-    /// <summary>The instruction files of the agents the gate knows: Claude Code reads the first, OpenCode the second.</summary>
+    /// <summary>The instruction files of the agents the gate knows: Claude Code reads the first, Codex and OpenCode the second.</summary>
     public static readonly IReadOnlyList<string> AgentInstructions = [ClaudeInstructions, "AGENTS.md"];
 
     public const string ClaudeInstructions = "CLAUDE.md";

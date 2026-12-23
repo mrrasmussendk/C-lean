@@ -94,6 +94,10 @@ passed every rule; reading it showed four things the rules got wrong or missed.
   copied the definitions, which are written for whoever implements a check. Each rule in
   `rules.yaml` now also has an `instruction`: one or two sentences in the imperative, with the
   repository's own limit. The definitions, and what the rules enforce, are unchanged.
+- **C-Lean can hold the loop itself.** Hooks depend on what each agent offers, and tidy code is
+  not yet right code. `c-lean run` starts Claude Code, Codex or OpenCode from outside, requires
+  each acceptance check to fail before the work, and runs the checks itself after every round.
+  `before: pass` marks a check that guards existing behaviour and is covered by the approval digest.
 
 ## Evidence-backed extension policies
 

@@ -8,6 +8,9 @@ internal sealed record Approval(string Approver, string At, string Digest);
 internal sealed record AcceptanceCriterion(string Id, string Description, string Type, string Command)
 {
     public bool IsTest => Type == "test";
+
+    /// <summary>The check guards something that works already. Every other check has to fail before the work.</summary>
+    public bool PassesBefore { get; init; }
 }
 
 /// <summary>One change.yaml (C1).</summary>

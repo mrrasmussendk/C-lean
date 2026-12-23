@@ -46,7 +46,7 @@ internal static class AcceptanceText
         }
 
         var type = Required(verification, "type");
-        return new AcceptanceCriterion(id, description, type, Command(verification, type));
+        return new AcceptanceCriterion(id, description, type, Command(verification, type)) { PassesBefore = PassesBefore(verification) };
     }
 
     private static string Command(YamlMappingNode verification, string type)
@@ -62,9 +62,24 @@ internal static class AcceptanceText
             throw Invalid(verification, $"unknown verification type '{type}'. Use test or human");
         }
 
-        Fields(verification, ["type", "command"]);
+        Fields(verification, ["type", "command", "before"]);
         var command = Required(verification, "command");
         return command.Any(char.IsControl) ? throw Invalid(verification, "command must be a single line with space-separated arguments") : command;
+    }
+
+    private static bool PassesBefore(YamlMappingNode verification)
+    {
+        if (!verification.Children.ContainsKey("before"))
+        {
+            return false;
+        }
+
+        return Required(verification, "before") switch
+        {
+            "pass" => true,
+            "fail" => false,
+            var other => throw Invalid(verification, $"unknown value '{other}' for before. Use fail (default) or pass"),
+        };
     }
 
     private static void Fields(YamlMappingNode map, IReadOnlyList<string> allowed)
