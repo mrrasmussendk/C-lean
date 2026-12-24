@@ -100,8 +100,6 @@ flowchart LR
 ```sh
 c-lean change new add-invoices          # fill in and commit the record before coding
 c-lean change show add-invoices         # review scope and approval status
-c-lean plan add-invoices --task task.md --agent claude  # an agent writes the checks; read them, commit them
-c-lean run add-invoices --agent claude  # or let c-lean drive Claude Code, Codex or OpenCode
 c-lean check --file src/invoices.py     # fast feedback while editing
 c-lean check --base origin/main         # complete merge decision
 ```
@@ -113,10 +111,16 @@ Set it to `false` to opt out of local approval. A configured GitHub review polic
 still requires approval. Run `c-lean instructions` after switching modes.
 See the [workflow](docs/workflow.md) for protected paths, test commands and hooks.
 
-`c-lean init` also installs [agent hooks](docs/workflow.md#agent-hooks). Claude Code and
-OpenCode are refused edits of protected files and get findings after each edit; Claude Code
-is also sent back while findings are left when it finishes.
-Hooks are feedback, and CI remains the gate. Already using C-Lean?
+**Working with a coding agent, start with the hooks.** `c-lean init` installs
+[agent hooks](docs/workflow.md#agent-hooks). Claude Code and OpenCode are refused edits of
+protected files and get findings after each edit. Claude Code is also checked when it
+finishes, and sent back while findings are left. OpenCode is not: there the agent has to run
+`c-lean check` itself, as `AGENTS.md` tells it to. Hooks are feedback, and CI remains the gate.
+
+`c-lean plan` and `c-lean run` are an [option on top](docs/workflow.md#let-c-lean-run-the-agent),
+for when you want to approve the checks before the work or protect what earlier changes did.
+In our benchmark they took 2.2 to 2.5 times the tokens of plain instructions, without passing
+clearly more hidden tests. Already using C-Lean?
 [Update your repository](docs/installation.md#update-a-repository-to-050).
 
 The [change record](docs/workflow.md#executable-acceptance-criteria) can pair each

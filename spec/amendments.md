@@ -116,6 +116,21 @@ hidden tests as without the loop.
   the records as bare tuples, which say less. A record outside a table still names nothing. Cases
   `DC03/e4-table-of-records`, `DC03/v5-record-outside-a-table`.
 
+## Hooks first, the loop as an option
+
+Fourteen runs compared three set-ups on the same two problems: plain instructions, the hooks, and
+`c-lean plan` with `c-lean run`.
+
+- **The hooks are the recommended way to work.** Hooks and loop both left no violations, against 3 to 12 per run with
+  instructions alone. The hooks took 6 to 10% more tokens (one run per problem), the loop 2.2 to 2.5 times as many
+  (three runs per problem). Neither passed clearly more hidden tests.
+- **Running the check is what matters, not who starts it.** The loop has no hooks, and its agents ran `c-lean check`
+  themselves. The benchmark's agents were stand-ins that started the edit check by hand, so the figures say what the
+  check does, not what one agent program adds.
+- **Claude Code and OpenCode differ at the finish only.** Given the same scripted model, both refused the protected file
+  and returned the findings of an edit, also in a subagent. A file written through the shell was caught by the finish
+  check in Claude Code (2.1.358) and by nothing in OpenCode (1.19.6).
+
 ## Evidence-backed extension policies
 
 See [theory and guarantees](../docs/theory.md) for the implemented models and primary

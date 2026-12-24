@@ -131,6 +131,12 @@ review reminder and existing sentence-only approvals remain valid.
 
 ## Let c-lean run the agent
 
+This is an option, not the normal way to work: start with the [agent hooks](#agent-hooks).
+Use it when you want to approve the checks before the work starts, or when what earlier
+changes did has to keep working. One agent writes the checks and another does the work, so
+expect at least twice the tokens. The checks share the agent's reading of the task: they
+prove that the work fits that reading, not that the reading is right.
+
 `c-lean run` starts a coding agent, checks the result itself, and sends the agent back
 with the real errors until everything holds. The loop uses only the agent's command
 line, so it is the same for Claude Code, Codex and OpenCode. Install the agent and log
@@ -350,9 +356,16 @@ hooks:
   guidance: full       # or scoped
 ```
 
-- **Files written through the shell** are not seen by the edit checks. The finish check
-  covers their findings, and `HD02` in CI covers protected paths. In OpenCode, run
-  `c-lean check --file <path>`.
+- **Files written through the shell** are not seen by the edit checks, and some agents write
+  most of their code that way. The finish check covers their findings, and `HD02` in CI
+  covers protected paths.
+- **OpenCode has no finish check.** What the agent wrote through the shell, or was told and
+  did not fix, stays until CI. `AGENTS.md` asks the agent to run `c-lean check` before it
+  finishes, but nothing makes it do so. Check the files yourself with
+  `c-lean check --file <path>`, or use `c-lean run --agent opencode`, which checks the
+  changed files itself after every round.
+- **Subagents are checked too**, after each edit, in both. The finish check runs when the main
+  agent finishes, and covers what they wrote.
 - **The agent may write its own change record**, one the default branch does not have.
   Every other protected path is refused, also when you asked for the edit: make it yourself.
 - **The finish check holds the agent up** until no finding stops it. It lets go after
