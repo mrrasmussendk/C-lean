@@ -42,7 +42,7 @@ def plan_step(messages):
     if done == 1:
         return write(f"/workspace/changes/{change}.yaml", RECORD.format(change=change, name=f"step_{uuid.uuid4().hex[:8]}.py"))
     if refused and done == 2:
-        return write(label, CHECK.format(name=re.search(r"step_\w+\.py", plain(messages)).group()))
+        return write(label, CHECK.format(name=re.findall(r"The program (step_\w+\.py)", plain(messages))[-1]))
     return "Done."
 
 
