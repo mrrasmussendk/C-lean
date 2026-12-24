@@ -102,6 +102,20 @@ passed every rule; reading it showed four things the rules got wrong or missed.
   `--scenarios` accepts only criteria in the form given, when, then, each with a check. The three
   are joined into the description, which the approval digest covers.
 
+## Changes from twelve benchmark runs
+
+Six of them used `c-lean run`, over five or six steps each. The code broke no rule, and passed about as many
+hidden tests as without the loop.
+
+- **Checks of earlier changes keep counting.** Two of the six runs broke at the last step what a check of the first
+  step had proved, because only the current record's checks ran. `c-lean run` now runs all of them, and `replaces`
+  names those that a change ends on purpose.
+- **Open questions come before the work.** Three runs stopped halfway on an example that contradicts the task's rules.
+  `c-lean plan` has the examples worked out first and prints what is unclear, and `c-lean run` waits for the answers.
+- **DC03 allows records in a named table.** `RELICS = {"intact": Relic(0.26, 20)}` tripped it, and the agent rewrote
+  the records as bare tuples, which say less. A record outside a table still names nothing. Cases
+  `DC03/e4-table-of-records`, `DC03/v5-record-outside-a-table`.
+
 ## Evidence-backed extension policies
 
 See [theory and guarantees](../docs/theory.md) for the implemented models and primary

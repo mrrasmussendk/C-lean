@@ -154,7 +154,7 @@ verification, and the record and its checks have to be committed. Then:
    ```
 
 2. **The agent works.** It gets the criteria, and the text of `--task <path>` if there is one.
-3. **c-lean runs the checks.** What the agent says about its work does not count. Once the
+3. **c-lean runs the checks,** also those of earlier changes. What the agent says about its work does not count. Once the
    checks pass, the code rules are checked on the changed files too.
 4. **What is still open goes back to the agent,** in the same session, up to `--rounds` times.
 
@@ -163,6 +163,22 @@ those its command names, those in a test directory it names, and everything in
 `checks/<id>/`. While one of them differs,
 the checks do not count. A script that a check calls indirectly is not covered. Do not name
 a file in a command that the work has to change; put the check in a script of its own.
+
+### What earlier changes checked
+
+The checks in every other committed record under `changes/` run as well. Those that pass before
+the work have to pass after it, and the agent may not change their files. One that already fails
+is listed and does not count. If the new change makes an earlier check wrong on purpose, say so
+in its record. The approval covers it, and later changes leave that check out too:
+
+```yaml
+replaces:
+  - check: add-invoices/total
+    because: Totals are now shown without tax.
+```
+
+If the agent finds such a conflict during the work, it files it and the run stops for you.
+The checks run one after another in every round, so keep them quick.
 
 ### Have the checks written
 
@@ -173,12 +189,19 @@ c-lean plan add-invoices --task task.md --agent claude
 An agent reads the task and writes `changes/add-invoices.yaml` and the checks in
 `checks/add-invoices/`. It may write nothing else. c-lean runs each check and sends the agent
 back while one passes before the work, unless it says `before: pass`, or cannot be started.
+It is shown the checks of earlier changes and names those the task makes wrong under `replaces`.
+
+Where the task can be read in two ways, or an example contradicts its rules, the record gets a
+sentence that starts with `Unclear:` instead of a check. `c-lean plan` prints these first, and
+`c-lean run` does not start before you replace each with what must hold. `--agent-decides` leaves
+them to the agent.
+
 Failing is not proof that a check is right: read them, correct them and commit them before
 `c-lean run`. The options are those of `run`, and an existing committed record is never changed.
 
 With `--scenarios`, every criterion has to be a scenario with a check. Where the task can be
-read in two ways, the agent chooses one and says so in `assumes`, instead of leaving a sentence
-that starts with `Unclear:`. A wrong choice is then enforced too, so read those first.
+read in two ways, the agent chooses one and says so in `assumes`, instead of leaving an
+`Unclear:` sentence. A wrong choice is then enforced too, so read those first.
 
 ```yaml
 acceptance:

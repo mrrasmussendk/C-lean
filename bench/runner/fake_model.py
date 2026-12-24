@@ -16,7 +16,7 @@ SENT_BACK = "Stop hook feedback"
 PLANNING = "Write the acceptance checks for the task below"
 LOOPING = "When you stop, c-lean runs the commands above itself"
 CHECK = "import pathlib, sys\n\npath = pathlib.Path('{name}')\nsys.exit(0 if path.exists() and '<{{name}}>' in path.read_text() else 'expected a label in {name}')\n"
-RECORD = "id: task\nreason: feature\nactor: bench\nacceptance:\n  - id: label\n    description: The program {name} prints a label.\n    verification: {{type: test, command: python3 checks/task/label.py}}\n"
+RECORD = "id: {change}\nreason: feature\nactor: bench\nacceptance:\n  - id: label\n    description: The program {name} prints a label.\n    verification: {{type: test, command: python3 checks/{change}/label.py}}\n"
 
 
 def plain(messages):
@@ -35,12 +35,14 @@ def written(messages):
 def plan_step(messages):
     """A check that passes already and its record, and the real check once c-lean has refused the first."""
     refused, done = "it already passes" in plain(messages), written(messages)
+    change = re.search(r"changes/(task-\d+)\.yaml", plain(messages)).group(1)
+    label = f"/workspace/checks/{change}/label.py"
     if done == 0:
-        return write("/workspace/checks/task/label.py", "print('fine')\n")
+        return write(label, "print('fine')\n")
     if done == 1:
-        return write("/workspace/changes/task.yaml", RECORD.format(name=f"step_{uuid.uuid4().hex[:8]}.py"))
+        return write(f"/workspace/changes/{change}.yaml", RECORD.format(change=change, name=f"step_{uuid.uuid4().hex[:8]}.py"))
     if refused and done == 2:
-        return write("/workspace/checks/task/label.py", CHECK.format(name=re.search(r"step_\w+\.py", plain(messages)).group()))
+        return write(label, CHECK.format(name=re.search(r"step_\w+\.py", plain(messages)).group()))
     return "Done."
 
 

@@ -39,17 +39,20 @@ internal static class RunRules
     }
 
     /// <summary>The first prompt of a session. It holds everything, because the agent may not be the one that began the work.</summary>
-    public static string Brief(ChangeRecord record, string task, IReadOnlyList<string> checkFiles) =>
+    public static string Brief(ChangeRecord record, string task, IReadOnlyList<string> checkFiles, IReadOnlyList<AcceptanceCriterion> holding) =>
         string.Join('\n', [
             $"Implement the change `{record.Id}` in this repository. Its change record is {record.Path}; it exists, so do not write another.",
             .. task.Length > 0 ? new[] { "", "The task:", "", task.Trim() } : [],
             "", "What the change must do:", "",
             .. record.Acceptance.Select(criterion => $"- {C1ChangeRecord.Describe(criterion)}"),
+            .. OpenQuestions.In(record).Count > 0 ? new[] { "", $"Nobody has answered the points that start with `{OpenQuestions.Mark}`. Choose the reading that fits the task best, and name your choices when you stop." } : [],
+            .. holding.Count > 0 ? new[] { "", "What earlier changes did, which works today and must keep working:", "" } : [],
+            .. holding.Select(check => $"- {C1ChangeRecord.Describe(check)}"),
             "", "How this works:", "",
             "- When you stop, c-lean runs the commands above itself. Only their result counts. What still fails comes back to you.",
             "- Solve the task in general. Never write code that only recognises the checks.",
             $"- Do not change the checks or the policy of this repository. These files must stay as they are: {string.Join(", ", checkFiles)}, and every file c-lean protects.",
-            "- If a check contradicts the task or cannot be met, run `c-lean conflict \"<why>\"` and stop.",
+            "- If a check contradicts the task or cannot be met, also one of an earlier change, run `c-lean conflict \"<why>\"` and stop.",
             "- Some of the work may be there already. Look before you write.",
             "- Leave your changes uncommitted.",
         ]) + "\n";

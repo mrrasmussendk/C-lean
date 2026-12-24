@@ -1,0 +1,7 @@
+findings:
+- rule: DC03
+  file: relics.js
+  line: 9
+- rule: DC03
+  file: relics.js
+  line: 10

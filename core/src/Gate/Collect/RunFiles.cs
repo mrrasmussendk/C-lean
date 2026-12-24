@@ -19,18 +19,32 @@ internal static class RunFiles
         RunText.State(Files.Read(Path(root, record))) is { } state && state.Digest == C1ChangeRecord.Digest(record) ? state : null;
 
     /// <summary>The state before the work: every check is run once, and the files that must stay as they are get recorded.</summary>
-    public static RunState Begin(string root, ChangeRecord record)
+    public static RunState Begin(string root, ChangeRecord record, EarlierWork earlier)
     {
-        var before = record.Acceptance.Where(check => check.IsTest).ToDictionary(check => check.Id, check => AcceptanceFiles.Execute(root, check).ExitCode);
+        var before = record.Acceptance.Where(check => check.IsTest).Concat(earlier.Checks)
+            .ToDictionary(check => check.Id, check => AcceptanceFiles.Execute(root, check).ExitCode);
         var tracked = Tracked(root);
         var policy = InputReader.Config(root).Protected;
         var held = tracked.Where(path => Glob.MatchesAny(policy, path) && !Glob.MatchesAny(record.DeclaredTests, path));
-        return new RunState(C1ChangeRecord.Digest(record), Contents(root, [.. CheckFiles(root, record), .. held]), before);
+        return new RunState(C1ChangeRecord.Digest(record), Contents(root, [.. CheckFiles(root, record), .. earlier.Files, .. held]), before);
     }
 
     /// <summary>The record and the files its checks consist of.</summary>
     public static IReadOnlyList<string> CheckFiles(string root, ChangeRecord record) =>
         [Layout.Record(record.Id), .. RunRules.CheckFiles(record, Tracked(root))];
+
+    /// <summary>
+    /// What the committed records of other changes check, and the files those checks consist of. A file the present
+    /// change declares as a test it modifies is left to the agent, as with the change's own checks.
+    /// </summary>
+    public static EarlierWork EarlierWork(string root, ChangeRecord record)
+    {
+        var tracked = Tracked(root);
+        var paths = tracked.Where(path => Layout.IsRecord(path) && path != Layout.Record(record.Id)).ToList();
+        var records = paths.Select(path => Documents.Read(System.IO.Path.Combine(root, path), text => ChangeText.Record(path, text))).ToList();
+        var files = records.SelectMany(other => RunRules.CheckFiles(other with { DeclaredTests = record.DeclaredTests }, tracked)).Concat(paths);
+        return new EarlierWork(records, EarlierChecks.Standing(record, records), files.Distinct().ToList());
+    }
 
     /// <summary>The files that no longer have the content they had when the run began.</summary>
     public static IReadOnlyList<string> Changed(string root, RunState state)

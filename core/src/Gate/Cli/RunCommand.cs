@@ -10,16 +10,27 @@ internal static class RunCommand
 {
     private const int OutputLimit = 4000;
     private const string ChangedFiles = "changed files";
+    private const string AgentDecides = "--agent-decides";
 
     public static readonly IReadOnlyList<CommandOption> Choices =
-        [.. AgentLoop.Choices, new("--fresh", "", "Forget an earlier run of this change and record the state before the work again.")];
+        [
+        .. AgentLoop.Choices,
+        new("--fresh", "", "Forget an earlier run of this change and record the state before the work again."),
+        new(AgentDecides, "", $"Start although the record still has points that start with `{OpenQuestions.Mark}`; the agent chooses."),
+    ];
 
     public static int Run(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
         var work = AgentLoop.Read(arguments);
         var record = Ready(work.Root, ChangeCommands.Id(words));
+        if (!Options.Has(arguments, AgentDecides))
+        {
+            RequireAnswers(record);
+        }
+
         var task = AgentLoop.Task(arguments);
-        var state = Opening(work.Root, record, Options.Has(arguments, "--fresh") ? null : RunFiles.Earlier(work.Root, record));
+        var earlier = Earlier(work.Root, record);
+        var state = Opening(work.Root, record, Options.Has(arguments, "--fresh") ? null : RunFiles.Earlier(work.Root, record)) ?? RunFiles.Begin(work.Root, record, earlier);
         var unproven = RunRules.Unproven(Checks(record), state.Before);
         if (unproven.Count > 0)
         {
@@ -28,21 +39,19 @@ internal static class RunCommand
         }
 
         var held = RunFiles.CheckFiles(work.Root, record);
+        var holding = EarlierChecks.Holding(earlier.Checks, state.Before);
         RunFiles.Save(work.Root, record, state);
         Tell([$"c-lean run: {record.Id} with {work.Agent.Name}, at most {work.Rounds} rounds",
-            $"The agent may not change: {string.Join(", ", held)} and {state.Fixed.Count} files in all"]);
+            $"The agent may not change: {string.Join(", ", held)} and {state.Fixed.Count} files in all",
+            .. Inherited(earlier.Checks, holding)]);
         var progress = AgentLoop.Run(work with
         {
-            Brief = RunRules.Brief(record, task, held),
-            Open = () => Open(work.Root, record, state),
-            Remember = round =>
-            {
-                state = state with { Rounds = [.. state.Rounds, round] };
-                RunFiles.Save(work.Root, record, state);
-            },
+            Brief = RunRules.Brief(record, task, held, holding),
+            Open = () => Open(work.Root, [.. Checks(record), .. holding], state),
+            Remember = round => RunFiles.Save(work.Root, record, state = state with { Rounds = [.. state.Rounds, round] }),
         });
         RunFiles.Save(work.Root, record, state with { Outcome = progress.Done ? "done" : progress.Stopped });
-        Tell(Closing(record, progress));
+        Tell(Closing(record, holding, progress));
         return AgentLoop.ExitCode(progress);
     }
 
@@ -69,12 +78,41 @@ internal static class RunCommand
         return loose.Count == 0 ? record : throw new GateFailure($"commit these first, so that what the agent must leave alone can be restored: {string.Join(", ", loose)}.");
     }
 
-    /// <summary>Go on from an earlier run, or record how things are before the work.</summary>
-    private static RunState Opening(string root, ChangeRecord record, RunState? earlier)
+    /// <summary>What the task leaves open is for the person who asked for the work.</summary>
+    private static void RequireAnswers(ChangeRecord record)
+    {
+        var questions = OpenQuestions.In(record);
+        if (questions.Count > 0)
+        {
+            throw new GateFailure($"{record.Path} still has {questions.Count} open questions:\n{string.Join('\n', questions.Select(question => $"  {question}"))}\nReplace each with what must hold, and commit the record. Or pass {AgentDecides} to let the agent choose.");
+        }
+    }
+
+    private static EarlierWork Earlier(string root, ChangeRecord record)
+    {
+        var earlier = RunFiles.EarlierWork(root, record);
+        var unknown = EarlierChecks.Unknown(record, earlier.Records);
+        if (unknown.Count > 0)
+        {
+            throw new GateFailure($"{record.Path}: {string.Join(" ", unknown)}");
+        }
+
+        var loose = RunFiles.Uncommitted(root, earlier.Files);
+        return loose.Count == 0 ? earlier : throw new GateFailure($"commit or restore these first, because the checks of earlier changes consist of them: {string.Join(", ", loose)}.");
+    }
+
+    private static IReadOnlyList<string> Inherited(IReadOnlyList<AcceptanceCriterion> standing, IReadOnlyList<AcceptanceCriterion> holding) =>
+    [
+        .. holding.Count > 0 ? new[] { $"Checks of earlier changes that must keep passing: {holding.Count}" } : [],
+        .. standing.Except(holding).Select(check => $"  does not count, it already fails: {check.Id}"),
+    ];
+
+    /// <summary>The earlier run to go on from, or null when there is none and the state before the work is still to be recorded.</summary>
+    private static RunState? Opening(string root, ChangeRecord record, RunState? earlier)
     {
         if (earlier is null)
         {
-            return RunFiles.Begin(root, record);
+            return null;
         }
 
         var changed = RunFiles.Changed(root, earlier);
@@ -85,7 +123,7 @@ internal static class RunCommand
     /// What is not right yet. Checks count for nothing while the files they consist of are changed, and the code rules
     /// wait until the checks pass: first right, then clean. The agent is not asked to repair files it may not touch.
     /// </summary>
-    private static IReadOnlyList<OpenItem> Open(string root, ChangeRecord record, RunState state)
+    private static IReadOnlyList<OpenItem> Open(string root, IReadOnlyList<AcceptanceCriterion> checks, RunState state)
     {
         var changed = RunFiles.Changed(root, state);
         if (changed.Count > 0)
@@ -93,7 +131,7 @@ internal static class RunCommand
             return [new OpenItem(ChangedFiles, $"These files must stay as they were, and the checks do not count until they do. Restore them exactly: {string.Join(", ", changed)}.")];
         }
 
-        var failed = Checks(record).Select(check => (check, result: AcceptanceFiles.Execute(root, check)))
+        var failed = checks.Select(check => (check, result: AcceptanceFiles.Execute(root, check)))
             .Where(ran => ran.result.ExitCode != 0).Select(ran => new OpenItem(ran.check.Id, Failure(ran.check, ran.result))).ToList();
         if (failed.Count > 0)
         {
@@ -110,10 +148,11 @@ internal static class RunCommand
         return $"{check.Description}\n`{check.Command}` failed (exit {result.ExitCode}):\n\n{(output.Length > OutputLimit ? "…" + output[^OutputLimit..] : output)}";
     }
 
-    private static IReadOnlyList<string> Closing(ChangeRecord record, WorkProgress progress) =>
+    private static IReadOnlyList<string> Closing(ChangeRecord record, IReadOnlyList<AcceptanceCriterion> holding, WorkProgress progress) =>
     [
         "", $"c-lean run: {AgentLoop.Ending(progress)}",
         .. Checks(record).Select(check => $"  {Verdict(check, progress)}  {C1ChangeRecord.Describe(check)}"),
+        .. holding.GroupBy(check => Verdict(check, progress)).Select(group => $"  {group.Key}  {group.Count()} of earlier changes"),
         .. progress.Open.Where(item => record.Acceptance.All(check => check.Id != item.Name)).Select(item => $"  open        {item.Name}: {item.Detail}"),
         .. record.Acceptance.Where(criterion => !criterion.IsTest).Select(criterion => $"  you decide  {C1ChangeRecord.Describe(criterion)}"),
         $"  evidence    {Layout.Run(record.Id)}",

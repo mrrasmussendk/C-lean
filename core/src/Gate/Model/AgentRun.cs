@@ -25,6 +25,9 @@ internal sealed record AgentReply(string Session, string Message, string Failure
 /// <summary>Something that keeps a run from being done: a check that fails, a rule, or a file the agent had to leave alone.</summary>
 internal sealed record OpenItem(string Name, string Detail);
 
+/// <summary>What earlier changes left behind: their records, the checks that still count, and the files of all their checks.</summary>
+internal sealed record EarlierWork(IReadOnlyList<ChangeRecord> Records, IReadOnlyList<AcceptanceCriterion> Checks, IReadOnlyList<string> Files);
+
 internal sealed record RunRound(string Agent, string Session, double? Cost, IReadOnlyList<string> Open);
 
 /// <summary>

@@ -125,6 +125,8 @@ def main(arguments):
     os.environ.update(environment())
     start_repository(root)
     layers.INSTALL[arm](root)
+    if looped:
+        loop.restore(root)
     commit_start(root)
     problem = layers.broken(arm, root)
     if problem:

@@ -16,6 +16,9 @@ internal sealed record AcceptanceCriterion(string Id, string Description, string
     public bool IsScenario { get; init; }
 }
 
+/// <summary>A check of an earlier change, named `change/check`, that this change makes wrong on purpose.</summary>
+internal sealed record ReplacedCheck(string Check, string Because);
+
 /// <summary>One change.yaml (C1).</summary>
 internal sealed record ChangeRecord(string Path, string Id, IReadOnlyList<string> Reasons, string Actor)
 {
@@ -27,6 +30,9 @@ internal sealed record ChangeRecord(string Path, string Id, IReadOnlyList<string
     public IReadOnlyList<string> DeletedTests { get; init; } = [];
 
     public IReadOnlyList<AcceptanceCriterion> Acceptance { get; init; } = [];
+
+    /// <summary>What earlier changes promised and this one ends. Everything else they check has to keep working.</summary>
+    public IReadOnlyList<ReplacedCheck> Replaces { get; init; } = [];
 
     public bool ExistsAtBase { get; init; }
 

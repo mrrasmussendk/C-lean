@@ -1,0 +1,7 @@
+findings:
+- rule: DC03
+  file: relics.py
+  line: 11
+- rule: DC03
+  file: relics.py
+  line: 12

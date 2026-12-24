@@ -192,7 +192,7 @@ These are the brakes on the size rules. FR03 is measured per change, because abs
 
 [Rule interactions](rule-interactions.md) defines the relationships between these rules.
 FR02's effect-wrapper exception makes FX01's boundary practical; anonymous callbacks
-are exempt in all languages. Named constant tables satisfy DC03. Assertion helpers
+are exempt in all languages. Named constant tables satisfy DC03, also when their rows are records made by a constructor. Assertion helpers
 in the same test file satisfy TS01. The neutral corpus records these interpretations.
 A new rule or threshold can make a particular change infeasible; the policy owner
 must resolve that conflict rather than asking the implementer to game another rule.
@@ -244,6 +244,8 @@ Every change carries one `changes/<id>.yaml` record committed before implementat
 - **Reason:** exactly one, from a fixed taxonomy (feature, fix, refactor, dependency, performance, compliance), plus the actor who asked for it.
 - **Architecture delta:** edges added and edges removed (C2).
 - **Acceptance criteria** may be sentences or entries with a unique `id`, a `description` and `verification.type` of `human` or `test`. A test requires a command, and may say `before: pass` when it guards behaviour that works before the change (default `fail`; `c-lean run` requires every check to answer that way before the work). All of these fields participate in the approval digest. Sentence-only records keep their prior digest. The full check and the rules stage run each test once after the record passes C1. A missing command executable, a nonzero exit or a 120-second timeout blocks. Human items are reported for review.
+- **Replaced checks:** `replaces` lists test criteria of earlier records as `<change id>/<criterion id>`, each with `because`. `c-lean run` requires every other test criterion of the committed records that passes before the work to pass after it. The entries participate in the approval digest; a record without them keeps its prior digest.
+- **Open questions** are sentences that start with `Unclear:`. `c-lean run` does not start while the record has one, unless `--agent-decides` is given.
 - **Verified approvals** are optional. If configured, the full check and the rules stage require a clean checkout and live GitHub reviews of the exact PR head. The reviewer policy at the target tip takes precedence over the proposal. The named approver and enough distinct eligible accounts must approve. See the [review policy](../docs/workflow.md#verified-github-approvals).
 - **Declared test changes:** existing tests the change will modify or delete, each with a reason (HD03).
 - A change that needs two reasons is two changes. The core rejects a record with more than one.

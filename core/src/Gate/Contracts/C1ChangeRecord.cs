@@ -66,6 +66,11 @@ internal static class C1ChangeRecord
             fields = [.. fields, guards];
         }
 
+        if (record.Replaces.Count > 0)
+        {
+            fields = [.. fields, .. record.Replaces.Select(replaced => new[] { "replaces", replaced.Check, replaced.Because })];
+        }
+
         var text = string.Concat(fields.Select(field => $"[{field.Count}]" + string.Concat(field.Select(value => $"{value.Length}:{value}"))));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
     }

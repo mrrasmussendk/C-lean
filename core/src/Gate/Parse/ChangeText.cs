@@ -19,6 +19,7 @@ internal static class ChangeText
             DeclaredTests = TestNames(tests, "modify").Concat(TestNames(tests, "delete")).ToList(),
             DeletedTests = TestNames(tests, "delete"),
             Acceptance = AcceptanceText.Criteria(root),
+            Replaces = AcceptanceText.Replaced(root),
             Approval = Approval(Yaml.Map(root, "approval")),
         };
     }

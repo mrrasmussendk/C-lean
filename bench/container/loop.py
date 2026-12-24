@@ -5,16 +5,23 @@ hold. c-lean starts Claude Code through `turn.py`, which keeps the ledger and th
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 import layers
 
-ID = "task"
+KEPT = ".git/bench-checks"
 ROUNDS = {"plan": 3, "run": 4}
 TURNS = Path("/opt/bench/turns")
 CONFLICT = 3
+
+
+def restore(root):
+    """Puts back the checks of the checkpoints before this one. They wait in .git, because the code that is handed in must not hold them."""
+    if (root / KEPT).exists():
+        shutil.copytree(root / KEPT, root, dirs_exist_ok=True)
 
 
 class Loop:
@@ -23,6 +30,7 @@ class Loop:
     def __init__(self, root, arguments, allowance, environment):
         split = arguments.index("--")
         self.root, self.allowance = root, allowance
+        self.id = f"task-{len(list((root / KEPT / 'changes').glob('*'))) + 1}"
         self.flags = [flag for flag in arguments[:split] if flag != "--print"]
         self.task = arguments[split + 1]
         self.scratch = Path(tempfile.mkdtemp(prefix="bench-loop-"))
@@ -43,8 +51,8 @@ class Loop:
     def c_lean(self, command):
         """A limit on starting rounds only. A turn that has begun may use the money of the whole run, as in the other arms."""
         budget = max(self.allowance - self.spent(), 0.01)
-        result = subprocess.run([layers.C_LEAN, command, ID, "--agent", "claude", "--task", str(self.scratch / "task.md"), "--rounds", str(ROUNDS[command]),
-                                 "--budget", f"{budget:.2f}", "--full-access"], cwd=self.root, env=self.environment, capture_output=True, text=True, check=False)
+        result = subprocess.run([layers.C_LEAN, command, self.id, "--agent", "claude", "--task", str(self.scratch / "task.md"), "--rounds", str(ROUNDS[command]),
+                                 "--budget", f"{budget:.2f}", "--full-access", *(["--agent-decides"] if command == "run" else [])], cwd=self.root, env=self.environment, capture_output=True, text=True, check=False)
         return result.returncode, (result.stdout + result.stderr)[-4000:]
 
     def direct(self):
@@ -58,6 +66,7 @@ class Loop:
         if self.failed():
             return report
         if planned == 0:
+            self.keep()
             for step in (["add", "-A"], ["commit", "-q", "--no-verify", "-m", "Checks for the task"]):
                 subprocess.run(["git", *step], cwd=self.root, env=self.environment, check=True, capture_output=True)
             before = len(self.turns())
@@ -68,9 +77,16 @@ class Loop:
             self.direct()
         return report
 
+    def keep(self):
+        """For the checkpoints after this one. A check that still fails when they begin does not count there."""
+        for name in (f"changes/{self.id}.yaml", f"checks/{self.id}"):
+            target = self.root / KEPT / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["cp", "-r", str(self.root / name), str(target)], check=True)
+
     def checks(self):
-        record = self.root / f"changes/{ID}.yaml"
-        return {"record": record.read_text(), "files": {path.name: path.read_text(errors="replace") for path in sorted((self.root / f"checks/{ID}").rglob("*")) if path.is_file() and path.suffix != ".pyc"}} if record.exists() else {}
+        record = self.root / f"changes/{self.id}.yaml"
+        return {"record": record.read_text(), "files": {path.name: path.read_text(errors="replace") for path in sorted((self.root / f"checks/{self.id}").rglob("*")) if path.is_file() and path.suffix != ".pyc"}} if record.exists() else {}
 
     def transcript(self):
         path = self.scratch / "stream.jsonl"

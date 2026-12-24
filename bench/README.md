@@ -44,7 +44,8 @@ bench/bench score loop-1
 
 The hidden tests are never in the container. The agent writes the checks from the same task text that every arm gets, in a
 session of its own, and does not do the work there. The session that does the work may not change them. They are taken out before the
-code is handed in, so each checkpoint starts with new ones. If no usable checks come out after three rounds, or the agent files a
+code is handed in, and put back when the next checkpoint begins: what passes then has to keep passing, unless the new record names it
+under `replaces`. Nobody is there to answer what the task leaves open, so the agent decides (`--agent-decides`). If no usable checks come out after three rounds, or the agent files a
 conflict because a check contradicts the task, the task is done as in the `prompt` arm. A check may misread the task, and then the loop pushes the agent the wrong way; that is part of
 what is measured.
 

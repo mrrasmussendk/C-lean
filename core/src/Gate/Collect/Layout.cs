@@ -48,4 +48,6 @@ internal static class Layout
     public const string Records = "changes";
 
     public static string Record(string id) => $"{Records}/{id}.yaml";
+
+    public static bool IsRecord(string path) => Path.GetDirectoryName(path) == Records && Path.GetExtension(path) == ".yaml";
 }

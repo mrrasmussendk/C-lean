@@ -10,7 +10,7 @@ TOOLS = Path("/opt/bench")
 C_LEAN = str(TOOLS / "bin/c-lean")
 SEED = "bench_seed.py"
 FILES = ("gate.yaml", "architecture.yaml", "gate.lock", ".c-leanignore", "CLAUDE.md", "AGENTS.md")
-DIRECTORIES = (".claude", ".opencode", ".gate", ".github", "changes", "conflicts", "checks/task")
+DIRECTORIES = (".claude", ".opencode", ".gate", ".github", "changes", "conflicts")
 
 HOW_TO_WORK = """## Clean code gate
 
@@ -142,9 +142,9 @@ def broken(arm, root):
 
 
 def remove_plan(root):
-    """The checks of the c-lean-run arm, when they cannot be used."""
-    for name in ("changes", "checks/task"):
-        shutil.rmtree(root / name, ignore_errors=True)
+    """The checks of the c-lean-run arm, when they cannot be used and before the code is handed in."""
+    for path in (root / "changes", *root.glob("checks/task-*")):
+        shutil.rmtree(path, ignore_errors=True)
 
 
 def remove(root):
@@ -153,6 +153,7 @@ def remove(root):
         (root / name).unlink(missing_ok=True)
     for name in DIRECTORIES:
         shutil.rmtree(root / name, ignore_errors=True)
+    remove_plan(root)
     if (root / "checks").is_dir() and not any((root / "checks").iterdir()):
         (root / "checks").rmdir()
 

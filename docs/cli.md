@@ -71,6 +71,7 @@ unexpected positional arguments fail with exit 2 before the handler runs.
 | `--budget <dollars>` | `plan`, `run` | Start no round after this much is spent. Not for `codex`, which does not report cost |
 | `--full-access` | `plan`, `run` | Let the agent run any command without asking |
 | `--fresh` | `run` | Forget an earlier run and record the state before the work again |
+| `--agent-decides` | `run` | Start although the record still has points that start with `Unclear:` |
 | `--rule <ID>`, `--file <path>` | `conflict` | The rule that cannot be satisfied, and where |
 
 `--file` cannot be combined with `--base`, `--offline`, or `--stage`. It does not

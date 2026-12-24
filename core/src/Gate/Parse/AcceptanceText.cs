@@ -26,6 +26,29 @@ internal static class AcceptanceText
         return duplicate is null ? criteria : throw Invalid(value, $"duplicate criterion id '{duplicate.Key}'");
     }
 
+    /// <summary>The earlier checks a record ends. An entry that cannot be read must not look like a check that still counts.</summary>
+    public static IReadOnlyList<ReplacedCheck> Replaced(YamlMappingNode root)
+    {
+        if (!root.Children.TryGetValue("replaces", out var value))
+        {
+            return [];
+        }
+
+        return value is YamlSequenceNode list ? list.Children.Select(Replacement).ToList()
+            : throw Invalid(value, "`replaces` must be a list of mappings with check and because");
+    }
+
+    private static ReplacedCheck Replacement(YamlNode node)
+    {
+        if (node is not YamlMappingNode map)
+        {
+            throw Invalid(node, "each entry of `replaces` must be a mapping with check and because");
+        }
+
+        Fields(map, ["check", "because"]);
+        return new ReplacedCheck(Required(map, "check"), Required(map, "because"));
+    }
+
     private static AcceptanceCriterion Criterion(YamlNode node)
     {
         if (node is YamlScalarNode sentence)

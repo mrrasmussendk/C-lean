@@ -88,6 +88,8 @@ def arms_work(plan):
         expect("c-lean: refuses an edit of gate.yaml", "gate.yaml is protected" in seen(plan, "c-lean")),
         expect("c-lean-run: refuses a check that proves nothing, sends the agent back until the check holds",
                len(loops(plan)) == run.checkpoints(PROBLEM) and all(loop["proved"] and loop["rounds"] == 2 and "round 1: still open: checks" in loop["plan"] for loop in loops(plan)) and "on: bool" not in written(plan, "c-lean-run")),
+        expect("c-lean-run: what earlier checkpoints checked has to keep working",
+               [f"must keep passing: {number}" in loop["run"] for number, loop in enumerate(loops(plan))] == [number > 0 for number in range(run.checkpoints(PROBLEM))]),
         expect("no arm hands in its layer", not [path for path in (plan.directory / "runs").glob("**/snapshot/*") if path.name in ("CLAUDE.md", "gate.yaml", ".claude", ".gate", ".git", "changes", "checks")]),
     ]
 

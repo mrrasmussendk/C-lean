@@ -24,7 +24,7 @@ internal static class PlanRules
         ];
     }
 
-    public static string Brief(string id, string task, PlanStyle style) =>
+    public static string Brief(string id, string task, PlanStyle style, IReadOnlyList<AcceptanceCriterion> earlier) =>
         string.Join('\n', [
             "Write the acceptance checks for the task below. Do not do the task: another agent does it later, and your checks decide whether it succeeded.",
             "", "The task:", "", task.Trim(), "",
@@ -36,10 +36,21 @@ internal static class PlanRules
             "How to choose the checks:", "",
             "- Go through the task sentence by sentence. Cover every requirement a program can observe, with the exact names, formats, exit codes and examples the task gives, and the edge cases that follow from it.",
             style.TwoReadings,
+            "- Work out every example in the task by its written rules before you make a check of it. Where the two disagree, the task can be read in two ways: that part of the example is not settled, so no check may depend on it without saying so as above.",
             "- Do not depend on names or files inside the solution that the task does not mention.",
             $"{style.Coverage} Each finishes within a minute, needs no network, cleans up after itself, and does not depend on another check.",
             "- c-lean runs every check now, before the work. Each must fail, and because the requirement does not hold yet. Only a check of something that works today and must keep working passes now; mark it `before: pass`.",
             "- A command is one program with arguments separated by spaces. No shell reads it.",
             "- Leave everything uncommitted, and change no other file.",
+            .. earlier.Count > 0 ? Replacing(earlier) : [],
         ]) + "\n";
+
+    /// <summary>Earlier checks keep counting, so one that the task makes wrong has to be named before the work.</summary>
+    private static IReadOnlyList<string> Replacing(IReadOnlyList<AcceptanceCriterion> earlier) =>
+    [
+        "", "Checks of earlier changes:", "",
+        "These keep running, so do not write them again. If the task changes what one of them checks, name it in the record with the words of the task that change it, and write a check of the new behaviour. Name none that can still hold.", "",
+        "replaces:", "  - {check: <change id>/<check id>, because: The task now says that ...}", "",
+        .. earlier.Select(check => $"- {check.Id}: {check.Description} (`{check.Command}`)"),
+    ];
 }

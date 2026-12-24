@@ -203,6 +203,86 @@ class RunChecks(unittest.TestCase):
         self.record([ANSWER | {"verification": {"type": "test", "command": "python3 checks/answer/magic.py"}}])
         self.go({"do": "printf 42 > answer.txt"})
 
+    def earlier(self, *checks, name="old", **fields):
+        """A finished change with one check per (id, command), committed before the present one."""
+        acceptance = [{"id": identity, "description": f"The {identity} works.", "verification": {"type": "test", "command": command}} for identity, command in checks]
+        (self.root / f"changes/{name}.yaml").write_text(yaml.safe_dump({"id": name, "reason": "feature", "actor": "Dana", "acceptance": acceptance} | fields))
+        self.git("add", ".")
+        self.git("commit", "-qm", "An earlier change")
+
+    def test_what_earlier_changes_check_has_to_keep_working(self):
+        self.script(self.root / "checks/old/app.sh", "#!/bin/sh\ntest -s app.py || { echo 'the app is empty'; exit 1; }\n")
+        self.earlier(("app", "checks/old/app.sh"), ("later", "tools/verify 43"))
+        said = self.go({"do": "printf 42 > answer.txt; : > app.py"}, {"do": "git checkout -q app.py"})
+        first, second = (turn["prompt"] for turn in self.turns())
+        self.assertIn("old/app [test] The app works.", first)
+        self.assertNotIn("old/later", first)
+        self.assertIn("the app is empty", second)
+        self.assertIn("does not count, it already fails: old/later", said)
+        self.assertIn("round 1: still open: old/app", said)
+        self.assertIn("now passes  answer", said)
+        self.assertIn("still pass  1 of earlier changes", said)
+
+    def test_the_checks_of_earlier_changes_may_not_be_changed_either(self):
+        self.script(self.root / "checks/old/app.sh", "#!/bin/sh\ntest -s app.py\n")
+        self.earlier(("app", "checks/old/app.sh"))
+        said = self.go({"do": "printf 42 > answer.txt; : > app.py; echo exit 0 > checks/old/app.sh"}, {"do": "git checkout -q ."})
+        self.assertIn("round 1: still open: changed files", said)
+        self.assertIn("checks/old/app.sh", self.turns()[1]["prompt"])
+        (self.root / "answer.txt").unlink()
+        with (self.root / "checks/old/app.sh").open("a") as check:
+            check.write("# mine\n")
+        self.assertIn("commit or restore these first", self.go(options=["--fresh"], expected=2))
+
+    def test_a_change_may_end_what_an_earlier_one_promised_if_its_record_says_so(self):
+        self.earlier(("empty", "sh -c true"), ("absent", "test ! -e answer.txt"))
+        work = {"do": "printf 42 > answer.txt"}
+        self.assertIn("fails       1 of earlier changes", self.go(work, options=["--rounds", "1"], expected=1))
+        (self.root / "answer.txt").unlink()
+        self.record([ANSWER], replaces=[{"check": "old/absent", "because": "There is an answer now."}])
+        self.assertIn("still pass  1 of earlier changes", self.go(work))
+        shown = subprocess.run([GATE, "change", "show", "answer"], cwd=self.root, capture_output=True, text=True, timeout=10).stdout
+        self.assertIn("old/absent: There is an answer now.", shown)
+        self.git("add", ".")
+        self.git("commit", "-qm", "Done")
+        self.record([ANSWER | {"verification": {"type": "test", "command": "tools/verify 42", "before": "pass"}}])
+        self.assertIn("must keep passing: 1", self.go(options=["--fresh"]))
+
+    def test_a_replaced_check_stays_replaced_in_later_changes(self):
+        self.earlier(("absent", "test ! -e other.txt"))
+        self.earlier(("other", "true"), name="newer", replaces=[{"check": "old/absent", "because": "Another file is wanted."}])
+        said = self.go({"do": "printf 42 > answer.txt; touch other.txt"})
+        self.assertIn("must keep passing: 1", said)
+        self.assertNotIn("old/absent", said)
+
+    def test_a_replacement_that_names_nothing_is_refused(self):
+        self.earlier(("app", "test -s app.py"))
+        for replaces, reason in (([{"check": "old/ap", "because": "x"}], "names 'old/ap', which no earlier change checks"), ([{"check": "old/app"}], "'because' must be a nonempty string"),
+                                 ("old/app", "must be a list of mappings"), (["old/app"], "must be a mapping")):
+            with self.subTest(replaces=replaces):
+                self.record([ANSWER], replaces=replaces)
+                self.assertIn(reason, self.go(expected=2))
+        self.assertEqual([], self.turns())
+
+    def test_an_approval_covers_what_is_replaced(self):
+        self.earlier(("app", "test -s app.py"))
+        digests = set()
+        for fields in ({}, {"replaces": [{"check": "old/app", "because": "x"}]}, {"replaces": [{"check": "old/app", "because": "y"}]}):
+            self.record([ANSWER], commit=False, **fields)
+            subprocess.run([GATE, "change", "approve", "answer"], cwd=self.root, check=True, capture_output=True, timeout=10)
+            digests.add(yaml.safe_load((self.root / "changes/answer.yaml").read_text())["approval"]["digest"])
+        self.assertEqual(3, len(digests))
+
+    def test_an_open_question_waits_for_a_person_unless_the_agent_may_decide(self):
+        question = "Unclear: the example says 41 and the rule says 42."
+        self.record([ANSWER, question])
+        said = self.go(expected=2)
+        self.assertIn(question, said)
+        self.assertIn("--agent-decides", said)
+        self.assertEqual([], self.turns())
+        self.assertIn(f"you decide  {question}", self.go({"do": "printf 42 > answer.txt"}, options=["--agent-decides"]))
+        self.assertIn("name your choices when you stop", self.turns()[0]["prompt"])
+
     def plan(self, *steps, expected=0, options=(), task="Give the answer."):
         (self.root / "task.md").write_text(task)
         self.git("add", "task.md")
@@ -210,9 +290,9 @@ class RunChecks(unittest.TestCase):
         return self.go(*steps, command=("plan", "new"), expected=expected, options=["--task", "task.md", *options])
 
     @staticmethod
-    def proposal(check="[ -e answer.txt ]", acceptance=None, identity="new"):
+    def proposal(check="[ -e answer.txt ]", acceptance=None, identity="new", **fields):
         criteria = [{"id": "there", "description": "There is an answer.", "verification": {"type": "test", "command": "sh checks/new/there.sh"}}] if acceptance is None else acceptance
-        record = json.dumps({"id": identity, "reason": "feature", "actor": "Dana", "acceptance": criteria})
+        record = json.dumps({"id": identity, "reason": "feature", "actor": "Dana", "acceptance": criteria} | fields)
         return f"mkdir -p checks/new changes; echo '{check}' > checks/new/there.sh; echo '{record}' > changes/new.yaml"
 
     def test_a_plan_is_accepted_when_its_checks_can_prove_something(self):
@@ -227,6 +307,19 @@ class RunChecks(unittest.TestCase):
         self.log.unlink()
         self.assertIn("now passes  there", self.go({"do": "touch answer.txt; echo true > checks/new/there.sh"}, {"do": "git checkout -q checks"}, command=("run", "new")))
         self.assertIn("committed already", self.plan(expected=2))
+
+    def test_a_plan_shows_its_questions_first_and_knows_the_earlier_checks(self):
+        self.earlier(("app", "test -s app.py"))
+        question = "Unclear: the example says 41 and the rule says 42."
+        there = {"id": "there", "description": "There is an answer.", "verification": {"type": "test", "command": "sh checks/new/there.sh"}}
+        unknown = self.proposal(acceptance=[there, question], replaces=[{"check": "old/nothing", "because": "x"}])
+        said = self.plan({"do": unknown}, {"do": self.proposal(acceptance=[there, question])})
+        first, second = (turn["prompt"] for turn in self.turns())
+        self.assertIn("- old/app: The app works.", first)
+        self.assertIn("Work out every example", first)
+        self.assertIn("names 'old/nothing', which no earlier change checks", second)
+        self.assertLess(said.index("Decide these before the work starts"), said.index("must do"))
+        self.assertEqual(2, said.count(question))
 
     def test_a_plan_does_not_do_the_work(self):
         said = self.plan({"do": f"{self.proposal()}; echo >> app.py; touch early.py"}, {"do": "git checkout -q app.py; rm early.py"})

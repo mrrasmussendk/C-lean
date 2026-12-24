@@ -33,7 +33,7 @@ internal static class PlanCommand
 
         var before = RunFiles.Loose(root);
         var style = Options.Has(arguments, Scenarios) ? PlanStyle.Scenarios : PlanStyle.Sentences;
-        var progress = AgentLoop.Run(work with { Brief = PlanRules.Brief(id, task, style), Open = () => Open(root, id, before, style) });
+        var progress = AgentLoop.Run(work with { Brief = PlanRules.Brief(id, task, style, Standing(root, id)), Open = () => Open(root, id, before, style) });
         Surroundings.Print("");
         Surroundings.Print($"c-lean plan: {AgentLoop.Ending(progress)}");
         foreach (var line in progress.Done ? Proposal(root, id) : progress.Open.Select(item => $"  open  {item.Name}: {item.Detail}"))
@@ -46,9 +46,22 @@ internal static class PlanCommand
 
     private static IReadOnlyList<string> Proposal(string root, string id) =>
     [
+        .. Questions(ChangeStatus.Existing(root, id)),
         .. ChangeStatus.Summary(ChangeStatus.Existing(root, id)),
         $"Read the checks in {PlanRules.Checks(id)}: they decide what counts as done. Commit them with the record, then run `c-lean run {id}`.",
     ];
+
+    /// <summary>First what only a person can settle: it is easy to miss below a page of checks.</summary>
+    private static IReadOnlyList<string> Questions(ChangeRecord record)
+    {
+        var questions = OpenQuestions.In(record);
+        return questions.Count == 0 ? []
+            : ["Decide these before the work starts. Replace each in the record with what must hold:", .. questions.Select(question => $"  {question}"), ""];
+    }
+
+    /// <summary>The checks of earlier changes. The record is not written yet, so nothing is replaced yet.</summary>
+    private static IReadOnlyList<AcceptanceCriterion> Standing(string root, string id) =>
+        RunFiles.EarlierWork(root, new ChangeRecord(Layout.Record(id), id, [], "") { Delta = new Delta([], []), DeclaredTests = [] }).Checks;
 
     private static IReadOnlyList<OpenItem> Open(string root, string id, IReadOnlyDictionary<string, string> before, PlanStyle style)
     {
@@ -73,7 +86,7 @@ internal static class PlanCommand
     private static IReadOnlyList<OpenItem> Judge(string root, string id, PlanStyle style)
     {
         var record = ChangeStatus.Existing(root, id);
-        var problems = PlanRules.Problems(id, record, style);
+        IReadOnlyList<string> problems = [.. PlanRules.Problems(id, record, style), .. EarlierChecks.Unknown(record, RunFiles.EarlierWork(root, record).Records)];
         if (problems.Count > 0)
         {
             return [new OpenItem("change record", string.Join('\n', problems))];
