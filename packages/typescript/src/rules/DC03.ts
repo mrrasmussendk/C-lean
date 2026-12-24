@@ -59,13 +59,18 @@ function wraps(holder: ts.Node): boolean {
     || ts.isSatisfiesExpression(holder);
 }
 
-/** The outermost array or object literal the value is an element of, with what wraps it; else the value itself. */
+/**
+ * The outermost array or object literal the value is an element of, with what wraps it; else the value itself.
+ * A record made with `new` is a row of the table it is in; one that stands alone does not name its values.
+ */
 function tableOf(value: ts.Node): ts.Node {
-  let table = value;
-  for (let collection = collectionOf(table); collection; collection = collectionOf(table)) {
-    table = wholeValue(collection);
-  }
-  return table;
+  const collection = collectionOf(value);
+  if (collection) return tableOf(wholeValue(collection));
+  const holder = value.parent;
+  if (!ts.isNewExpression(holder) || holder.expression === value) return value;
+  const row = wholeValue(holder);
+  const table = tableOf(row);
+  return table === row ? value : table;
 }
 
 /** The array or object literal that holds the value as an element, as a property's value or as a property's key. */

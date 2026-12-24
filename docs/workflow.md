@@ -129,6 +129,114 @@ with saved evidence when verified GitHub reviews are disabled. By default, these
 commands run without a human approving them. A plain sentence still works as a
 review reminder and existing sentence-only approvals remain valid.
 
+## Let c-lean run the agent
+
+This is an option, not the normal way to work: start with the [agent hooks](#agent-hooks).
+Use it when you want to approve the checks before the work starts, or when what earlier
+changes did has to keep working. One agent writes the checks and another does the work, so
+expect at least twice the tokens. The checks share the agent's reading of the task: they
+prove that the work fits that reading, not that the reading is right.
+
+`c-lean run` starts a coding agent, checks the result itself, and sends the agent back
+with the real errors until everything holds. The loop uses only the agent's command
+line, so it is the same for Claude Code, Codex and OpenCode. Install the agent and log
+in to it first.
+
+```sh
+c-lean run add-invoices --agent claude --budget 5
+```
+
+It works from the change record. At least one acceptance criterion needs a `test`
+verification, and the record and its checks have to be committed. Then:
+
+1. **Every check runs before the work, and has to fail.** One that already passes proves
+   nothing, so the run stops before an agent is paid. Say `before: pass` for a check that
+   guards something that works already:
+
+   ```yaml
+   - id: old-totals
+     description: Existing invoices keep their totals.
+     verification: {type: test, command: tools/verify-old-totals, before: pass}
+   ```
+
+2. **The agent works.** It gets the criteria, and the text of `--task <path>` if there is one.
+3. **c-lean runs the checks,** also those of earlier changes. What the agent says about its work does not count. Once the
+   checks pass, the code rules are checked on the changed files too.
+4. **What is still open goes back to the agent,** in the same session, up to `--rounds` times.
+
+The agent may not change the record, the protected files, or the files a check consists of:
+those its command names, those in a test directory it names, and everything in
+`checks/<id>/`. While one of them differs,
+the checks do not count. A script that a check calls indirectly is not covered. Do not name
+a file in a command that the work has to change; put the check in a script of its own.
+
+### What earlier changes checked
+
+The checks in every other committed record under `changes/` run as well. Those that pass before
+the work have to pass after it, and the agent may not change their files. One that already fails
+is listed and does not count. If the new change makes an earlier check wrong on purpose, say so
+in its record. The approval covers it, and later changes leave that check out too:
+
+```yaml
+replaces:
+  - check: add-invoices/total
+    because: Totals are now shown without tax.
+```
+
+If the agent finds such a conflict during the work, it files it and the run stops for you.
+The checks run one after another in every round, so keep them quick.
+
+### Have the checks written
+
+```sh
+c-lean plan add-invoices --task task.md --agent claude
+```
+
+An agent reads the task and writes `changes/add-invoices.yaml` and the checks in
+`checks/add-invoices/`. It may write nothing else. c-lean runs each check and sends the agent
+back while one passes before the work, unless it says `before: pass`, or cannot be started.
+It is shown the checks of earlier changes and names those the task makes wrong under `replaces`.
+
+Where the task can be read in two ways, or an example contradicts its rules, the record gets a
+sentence that starts with `Unclear:` instead of a check. `c-lean plan` prints these first, and
+`c-lean run` does not start before you replace each with what must hold. `--agent-decides` leaves
+them to the agent.
+
+Failing is not proof that a check is right: read them, correct them and commit them before
+`c-lean run`. The options are those of `run`, and an existing committed record is never changed.
+
+With `--scenarios`, every criterion has to be a scenario with a check. Where the task can be
+read in two ways, the agent chooses one and says so in `assumes`, instead of leaving an
+`Unclear:` sentence. A wrong choice is then enforced too, so read those first.
+
+```yaml
+acceptance:
+  - id: missing-column
+    given: a CSV file without the column price
+    when: the report is made
+    then: the exit code is 3
+    assumes: the column is required; the task could also mean that it counts as empty
+    verification: {type: test, command: python3 checks/add-invoices/missing_column.py}
+```
+
+### How a run ends
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Everything holds. Criteria for a person are listed; nothing is committed |
+| 1 | Not done: the rounds or the budget are used up, the agent failed, or a check proves nothing |
+| 2 | The run could not start or c-lean failed |
+| 3 | The agent filed a conflict that waits for you |
+
+The state is in `.gate/edit/runs/<id>.json`, not in the agent's session. The same command
+goes on after an interruption, also with another agent. The budget and the rounds then
+start anew.
+
+By default the agent may edit files, and its own settings decide what else it may do. An
+agent that has to ask for permission is refused, because nobody is there to answer.
+`--full-access` removes that limit; use it only in a container. The checks run with your own
+permissions and execute what the agent wrote, so run this only where you would run that code.
+
 ## Verified GitHub approvals
 
 To require independent review on github.com, add a policy to `gate.yaml` on
@@ -220,31 +328,72 @@ The agent should meet the rules before and while it writes, not at merge.
 - **Feedback while it works.** `c-lean init` installs [agent hooks](#agent-hooks) that hand
   findings straight back to the agent.
 - **A limit on thrashing.** A finding that is still there after three edits of the file
-  comes back with the instruction to stop and run `c-lean conflict`.
-- **Measurement.** Every check appends a line to `.gate/log/checks.jsonl`. `c-lean stats`
-  prints the number and duration of full and per-file checks, which rules stopped the
+  comes back with the `c-lean conflict` command for that rule and file.
+- **Measurement.** Every check appends a line to `.gate/log/checks.jsonl`, with the
+  session, attempt, agent, model and C-Lean version. A runner can name them in
+  `GATE_SESSION`, `GATE_ATTEMPT`, `GATE_AGENT` and `GATE_MODEL`. `c-lean stats`
+  prints the number and duration of full, per-file and finish checks, which rules stopped the
   most checks, and per branch how many edits were stopped. A rule that costs more
   iterations than it is worth goes back to report level in `gate.yaml`.
 
 ### Agent hooks
 
-| When | Files checked | Claude Code | OpenCode |
+| When | What happens | Claude Code | OpenCode |
 | --- | --- | --- | --- |
-| After an edit with the agent's edit tool | The edited file | Yes | Yes |
-| When the agent finishes | Every file that differs from the default branch on `origin`, committed or not | Yes | No |
+| Before an edit with the agent's edit tool | An edit of a `protected` path is refused | Yes | Yes |
+| After that edit | The edited file is checked | Yes | Yes |
+| When the agent finishes | Every file that differs from the default branch on `origin`, committed or not, is checked | Yes | OpenCode 1, not with `opencode run` |
+| At the same moment | The change is checked against `architecture.yaml`: layout, files in no component, forbidden dependencies | Yes | As above |
+| Before a read or edit, and after a compaction | With `guidance: scoped`, the agent is told what concerns the file | Yes | No |
 
 Both run `c-lean hook`, installed in `.claude/settings.json` and
 `.opencode/plugins/c-lean.js`. `init` adds the hooks to an existing `settings.json` and
 keeps the rest. If it cannot merge the file, for example because it contains comments, it
 leaves the file alone and prints the hooks to add.
 
-- **Files written through the shell** are not seen by the edit check. The finish check
-  covers them. Until then, or in OpenCode, run `c-lean check --file <path>`.
-- **The finish check holds the agent up once.** The next time it stops, it may, even with
-  findings left. It is not held up when the change files a conflict. Without a known
-  branch on `origin`, only files that differ from `HEAD` are checked.
+```yaml
+hooks:
+  finish_attempts: 5   # 0 never holds the agent up
+  guidance: full       # or scoped
+```
+
+- **Files written through the shell** are not seen by the edit checks, and some agents write
+  most of their code that way. The finish check covers their findings, and `HD02` in CI
+  covers protected paths.
+- **In OpenCode the finish check needs the terminal app or the server** of OpenCode 1. The
+  plugin sends the findings as a new message, with the same agent and model. An agent you
+  stopped yourself is left alone. `opencode run` exits before the agent can go on, and
+  OpenCode 2 does not tell a plugin that the agent has finished. There, run
+  `c-lean check --file <path>` yourself, or use `c-lean run --agent opencode`, which checks
+  the changed files and the structure after every round.
+- **The structure is checked at the finish**, not after each edit, because the next edit may
+  complete it. The agent is told about its own files outside the [layout](extensions.md#project-structure)
+  or outside every component, required parts that are missing, and dependencies the change
+  adds that `edges` does not allow. Forbidden dependencies and misplaced files that were
+  there before do not hold it up. An allowed dependency that no change record declares still
+  passes here and blocks in the full check.
+- **Subagents are checked too**, after each edit, in both. The finish check runs when the main
+  agent finishes, and covers what they wrote.
+- **The agent may write its own change record**, one the default branch does not have.
+  Every other protected path is refused, also when you asked for the edit: make it yourself.
+- **The finish check holds the agent up** until no finding stops it. It lets go after
+  `finish_attempts` tries, or when the same findings have come back twice running, and
+  Claude Code or OpenCode then shows you how many are left. Without a known branch on `origin`, only
+  files that differ from `HEAD` are checked. Claude Code has a cap of its own: eight
+  continuations in a row without a tool call.
+- **A conflict excuses one rule in one file.** After
+  `c-lean conflict "<why>" --rule SZ04 --file src/handler.py` the hooks report that finding
+  without stopping on it, and keep enforcing the rest. A conflict without `--rule` and
+  `--file` is about the whole task and excuses nothing in the hooks. Either kind makes the
+  full check exit 3, so the change still waits for a human.
+- **Scoped guidance is an experiment.** `CLAUDE.md` then keeps the workflow and the rules
+  but not the components. The hook gives the component, its edges and the change record
+  when the agent first opens a file there. Run `c-lean instructions` after switching.
+  `AGENTS.md` always holds everything.
 - **Hooks run native rules only.** Repository rules, contracts, fitness functions and tests
   wait for the full check.
+- **A call to something that does not exist yet waits for the finish check.** The function may
+  be the agent's next edit. `c-lean check --file` does report it.
 - **Hooks fail open.** If the gate itself fails inside a hook, the agent is not held up.
   CI is the gate.
 

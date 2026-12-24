@@ -7,6 +7,7 @@ internal static class Stats
 {
     public const string Full = "check";
     public const string PerFile = "file";
+    public const string Finish = "finish";
 
     private const int Half = 2;
     private const int NameWidth = 32;
@@ -18,6 +19,7 @@ internal static class Stats
     [
         Time(runs, Full, "full checks"),
         Time(runs, PerFile, "per-file checks"),
+        Time(runs, Finish, "finish checks") + $", let go with findings {runs.Count(run => run.Released)}",
         $"conflicts filed: {conflicts}",
         "",
         Row(RuleWidth, "rule") + Row(StoppedWidth, "checks it stopped") + "findings",

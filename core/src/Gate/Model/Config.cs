@@ -31,6 +31,8 @@ internal sealed record Config(
 
     public required JudgeSettings Judge { get; init; }
 
+    public HookPolicy Hooks { get; init; } = HookPolicy.Default;
+
     public ReviewPolicy? Approvals { get; init; }
 
     public required IReadOnlyDictionary<string, string> Commands { get; init; }

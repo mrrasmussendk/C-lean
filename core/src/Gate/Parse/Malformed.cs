@@ -40,7 +40,7 @@ internal static class Malformed
             .Select(key => $"1: `{key}` is missing or empty. Add it; `c-lean init` writes a complete example.");
         var approval = Yaml.Keys(root).Where(key => key == "require_human_approval" && Yaml.Text(root, key) is not ("true" or "false"))
             .Select(key => $"{Line(root, key)}: `{key}` must be true or false.");
-        return [.. missing, .. approval, .. unknown, .. ExtensionShapes(Yaml.Map(root, "packages")), .. ExtensionProblems(config), .. TestProblems(Yaml.Map(root, "tests")), .. RuleProblems(Yaml.Map(root, "rules"), customIds)];
+        return [.. missing, .. approval, .. unknown, .. ExtensionShapes(Yaml.Map(root, "packages")), .. ExtensionProblems(config), .. TestProblems(Yaml.Map(root, "tests")), .. HookProblems(root), .. RuleProblems(Yaml.Map(root, "rules"), customIds)];
     }
 
     private static IEnumerable<string> ExtensionShapes(YamlMappingNode packages) =>
@@ -81,6 +81,21 @@ internal static class Malformed
         return [.. empty, .. unnamed, .. dangling,
             .. components.GroupBy(component => Yaml.Text(component, "name")).Where(group => group.Count() > 1).Select(group => $"1: duplicate component name {group.Key}."),
             .. components.SelectMany(ComponentProblems), .. StructureText.Problems(root)];
+    }
+
+    private static IEnumerable<string> HookProblems(YamlMappingNode root)
+    {
+        var hooks = Yaml.Map(root, "hooks");
+        var keys = Yaml.Keys(hooks);
+        if (keys.Contains("finish_attempts") && !Regex.IsMatch(Yaml.Text(hooks, "finish_attempts"), "^[0-9]{1,3}$"))
+        {
+            yield return $"{Line(hooks, "finish_attempts")}: hooks.finish_attempts must be a whole number from 0 (never hold the agent up) to 999.";
+        }
+
+        if (keys.Contains("guidance") && Yaml.Text(hooks, "guidance") is not (HookPolicy.Full or HookPolicy.Scoped))
+        {
+            yield return $"{Line(hooks, "guidance")}: hooks.guidance must be {HookPolicy.Full} or {HookPolicy.Scoped}.";
+        }
     }
 
     private static IEnumerable<string> TestProblems(YamlMappingNode tests) =>

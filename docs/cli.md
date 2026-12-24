@@ -18,8 +18,10 @@ list their subcommands. Help never executes the requested operation.
 | `change list` | List records, showing pending approvals first when required |
 | `change show <id>` | Read a record and its approval status |
 | `change approve <id>` | Record a non-implementer’s approval, then commit it. Optional by default |
+| `plan <id>` | [Have a coding agent write the record and its checks](workflow.md#have-the-checks-written) from a task, before the work |
+| `run <id>` | [Have a coding agent do a change](workflow.md#let-c-lean-run-the-agent) and check the result until it holds |
 | `rules` | List built-in rules and repository extensions |
-| `explain <ID>` | Read a definition and fix guidance |
+| `explain <ID>` | Read a definition, the instruction the agent is given, and fix guidance |
 | `rule new <ID>` | Create a custom rule, initially off |
 | `fitness` | Measure enabled fitness functions now |
 | `fitness new <ID>` | Create a fitness definition, initially off |
@@ -28,10 +30,10 @@ list their subcommands. Help never executes the requested operation.
 | `tests nightly` | Produce the full kill matrix |
 | `tests prune` | List tests to review; does not delete tests |
 | `judge mint` | Mint advisory verdicts in CI |
-| `conflict <text>` | Write a conflict record and exit 3 |
+| `conflict <text>` | Write a conflict record and exit 3. `--rule <ID> --file <path>` names the one finding it is about |
 | `stats` | Show check costs and recurring findings |
 | `instructions` | Refresh generated sections in agent instructions |
-| `hook` | Process an agent edit or finish event from stdin |
+| `hook` | Process an agent's hook event from stdin |
 | `version` | Print core and specification versions |
 
 The [change workflow](workflow.md#choose-whether-to-require-human-approval) uses the
@@ -61,9 +63,25 @@ unexpected positional arguments fail with exit 2 before the handler runs.
 | `--offline` | `check`, `judge mint` | Read saved native evidence instead of collecting it |
 | `--stage <name>` | `check` | `all` (default), `policy`, `compatibility`, `contracts`, `effects`, `boundaries`, `structure`, `rules`, `fitness`, `delta`, `tests`, `trace`, `judge` |
 | `--file <path>` | `check` | Fast native-rule feedback for one file |
+| `--json` | `check` | Print one JSON object instead of text |
+| `--agent <name>` | `plan`, `run` | `claude`, `codex` or `opencode`. Required |
+| `--task <path>` | `plan`, `run` | A text file with the task in full. Required for `plan` |
+| `--model <name>` | `plan`, `run` | The model, in the agent's own notation |
+| `--rounds <number>`, `--minutes <number>` | `plan`, `run` | How often the agent may be sent to work (default 4), and how long one round may take (default 60) |
+| `--budget <dollars>` | `plan`, `run` | Start no round after this much is spent. Not for `codex`, which does not report cost |
+| `--full-access` | `plan`, `run` | Let the agent run any command without asking |
+| `--fresh` | `run` | Forget an earlier run and record the state before the work again |
+| `--agent-decides` | `run` | Start although the record still has points that start with `Unclear:` |
+| `--rule <ID>`, `--file <path>` | `conflict` | The rule that cannot be satisfied, and where |
 
 `--file` cannot be combined with `--base`, `--offline`, or `--stage`. It does not
 run repository extensions or contracts. Use the full check for a merge decision.
+
+`--json` works with every other `check` option. It prints one object with the exit code,
+every finding, its fix guidance and its fingerprint; the
+[schema](../spec/schemas/check-result.schema.json) describes it. When the gate itself fails
+(exit 2) the object has the reason in `error`. An unknown option is rejected before that,
+with text on standard error only. Progress lines go to standard error.
 
 ## Understand the stages
 

@@ -6,10 +6,12 @@ namespace Gate.Contracts;
 internal static class C2ArchitectureDelta
 {
     private const string Model = "architecture.yaml";
+    public const string UnmappedRule = "C2.unmapped";
+    public const string UndeclaredRule = "C2.undeclared";
     private const int ShownCauses = 3;
 
     public static IReadOnlyList<Finding> Check(CheckInput input) =>
-        [.. Unmapped(input), .. DeltaMismatch(input), .. NotAllowed(input), .. OutOfOrder(input)];
+        [.. Unmapped(input.Revisions.Head.Graph), .. DeltaMismatch(input), .. NotAllowed(input), .. OutOfOrder(input)];
 
     /// <summary>All production dependencies count, including imports that never invoke a function.</summary>
     public static IReadOnlySet<ComponentEdge> ComponentEdges(Graph graph)
@@ -22,10 +24,14 @@ internal static class C2ArchitectureDelta
             .ToHashSet();
     }
 
-    private static IEnumerable<Finding> Unmapped(CheckInput input) =>
-        input.Revisions.Head.Graph.Nodes
+    private static IEnumerable<Finding> Unmapped(Graph graph) =>
+        graph.Nodes
             .Where(node => !node.Test && node.Kind != "function" && node.Component.Length == 0)
-            .Select(node => Blocking.At("C2.unmapped", new Location(node.File, node.Line), $"{(node.Kind == "module" ? "module" : "type")} {node.Id} is in {node.File}, which matches the `paths` of no component in {Model}. Add a glob for it to the component it belongs to."));
+            .Select(node => Blocking.At(UnmappedRule, new Location(node.File, node.Line), $"{(node.Kind == "module" ? "module" : "type")} {node.Id} is in {node.File}, which matches the `paths` of no component in {Model}. Move it to the component it belongs to, or have the owner of {Model} add a glob for it."));
+
+    /// <summary>The changed files that no component holds, each named once.</summary>
+    public static IReadOnlyList<Finding> Unplaced(Graph graph, IReadOnlyList<string> changed) =>
+        Unmapped(graph).Where(finding => changed.Contains(finding.Where.File)).DistinctBy(finding => finding.Where.File).ToList();
 
     private static IEnumerable<Finding> DeltaMismatch(CheckInput input)
     {
@@ -59,11 +65,20 @@ internal static class C2ArchitectureDelta
     private static Finding Undeclared(ComponentEdge edge, IReadOnlyList<(Node From, string Text)> causes, string verb)
     {
         var first = causes[0].From;
-        var listed = string.Join("; ", causes.Take(ShownCauses).Select(cause => cause.Text));
-        var more = causes.Count > ShownCauses ? $" and {causes.Count - ShownCauses} more" : "";
         var where = verb == "adds" ? "in" : "that was in";
-        return Blocking.At("C2.undeclared", new Location(first.File, first.Line), $"the change {verb} component edge {Show(edge)} and the change record does not declare it. The dependency {where} the code: {listed}{more}. Undo it, or declare it in the record before implementation.");
+        return Blocking.At(UndeclaredRule, new Location(first.File, first.Line), $"the change {verb} component edge {Show(edge)} and the change record does not declare it. The dependency {where} the code: {Listed(causes)}. Undo it, or declare it in the record before implementation.");
     }
+
+    /// <summary>A dependency that architecture.yaml does not allow, for the agent that wrote it: declaring it is not in its power.</summary>
+    public static Finding Forbidden(Graph graph, ComponentEdge edge)
+    {
+        var causes = Causes(graph, edge);
+        var first = causes[0].From;
+        return Blocking.At(UndeclaredRule, new Location(first.File, first.Line), $"the change adds component edge {Show(edge)}, which `edges` in {Model} does not allow. The dependency in the code: {Listed(causes)}. Undo it; only the owner of {Model} can allow it.");
+    }
+
+    private static string Listed(IReadOnlyList<(Node From, string Text)> causes) =>
+        string.Join("; ", causes.Take(ShownCauses).Select(cause => cause.Text)) + (causes.Count > ShownCauses ? $" and {causes.Count - ShownCauses} more" : "");
 
     private static Finding Unobserved(string record, ComponentEdge edge, string key) =>
         Blocking.At("C2.unobserved", new Location(record, 0), $"`delta.{key}` declares edge {Show(edge)} and the code between base and head does not {key} it. The model may not drift ahead of the code: implement the change, or have the record corrected.");

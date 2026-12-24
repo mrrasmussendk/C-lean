@@ -26,9 +26,13 @@ internal static class AcceptanceFiles
             .ToList();
     }
 
+    /// <summary>Run the command of one criterion in the repository root.</summary>
+    public static ProcessResult Execute(string root, AcceptanceCriterion item) =>
+        Processes.Run(OwnCommand.Call(root, item.Command) with { TimeoutSeconds = TimeoutSeconds });
+
     private static Finding Verify(string root, Location location, AcceptanceCriterion item)
     {
-        var result = Processes.Run(OwnCommand.Call(root, item.Command) with { TimeoutSeconds = TimeoutSeconds });
+        var result = Execute(root, item);
         var description = C1ChangeRecord.Describe(item);
         if (result.ExitCode == 0)
         {

@@ -23,6 +23,7 @@ gate-<language> analyze --root <dir> --out <dir> --config <gate.yaml> --architec
 
 ### Edited files
 
+The check at the end of an agent's work does not set the variable below: it also reads `graph.json`.
 For the check that follows an edit the core sets `GATE_EDITED_FILES`: paths relative to
 `--root`, one per line. The core then reads only `findings.sarif`, and only the findings
 in those files. A package may use this to do less work: leave out findings in other files,
@@ -82,6 +83,10 @@ One run; `tool.driver.name` is `gate-<language>`. Per result:
   a symbol, else `<ID>|<file>|<sha256 of the trimmed source line>`.
 - A finding silenced by a valid suppression is still written, with
   `suppressions: [{"kind": "inSource"}]`.
+- `properties: {"unfinished": true}`, optional: the next edit may well settle the finding,
+  such as a call to a function that is still to be written. The hook that runs after an
+  edit leaves it out. Every other check reports it. The Python package sets it on a GR01
+  finding whose target names nothing; not on one that lacks an annotation.
 
 **Finding line.** A finding on a function or type is on the line of its name (for an
 anonymous function, the line it starts on). A finding on a parameter is on the

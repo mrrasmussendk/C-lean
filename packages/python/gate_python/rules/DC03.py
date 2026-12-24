@@ -58,7 +58,15 @@ def _named_numbers(value: ast.AST) -> list[ast.AST]:
 
 
 def _numbers_in(parts: list[ast.expr]) -> list[ast.AST]:
-    return list(chain.from_iterable(_named_numbers(part) for part in parts))
+    return list(chain.from_iterable(_row(part) for part in parts))
+
+
+def _row(part: ast.expr) -> list[ast.AST]:
+    """An element of a table. A record such as `Relic(0.26, 20)` is a row like the tuple `(0.26, 20)`."""
+    match part:
+        case ast.Call(func=ast.Name(id=name) | ast.Attribute(attr=name)) if name.lstrip("_")[:1].isupper():
+            return _numbers_in([*part.args, *(keyword.value for keyword in part.keywords)])
+    return _named_numbers(part)
 
 
 def _initializers(body: list[ast.stmt]) -> list[tuple[str, ast.AST]]:

@@ -31,6 +31,15 @@ cases:
     rows of a ten-pin rack: ((7, 8, 9, 10), (4, 5, 6), (2, 3), (1,)); in C# a static readonly array of arrays, in
     TypeScript a module-level const array marked as const). A number written as an element of a collection literal
     in a named constant''s initializer is named by the constant: no finding. (Recorded from a real change; see spec/amendments.md.)'
+- id: e4-table-of-records
+  kind: edge
+  description: 'A named constant whose initializer is a collection literal of records made by a constructor
+    (the relics of a game: Relic(0.26, 20) and Relic(0.18, 10) under their names). A record in the table is a row, like
+    the tuple (0.26, 20): no finding. (Recorded from a real change; see spec/amendments.md.)'
+- id: v5-record-outside-a-table
+  kind: violating
+  description: 'A named constant that is one record made by a constructor, Relic(0.26, 20), one number per line. The
+    constant names the record and not its values: one finding per number.'
 - id: v4-table-in-a-variable
   kind: violating
   description: 'The same nested collection literal assigned to a local variable inside a function. It is not a named

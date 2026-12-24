@@ -67,11 +67,42 @@ internal static class ChangeCommands
 
     public static int Conflict(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
     {
-        var path = Path.Combine(Options.Value(arguments, Options.RootOption, Options.Here), $"{C6Hardening.ConflictDirectory}{Surroundings.Stamp()}.yaml");
-        var text = string.Join(' ', words).Replace("\"", "'");
-        Files.Write(path, $"filed: {Surroundings.Today()}\nconflict: \"{text}\"\n");
+        var root = Options.Value(arguments, Options.RootOption, Options.Here);
+        var conflict = Scope(root, Options.Value(arguments, "--rule", ""), Options.Value(arguments, FileCheck.Option, ""));
+        var directory = Path.Combine(root, Layout.Conflicts);
+        var path = Path.Combine(directory, $"{Surroundings.Stamp()}-{Files.Count(directory) + 1}.yaml");
+        Files.Write(path, ConflictText.Record(conflict, Surroundings.Today(), string.Join(' ', words)));
         Surroundings.Print($"conflict filed in {path}; the change waits for a human");
         return C6Hardening.ConflictFiled;
+    }
+
+    /// <summary>The findings about architecture.yaml that an agent meets when it finishes.</summary>
+    private static readonly IReadOnlyList<string> ArchitectureRules =
+        [C2ArchitectureDelta.UnmappedRule, C2ArchitectureDelta.UndeclaredRule, ProjectStructure.UnexpectedRule];
+
+    /// <summary>What a conflict is about: one rule in one file, or the task as a whole, which excuses no finding.</summary>
+    private static Conflict Scope(string root, string rule, string file)
+    {
+        if (rule.Length == 0 && file.Length == 0)
+        {
+            return new Conflict("", "");
+        }
+
+        if (rule.Length == 0 || file.Length == 0)
+        {
+            throw new GateFailure("--rule and --file go together: a conflict is about one rule in one file. Example: c-lean conflict \"the framework requires this signature\" --rule SZ04 --file src/handler.py");
+        }
+
+        // The path of a missing part is the pattern that nothing matches.
+        if (rule == ProjectStructure.MissingRule)
+        {
+            return new Conflict(rule, file);
+        }
+
+        var path = Files.Relative(root, file);
+        return !ArchitectureRules.Contains(rule) && RuleTable.Entries.All(entry => entry.Id != rule) ? throw new GateFailure($"--rule {rule}: there is no such built-in rule. Run `c-lean rules` for the IDs.")
+            : !Files.Exists(Path.Combine(root, path)) ? throw new GateFailure($"--file {file}: there is no such file under {Files.Absolute(root)}.")
+            : new Conflict(rule, path);
     }
 
     /// <summary>The edges the record adds that architecture.yaml does not allow yet: the approver adds them to the model.</summary>

@@ -21,7 +21,7 @@ internal static class Settings
         config.Rules.TryGetValue(rule, out var setting) && setting.Severity == Severities.Off.Name;
 
     private static int DefaultLimit(string rule) =>
-        int.Parse(new string(Entry(rule).Default.TakeWhile(char.IsDigit).ToArray()));
+        Entry(rule).DefaultLimit!.Value;
 
     private static RuleEntry Entry(string rule) =>
         RuleTable.Entries.First(entry => entry.Id == rule);

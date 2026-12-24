@@ -52,7 +52,7 @@ internal static class GitHubReviews
             throw new ReviewDenied($"PR {pullPath} needs {policy.Required} distinct eligible reviews of {head}, including {approval.Approver}. The PR author cannot approve.");
         }
 
-        Surroundings.Print($"C1.review: {head} approved on GitHub by {string.Join(", ", approved.Order())}.");
+        Surroundings.PrintError($"C1.review: {head} approved on GitHub by {string.Join(", ", approved.Order())}.");
         return head;
     }
 

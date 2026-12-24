@@ -26,6 +26,7 @@ internal static class ExplainCommand
             ?? throw new GateFailure($"explain {string.Join(' ', words)}: there is no such rule. Rule IDs are {string.Join(", ", RuleTable.Entries.Select(rule => rule.Id))}.");
         Surroundings.Print($"{entry.Id}: {entry.Definition}");
         Surroundings.Print($"default: {entry.Default}, severity: {entry.Severity.Name}");
+        Surroundings.Print($"do: {entry.InstructionAt(entry.DefaultLimit)}");
         Surroundings.Print($"fix: {entry.Guidance}");
         return C6Hardening.Passed;
     }

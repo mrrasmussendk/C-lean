@@ -25,6 +25,9 @@ internal sealed record Location(string File, int Line);
 internal sealed record Finding(string Rule, Severity Severity, Location Where, string Message)
 {
     public string Fingerprint { get; init; } = "";
+
+    /// <summary>The next edit may well settle it, such as a call to a function that is still to be written.</summary>
+    public bool Unfinished { get; init; }
 }
 
 internal static class Blocking

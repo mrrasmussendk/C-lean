@@ -27,12 +27,12 @@ internal static class Attempts
     }
 
     /// <summary>What to tell the implementer about findings that have survived the limit, or nothing.</summary>
-    public static IReadOnlyList<string> Advice(IReadOnlyDictionary<string, int> counts)
+    public static IReadOnlyList<string> Advice(IReadOnlyDictionary<string, int> counts, string file)
     {
         var stuck = counts.Where(count => count.Value >= Limit).Select(count => count.Key.Split('|')[0]).Distinct().Order().ToList();
         return stuck.Count == 0
             ? []
-            : [$"c-lean: still present after {Limit} edits of this file: {string.Join(", ", stuck)}. Do not work around a rule. If the rule and the task cannot both be satisfied, stop and run: c-lean conflict \"<which rule, and why the task needs to break it>\""];
+            : [$"c-lean: still present after {Limit} edits of this file: {string.Join(", ", stuck)}. Do not work around a rule. If a rule and the task cannot both be satisfied, stop and run: c-lean conflict \"<why the task needs to break it>\" --rule {stuck[0]} --file {file}"];
     }
 
     private const int Fields = 2;

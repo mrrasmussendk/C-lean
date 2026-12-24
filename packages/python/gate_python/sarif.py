@@ -37,7 +37,9 @@ def _result(result: Result, analysis: Analysis) -> dict[str, Any]:
             FINGERPRINT: f"{finding.rule}|{finding.file}|{finding.anchor or _line_hash(finding, analysis)}"
         },
     }
-    return written | {"suppressions": [{"kind": "inSource"}]} if result.suppressed else written
+    unfinished = {"properties": {"unfinished": True}} if finding.unfinished else {}
+    suppressed = {"suppressions": [{"kind": "inSource"}]} if result.suppressed else {}
+    return written | unfinished | suppressed
 
 
 def _line_hash(finding: Finding, analysis: Analysis) -> str:

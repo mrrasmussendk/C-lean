@@ -127,6 +127,19 @@ predates the updater, run the current installer once with `GATE_VERSION=latest`,
 your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes the updater.
 `GATE_HOME/current` records the active release directory.
 
+### Update a repository to 0.6.0
+
+In each repository set up with an earlier version:
+
+1. Run `c-lean init`. It adds the `PreToolUse` and `SessionStart` hooks to
+   `.claude/settings.json` and refreshes the generated instructions.
+2. For OpenCode, delete `.opencode/plugins/c-lean.js` before that, so `init` writes the
+   new plugin, which also checks the work when the agent finishes. An existing file is kept.
+3. Expect a finishing agent to be sent back up to five times instead of once. Set
+   `hooks.finish_attempts` in `gate.yaml` to change it; see [agent hooks](workflow.md#agent-hooks).
+4. If `architecture.yaml` does not describe the structure you want, correct it: a finishing
+   agent is now also sent back for new forbidden dependencies and misplaced files.
+
 ### Update a repository to 0.5.0
 
 `c-lean update` replaces the tool, not the files in your repositories. In each
@@ -201,7 +214,7 @@ The ordinary CI workflow also runs the Linux standalone smoke test.
      `src/model/ruleTable.ts` in `packages/typescript`
    - Python: `pyproject.toml` and `gate_python/rule_table.py` in `packages/python`
 2. Merge once CI passes, then tag the merged commit and push the tag, for example
-   `git tag -a v0.5.0 -m "C-Lean v0.5.0"` and `git push origin v0.5.0`.
+   `git tag -a v0.6.0 -m "C-Lean v0.6.0"` and `git push origin v0.6.0`.
 
 Pushing the tag publishes the release once its checks pass. Installations that track
 `latest` then update themselves.

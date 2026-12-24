@@ -75,12 +75,31 @@ internal static class GitChange
     /// </summary>
     public static IReadOnlyList<string> Touched(string root)
     {
-        var start = Targets.Select(target => Processes.Run(new ProcessCall("git", ["merge-base", target, "HEAD"], root)))
-            .Where(found => found.ExitCode == 0).Select(found => found.Output.Trim()).FirstOrDefault("HEAD");
+        var start = Start(root);
         var changed = Git(root, ["diff", "--name-only", "--no-renames", "--diff-filter=d", "--relative", "-z", start]);
         var added = Git(root, ["ls-files", "--others", "--exclude-standard", "-z"]);
         return (changed + added).Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
     }
+
+    /// <summary>Where the branch left its target, or HEAD when no target is known.</summary>
+    public static string Start(string root) => LeftTarget(root).FirstOrDefault("HEAD");
+
+    /// <summary>Every file of the working tree that git tracks or would add: what a commit of everything would hold.</summary>
+    public static IReadOnlyList<string> Present(string root)
+    {
+        var deleted = Git(root, ["ls-files", "--deleted", "-z"]).Split('\0');
+        return Git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"])
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries).Except(deleted).ToList();
+    }
+
+    /// <summary>Whether the branch's target already had the file. Without a known target nothing says so, and CI decides.</summary>
+    public static bool OnTarget(string root, string path) =>
+        LeftTarget(root).Any(start => Processes.Run(new ProcessCall("git", ["cat-file", "-e", $"{start}:./{path}"], root)).ExitCode == 0);
+
+    /// <summary>The commit where the branch left its target, or nothing when no target is known.</summary>
+    private static IReadOnlyList<string> LeftTarget(string root) =>
+        Targets.Select(target => Processes.Run(new ProcessCall("git", ["merge-base", target, "HEAD"], root)))
+            .Where(found => found.ExitCode == 0).Select(found => found.Output.Trim()).Take(1).ToList();
 
     private static readonly IReadOnlyList<string> Targets = ["origin/HEAD", "origin/main", "origin/master"];
 

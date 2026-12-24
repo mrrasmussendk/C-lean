@@ -12,6 +12,13 @@ internal static class Instructions
     public static string Block(Config config, Architecture architecture, Extensions extensions) =>
         string.Join('\n', [Begin, .. Workflow(config), .. Rules(config), .. Own(extensions.Rules), .. Measured(extensions.Fitness), .. Model(architecture), End]) + "\n";
 
+    /// <summary>The section for an agent whose hook tells it about each component when it opens a file there.</summary>
+    public static string ScopedBlock(Config config, Extensions extensions) =>
+        string.Join('\n', [Begin, .. Workflow(config), .. Rules(config), .. Own(extensions.Rules), .. Measured(extensions.Fitness),
+            "### Components", "",
+            "Code may depend only along the allowed edges in `architecture.yaml`. The c-lean hook tells you the component and edges of a file when you first open it, and what the change record asks for. A new edge must be in the change record before you write it.",
+            End]) + "\n";
+
     /// <summary>The fitness functions this repository adds under .gate/fitness, when it has any that are on.</summary>
     private static IReadOnlyList<string> Measured(IReadOnlyList<FitnessFunction> fitness)
     {
@@ -61,7 +68,7 @@ internal static class Instructions
         "2. Where the c-lean hook is installed, a file is checked after each edit you make with your edit tool, and the findings come back to you. A file you write any other way, such as through the shell, is not: run `c-lean check --file <path>` on it. Fix the code, not the check.",
         "3. Never edit these paths; a human owns them: " + string.Join(", ", config.Protected.Select(path => $"`{path}`")) + ". You may create your own change record as described in step 1.",
         "4. Never suppress, disable or route around a rule. No linter or compiler disable switches.",
-        $"5. If a rule and the task cannot both be satisfied, or a finding survives {Attempts.Limit} edits, stop and run `c-lean conflict \"<rule and why>\"`. That is the sanctioned exit; working around the rule is not.",
+        $"5. If a rule and the task cannot both be satisfied, or a finding survives {Attempts.Limit} edits, stop and run `c-lean conflict \"<why>\" --rule <ID> --file <path>`. That is the sanctioned exit; working around the rule is not. It covers that rule in that file only.",
         $"6. Do not modify or delete an existing test unless the change record declares it. Unique mutant-kill evidence for new tests has severity {config.Tests.Redundancy} (`tests.redundancy`). A missing unique sampled kill does not prove a test is redundant; preserve specification, regression and property coverage.",
         "7. The change record's `acceptance` list is what the change must do. Deliver all of it; do not shrink the task to make the rules easier to pass.",
         "8. Before you say the work is done, run `c-lean check` and read every block and warn. Keep declared API input/output promises compatible and run shared examples against every registered implementation.",
@@ -74,8 +81,8 @@ internal static class Instructions
     [
         "### Rules",
         "",
-        "| Rule | Requirement | Limit | Effect |",
-        "| --- | --- | --- | --- |",
+        "| Rule | What to do | Effect |",
+        "| --- | --- | --- |",
         .. RuleTable.Entries.Where(entry => !Settings.SwitchedOff(config, entry.Id)).Select(entry => Row(config, entry)),
         "",
     ];
@@ -120,11 +127,11 @@ internal static class Instructions
 
     private static string Row(Config config, RuleEntry entry)
     {
-        var limit = entry.Default.Any(char.IsDigit) ? Settings.Limit(config, entry.Id).ToString() : "";
-        return $"| {entry.Id} | {entry.Definition} | {limit} | {Settings.Severity(config, entry.Id).Name} |";
+        int? limit = entry.DefaultLimit is null ? null : Settings.Limit(config, entry.Id);
+        return $"| {entry.Id} | {entry.InstructionAt(limit)} | {Settings.Severity(config, entry.Id).Name} |";
     }
 
-    private static string Component(Component component)
+    public static string Component(Component component)
     {
         var marks = new[] { (component.Effect, "effect component: the only place effect APIs may be called"), (component.Boundary, "boundary"), (component.CoreLogic, "core logic: needs a property-based test"), (component.Pure, "pure: no transitive effects; unknown evidence blocks") }
             .Where(mark => mark.Item1).Select(mark => mark.Item2);

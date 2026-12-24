@@ -16,22 +16,24 @@ internal static class ProjectFiles
     /// <summary>CI checks the commit, so generated or untracked files cannot satisfy requirements.</summary>
     public static IReadOnlyList<string> Inventory(string root, Config config, Architecture architecture, string revision)
     {
+        var included = Judged(architecture, Exclusions(root, config));
+        var paths = revision.Length == 0 ? Files.ProjectPaths(root, included)
+            : GitChange.Git(root, ["ls-tree", "-r", "-z", "--name-only", revision]).Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(included);
+        return paths.Order(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>The project as it would be committed now, without what git ignores.</summary>
+    public static IReadOnlyList<string> Working(string root, Config config, Architecture architecture) =>
+        GitChange.Present(root).Where(Judged(architecture, Exclusions(root, config))).Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>Whether a layout rule can say something about a path. Ancestors of a rule's directory count, so that a walk reaches it, but unrelated trees such as node_modules do not.</summary>
+    private static Func<string, bool> Judged(Architecture architecture, IReadOnlyList<string> excluded)
+    {
         var scopes = architecture.Structure.Where(rule => rule.Severity != Severities.Off)
             .Select(rule => rule.Path == "." ? "" : rule.Path.Split('*')[0]).Distinct().ToList();
-        if (scopes.Count == 0)
-        {
-            return [];
-        }
-
-        var excluded = Exclusions(root, config);
-        // Keep ancestors of a scope while walking, but skip unrelated trees such as node_modules.
-        bool Included(string path) => path is not (".git" or ".gate") && !path.EndsWith("/.git", StringComparison.Ordinal)
+        return path => path is not (".git" or ".gate") && !path.EndsWith("/.git", StringComparison.Ordinal)
             && !path.StartsWith(".gate/", StringComparison.Ordinal)
             && scopes.Any(scope => path.StartsWith(scope, StringComparison.Ordinal) || scope.StartsWith(path + "/", StringComparison.Ordinal))
             && !Glob.MatchesAny(excluded, path);
-
-        var paths = revision.Length == 0 ? Files.ProjectPaths(root, Included)
-            : GitChange.Git(root, ["ls-tree", "-r", "-z", "--name-only", revision]).Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(Included);
-        return paths.Order(StringComparer.Ordinal).ToList();
     }
 }

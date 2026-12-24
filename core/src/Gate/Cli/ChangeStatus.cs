@@ -67,6 +67,7 @@ internal static class ChangeStatus
         $"  reason      {string.Join(", ", record.Reasons.DefaultIfEmpty("none"))}",
         $"  actor       {(record.Actor.Length > 0 ? record.Actor : "none")}",
         .. Listed("must do", record.Acceptance.Select(C1ChangeRecord.Describe)),
+        .. Listed("replaces", record.Replaces.Select(replaced => $"{replaced.Check}: {replaced.Because}")),
         .. Listed("adds edge", record.Delta.Add.Select(Edge)),
         .. Listed("drops edge", record.Delta.Remove.Select(Edge)),
         .. Listed("edits test", record.DeclaredTests.Except(record.DeletedTests)),

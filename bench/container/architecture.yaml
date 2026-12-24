@@ -1,0 +1,7 @@
+# One component that may do everything: the benchmark's specifications say nothing about architecture, so C-Lean's
+# component and effect rules have nothing to enforce here. This benchmark does not measure them.
+components:
+  - name: program
+    paths: ["**"]
+    effect: true
+edges: []

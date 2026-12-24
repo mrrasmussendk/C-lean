@@ -32,11 +32,21 @@ internal static class DC03
     /// <summary>The outermost collection literal that holds the value as an element, or the value itself.</summary>
     private static SyntaxNode Table(SyntaxNode value) => value.Parent switch
     {
+        ArgumentSyntax { Parent: ArgumentListSyntax { Parent: BaseObjectCreationExpressionSyntax row } } =>
+            Row(value, row),
+        AssignmentExpressionSyntax { Left: ImplicitElementAccessSyntax, Parent: InitializerExpressionSyntax entries } =>
+            Table(Creation(entries)),
+        AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax row } } =>
+            Row(value, row),
         InitializerExpressionSyntax list when !list.IsKind(SyntaxKind.ObjectInitializerExpression) =>
             Table(Creation(list)),
         ExpressionElementSyntax { Parent: CollectionExpressionSyntax collection } => Table(collection),
         _ => value,
     };
+
+    /// <summary>A record in a table is a row like any other. A record that stands alone does not name its values.</summary>
+    private static SyntaxNode Row(SyntaxNode value, BaseObjectCreationExpressionSyntax row) =>
+        Table(row) is var table && table == row ? value : table;
 
     /// <summary>`new[] { ... }` and `new T { ... }` as a whole, or the bare initializer.</summary>
     private static SyntaxNode Creation(InitializerExpressionSyntax list) =>

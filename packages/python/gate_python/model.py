@@ -196,6 +196,7 @@ class Finding:
     line: int
     message: str
     anchor: str
+    unfinished: bool = False
 
 
 @dataclass(frozen=True)

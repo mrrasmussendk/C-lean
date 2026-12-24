@@ -186,13 +186,13 @@ These are the brakes on the size rules. FR03 is measured per change, because abs
 
 | ID | Rule | Default | Severity | Basis |
 | --- | --- | --- | --- | --- |
-| GR01 | A call whose target cannot be resolved is a blocking finding, not a missing edge | on | block | design; Python only |
+| GR01 | Every call target must resolve: annotate every parameter, and define or import what you call | on | block | design; Python only |
 
 ### Joint interpretation
 
 [Rule interactions](rule-interactions.md) defines the relationships between these rules.
 FR02's effect-wrapper exception makes FX01's boundary practical; anonymous callbacks
-are exempt in all languages. Named constant tables satisfy DC03. Assertion helpers
+are exempt in all languages. Named constant tables satisfy DC03, also when their rows are records made by a constructor. Assertion helpers
 in the same test file satisfy TS01. The neutral corpus records these interpretations.
 A new rule or threshold can make a particular change infeasible; the policy owner
 must resolve that conflict rather than asking the implementer to game another rule.
@@ -243,7 +243,9 @@ Every change carries one `changes/<id>.yaml` record committed before implementat
 
 - **Reason:** exactly one, from a fixed taxonomy (feature, fix, refactor, dependency, performance, compliance), plus the actor who asked for it.
 - **Architecture delta:** edges added and edges removed (C2).
-- **Acceptance criteria** may be sentences or entries with a unique `id`, a `description` and `verification.type` of `human` or `test`. A test requires a command. All of these fields participate in the approval digest. Sentence-only records keep their prior digest. The full check and the rules stage run each test once after the record passes C1. A missing command executable, a nonzero exit or a 120-second timeout blocks. Human items are reported for review.
+- **Acceptance criteria** may be sentences or entries with a unique `id`, a `description` and `verification.type` of `human` or `test`. A test requires a command, and may say `before: pass` when it guards behaviour that works before the change (default `fail`; `c-lean run` requires every check to answer that way before the work). All of these fields participate in the approval digest. Sentence-only records keep their prior digest. The full check and the rules stage run each test once after the record passes C1. A missing command executable, a nonzero exit or a 120-second timeout blocks. Human items are reported for review.
+- **Replaced checks:** `replaces` lists test criteria of earlier records as `<change id>/<criterion id>`, each with `because`. `c-lean run` requires every other test criterion of the committed records that passes before the work to pass after it. The entries participate in the approval digest; a record without them keeps its prior digest.
+- **Open questions** are sentences that start with `Unclear:`. `c-lean run` does not start while the record has one, unless `--agent-decides` is given.
 - **Verified approvals** are optional. If configured, the full check and the rules stage require a clean checkout and live GitHub reviews of the exact PR head. The reviewer policy at the target tip takes precedence over the proposal. The named approver and enough distinct eligible accounts must approve. See the [review policy](../docs/workflow.md#verified-github-approvals).
 - **Declared test changes:** existing tests the change will modify or delete, each with a reason (HD03).
 - A change that needs two reasons is two changes. The core rejects a record with more than one.
@@ -313,8 +315,8 @@ The judge is advisory in this version. The contract exists so its verdicts are r
 
 - **Protected paths:** `gate.yaml`, `architecture.yaml`, existing `changes/<id>.yaml` files (the implementer may create the current record), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions, linter severity settings, and the agents' own instruction and hook files. The core compares the change's paths against the list and blocks on a match from the implementer identity: the author of a commit or anyone in its `Co-authored-by` trailers.
 - **Suppressions:** the only accepted form is HD01. Compiler-level and linter-level disable switches are violations.
-- **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
-- **Hooks:** agent hooks check each edit and, in Claude Code, all changed files when the agent finishes. They give fast feedback only. CI is the gate, because hooks can fail open.
+- **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. With `--rule` and `--file` it names one finding, and the hooks excuse that finding only. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
+- **Hooks:** agent hooks refuse an edit of a protected path, check each edit and, in Claude Code, all changed files when the agent finishes. The finish check holds the agent up a bounded number of times. They give fast feedback only. CI is the gate, because hooks can fail open.
 - **Single-responsibility report:** from the change records, the core counts distinct reasons and actors per component over a trailing window. It is a report only; nothing validates it against defects yet.
 
 ## Interchange formats
@@ -363,7 +365,7 @@ The CLI is `c-lean`; `install.sh` installs the core and available native package
 | `c-lean contracts test` | Runs shared API examples against every implementation |
 | `c-lean tests prune` | Prints tests to review from the latest nightly kill matrix |
 | `c-lean judge mint` | Mints verdicts for unjudged hashes. CI only |
-| `c-lean conflict "<text>"` | Files a conflict record and exits with code 3 |
+| `c-lean conflict "<text>" [--rule <ID> --file <path>]` | Files a conflict record and exits with code 3 |
 | `c-lean explain <rule ID>` | Prints the rule's definition, default and fix guidance |
 | `c-lean rules` | Prints every rule with its definition and the limit and severity this repository has set |
 | `c-lean rule new <ID>` | Writes `.gate/rules/<ID>.yaml`, a rule of the repository that is complete and switched off |

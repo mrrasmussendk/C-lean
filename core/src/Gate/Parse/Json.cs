@@ -25,6 +25,10 @@ internal static class Json
     public static int Number(JsonElement element, string name) =>
         Property(element, name) is { ValueKind: JsonValueKind.Number } value ? value.GetInt32() : 0;
 
+    /// <summary>A number that may have decimals, or null when there is none.</summary>
+    public static double? Amount(JsonElement element, string name) =>
+        Property(element, name) is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : null;
+
     public static bool Flag(JsonElement element, string name) =>
         Property(element, name) is { ValueKind: JsonValueKind.True };
 

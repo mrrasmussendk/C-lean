@@ -33,7 +33,7 @@ internal static class C1ChangeRecord
     /// <summary>Show the exact command and the requirement together before approval and in the evidence.</summary>
     public static string Describe(AcceptanceCriterion criterion) =>
         criterion.Id.Length == 0 ? criterion.Description
-        : criterion.IsTest ? $"{criterion.Id} [test] {criterion.Description} (`{criterion.Command}`)"
+        : criterion.IsTest ? $"{criterion.Id} [test] {criterion.Description} (`{criterion.Command}`{(criterion.PassesBefore ? ", passes before the change too" : "")})"
         : $"{criterion.Id} [human] {criterion.Description}";
 
     /// <summary>Sentences and explicit human criteria remain review reminders.</summary>
@@ -60,6 +60,17 @@ internal static class C1ChangeRecord
             fields = [.. fields, .. record.Acceptance.Select(item => new[] { item.Id, item.Type, item.Command })];
         }
 
+        var guards = record.Acceptance.Where(item => item.PassesBefore).Select(item => item.Id).ToList();
+        if (guards.Count > 0)
+        {
+            fields = [.. fields, guards];
+        }
+
+        if (record.Replaces.Count > 0)
+        {
+            fields = [.. fields, .. record.Replaces.Select(replaced => new[] { "replaces", replaced.Check, replaced.Because })];
+        }
+
         var text = string.Concat(fields.Select(field => $"[{field.Count}]" + string.Concat(field.Select(value => $"{value.Length}:{value}"))));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
     }
@@ -67,6 +78,15 @@ internal static class C1ChangeRecord
     /// <summary>Whether the record carries an approval that holds: by someone who is not an implementer, of the fields as they are now.</summary>
     public static bool Approved(Config config, ChangeRecord record) =>
         record.Approval is { } approval && !config.Implementers.Contains(approval.Approver) && approval.Digest == Digest(record);
+
+    /// <summary>What is missing from the record itself, whoever approves it.</summary>
+    public static IReadOnlyList<string> Lacks(ChangeRecord record) =>
+        Problems(record).Select(problem => problem.Message).ToList();
+
+    /// <summary>What a record still lacks before an agent may start on it.</summary>
+    public static IReadOnlyList<string> Unready(Config config, ChangeRecord record) =>
+        [.. Lacks(record),
+            .. config.RequireHumanApproval && !Approved(config, record) ? new[] { $"It is {Status(config, record)}." } : []];
 
     /// <summary>Where a record stands, in words, for the list a human reads before approving.</summary>
     public static string Status(Config config, ChangeRecord record) =>

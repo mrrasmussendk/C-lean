@@ -111,9 +111,16 @@ Set it to `false` to opt out of local approval. A configured GitHub review polic
 still requires approval. Run `c-lean instructions` after switching modes.
 See the [workflow](docs/workflow.md) for protected paths, test commands and hooks.
 
-`c-lean init` also installs [agent hooks](docs/workflow.md#agent-hooks). Claude Code and
-OpenCode get findings after each edit; Claude Code is also checked when it finishes.
-Hooks are feedback, and CI remains the gate. Already using C-Lean?
+**Working with a coding agent, start with the hooks.** `c-lean init` installs
+[agent hooks](docs/workflow.md#agent-hooks). Claude Code and OpenCode are refused edits of
+protected files, get findings after each edit, and are sent back while findings are left when
+they finish. In OpenCode that last check needs the terminal app or the server of OpenCode 1.
+Hooks are feedback, and CI remains the gate.
+
+`c-lean plan` and `c-lean run` are an [option on top](docs/workflow.md#let-c-lean-run-the-agent),
+for when you want to approve the checks before the work or protect what earlier changes did.
+In our benchmark they took 2.2 to 2.5 times the tokens of plain instructions, without passing
+clearly more hidden tests. Already using C-Lean?
 [Update your repository](docs/installation.md#update-a-repository-to-050).
 
 The [change record](docs/workflow.md#executable-acceptance-criteria) can pair each
@@ -128,8 +135,11 @@ of the exact pull request commit before the full gate runs.
 | --- | --- | --- |
 | What can I run? | `c-lean help` | Commands and setup checklist |
 | How does this command work? | `c-lean check --help` | Usage, options and defaults |
+| What would prove this task is done? | [`c-lean plan <id> --task <path> --agent <name>`](docs/workflow.md#have-the-checks-written) | An agent writes the record and its checks; c-lean refuses checks that prove nothing |
+| Can an agent do this change, with proof? | [`c-lean run <id> --agent <name>`](docs/workflow.md#let-c-lean-run-the-agent) | Works in rounds until the acceptance checks pass |
 | What is wrong with this edited file? | `c-lean check --file <path>` | Native rules for one file |
 | Can this change merge? | `c-lean check --base origin/main` | All stages and hardening |
+| How does a script read the result? | `c-lean check --json` | One JSON object with findings and fixes |
 | Which rule applies? | `c-lean rules`, `c-lean explain <ID>` | Current policy and guidance |
 | What are my metrics now? | `c-lean fitness` | Enabled fitness functions; fixed limits |
 | Why did one stage fail? | `c-lean check --stage fitness` | Selected stage; ratchets use the base |

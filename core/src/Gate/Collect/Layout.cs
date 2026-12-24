@@ -19,12 +19,20 @@ internal static class Layout
     public const string Nightly = ".gate/nightly";
     public const string TraceEdges = "trace-edges.jsonl";
     public const string EditOut = ".gate/edit";
+    /// <summary>The analysis of where the branch started, for the check of finished work.</summary>
+    public const string StartOut = ".gate/edit/start";
     public const string Attempts = ".gate/edit/attempts.tsv";
+    public const string Sessions = ".gate/edit/sessions";
+    /// <summary>The state and evidence of `c-lean run`, in a directory that git already ignores.</summary>
+    public static string Run(string id) => $".gate/edit/runs/{FileName(id)}.json";
+
     public const string Log = ".gate/log/checks.jsonl";
     public const string Conflicts = "conflicts";
 
-    /// <summary>The instruction files of the agents the gate knows: Claude Code reads the first, OpenCode the second.</summary>
-    public static readonly IReadOnlyList<string> AgentInstructions = ["CLAUDE.md", "AGENTS.md"];
+    /// <summary>The instruction files of the agents the gate knows: Claude Code reads the first, Codex and OpenCode the second.</summary>
+    public static readonly IReadOnlyList<string> AgentInstructions = [ClaudeInstructions, "AGENTS.md"];
+
+    public const string ClaudeInstructions = "CLAUDE.md";
 
     public const string ClaudeSettings = ".claude/settings.json";
 
@@ -32,7 +40,16 @@ internal static class Layout
     public static readonly IReadOnlyList<string> AgentFiles =
         [.. AgentInstructions, ClaudeSettings, ".claude/settings.local.json", ".claude/hooks/**", ".opencode/plugins/**"];
 
+    /// <summary>What the hooks remember of one agent session.</summary>
+    public static string Session(string id) => $"{Sessions}/{FileName(id)}";
+
+    /// <summary>A name made of letters, digits and dashes only: an id from outside must not become a path.</summary>
+    public static string FileName(string id) =>
+        id.Any(char.IsAsciiLetterOrDigit) ? string.Concat(id.Where(letter => char.IsAsciiLetterOrDigit(letter) || letter == '-')) : "unnamed";
+
     public const string Records = "changes";
 
     public static string Record(string id) => $"{Records}/{id}.yaml";
+
+    public static bool IsRecord(string path) => Path.GetDirectoryName(path) == Records && Path.GetExtension(path) == ".yaml";
 }

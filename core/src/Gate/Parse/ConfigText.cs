@@ -19,6 +19,7 @@ internal static class ConfigText
             Tests = Tests(Yaml.Map(root, "tests")),
             Judge = Judge(Yaml.Map(root, "judge")),
             Approvals = approvals,
+            Hooks = Hooks(Yaml.Map(root, "hooks")),
             Commands = Commands(Yaml.Map(root, "packages")),
             Extensions = Extensions(Yaml.Map(root, "packages")),
             Excluded = Yaml.Texts(Yaml.Map(root, "paths"), "excluded"),
@@ -54,6 +55,10 @@ internal static class ConfigText
 
     private static RuleSetting Rule(YamlMappingNode map) =>
         new(Yaml.Number(map, "limit"), Yaml.Text(map, "severity"));
+
+    private static HookPolicy Hooks(YamlMappingNode map) =>
+        new(int.TryParse(Yaml.Text(map, "finish_attempts"), out var attempts) ? attempts : HookPolicy.DefaultAttempts,
+            Yaml.Text(map, "guidance") is { Length: > 0 } guidance ? guidance : HookPolicy.Full);
 
     private static TestSettings Tests(YamlMappingNode map)
     {
