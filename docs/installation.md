@@ -134,7 +134,7 @@ After an update to a release later than 0.5.0:
 1. Run `c-lean init`. It adds the `PreToolUse` and `SessionStart` hooks to
    `.claude/settings.json` and refreshes the generated instructions.
 2. For OpenCode, delete `.opencode/plugins/c-lean.js` before that, so `init` writes the
-   new plugin. An existing file is kept.
+   new plugin, which also checks the work when the agent finishes. An existing file is kept.
 3. Expect a finishing agent to be sent back up to five times instead of once. Set
    `hooks.finish_attempts` in `gate.yaml` to change it; see [agent hooks](workflow.md#agent-hooks).
 

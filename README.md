@@ -113,9 +113,9 @@ See the [workflow](docs/workflow.md) for protected paths, test commands and hook
 
 **Working with a coding agent, start with the hooks.** `c-lean init` installs
 [agent hooks](docs/workflow.md#agent-hooks). Claude Code and OpenCode are refused edits of
-protected files and get findings after each edit. Claude Code is also checked when it
-finishes, and sent back while findings are left. OpenCode is not: there the agent has to run
-`c-lean check` itself, as `AGENTS.md` tells it to. Hooks are feedback, and CI remains the gate.
+protected files, get findings after each edit, and are sent back while findings are left when
+they finish. In OpenCode that last check needs the terminal app or the server of OpenCode 1.
+Hooks are feedback, and CI remains the gate.
 
 `c-lean plan` and `c-lean run` are an [option on top](docs/workflow.md#let-c-lean-run-the-agent),
 for when you want to approve the checks before the work or protect what earlier changes did.

@@ -127,9 +127,10 @@ Fourteen runs compared three set-ups on the same two problems: plain instruction
 - **Running the check is what matters, not who starts it.** The loop has no hooks, and its agents ran `c-lean check`
   themselves. The benchmark's agents were stand-ins that started the edit check by hand, so the figures say what the
   check does, not what one agent program adds.
-- **Claude Code and OpenCode differ at the finish only.** Given the same scripted model, both refused the protected file
-  and returned the findings of an edit, also in a subagent. A file written through the shell was caught by the finish
-  check in Claude Code (2.1.358) and by nothing in OpenCode (1.19.6).
+- **Claude Code and OpenCode differed at the finish only.** Given the same scripted model, both refused the protected
+  file and returned the findings of an edit, also in a subagent. A file written through the shell was caught by the
+  finish check in Claude Code (2.1.358) and by nothing in OpenCode (1.19.6). The OpenCode plugin now has a finish check
+  too. It works in the terminal app and the server, not with `opencode run`, which exits first.
 
 ## Evidence-backed extension policies
 

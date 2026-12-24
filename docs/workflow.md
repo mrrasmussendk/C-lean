@@ -342,7 +342,7 @@ The agent should meet the rules before and while it writes, not at merge.
 | --- | --- | --- | --- |
 | Before an edit with the agent's edit tool | An edit of a `protected` path is refused | Yes | Yes |
 | After that edit | The edited file is checked | Yes | Yes |
-| When the agent finishes | Every file that differs from the default branch on `origin`, committed or not, is checked | Yes | No |
+| When the agent finishes | Every file that differs from the default branch on `origin`, committed or not, is checked | Yes | OpenCode 1, not with `opencode run` |
 | Before a read or edit, and after a compaction | With `guidance: scoped`, the agent is told what concerns the file | Yes | No |
 
 Both run `c-lean hook`, installed in `.claude/settings.json` and
@@ -359,18 +359,19 @@ hooks:
 - **Files written through the shell** are not seen by the edit checks, and some agents write
   most of their code that way. The finish check covers their findings, and `HD02` in CI
   covers protected paths.
-- **OpenCode has no finish check.** What the agent wrote through the shell, or was told and
-  did not fix, stays until CI. `AGENTS.md` asks the agent to run `c-lean check` before it
-  finishes, but nothing makes it do so. Check the files yourself with
-  `c-lean check --file <path>`, or use `c-lean run --agent opencode`, which checks the
-  changed files itself after every round.
+- **In OpenCode the finish check needs the terminal app or the server** of OpenCode 1. The
+  plugin sends the findings as a new message, with the same agent and model. An agent you
+  stopped yourself is left alone. `opencode run` exits before the agent can go on, and
+  OpenCode 2 does not tell a plugin that the agent has finished. There, run
+  `c-lean check --file <path>` yourself, or use `c-lean run --agent opencode`, which checks
+  the changed files after every round.
 - **Subagents are checked too**, after each edit, in both. The finish check runs when the main
   agent finishes, and covers what they wrote.
 - **The agent may write its own change record**, one the default branch does not have.
   Every other protected path is refused, also when you asked for the edit: make it yourself.
 - **The finish check holds the agent up** until no finding stops it. It lets go after
   `finish_attempts` tries, or when the same findings have come back twice running, and
-  Claude Code then shows you how many are left. Without a known branch on `origin`, only
+  Claude Code or OpenCode then shows you how many are left. Without a known branch on `origin`, only
   files that differ from `HEAD` are checked. Claude Code has a cap of its own: eight
   continuations in a row without a tool call.
 - **A conflict excuses one rule in one file.** After

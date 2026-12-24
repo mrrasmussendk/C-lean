@@ -292,7 +292,7 @@ class EnforcementChecks(unittest.TestCase):
     # OpenCode
 
     def plugin(self, script):
-        (self.root / "bin").mkdir()
+        (self.root / "bin").mkdir(exist_ok=True)
         self.write("run.mjs", 'import plugin from "./.opencode/plugins/c-lean.js"\nconst directory = process.cwd()\n' + script)
         self.write("bin/c-lean", f'#!/bin/sh\nexec "{GATE}" "$@"\n')
         (self.root / "bin/c-lean").chmod(0o755)
@@ -320,6 +320,64 @@ console.log(output.output)
         for line in ("config refused true", "source allowed", "patch refused true", "AR01 flags.py"):
             self.assertIn(line, output)
         self.assertEqual("opencode", self.log()[-1]["agent"])
+
+    # The stand-in for OpenCode's client: a session whose messages the test sets, and a record of what the plugin sends.
+    SESSION = """
+const text = (value) => [{ type: "text", text: value }]
+const user = (value) => ({ info: { role: "user", agent: "build", model: { providerID: "p", modelID: "m" } }, parts: text(value) })
+const assistant = (info = { finish: "stop" }) => ({ info: { role: "assistant", ...info }, parts: text("Done.") })
+let messages = [user("Do it."), assistant()], parentID
+const client = {
+  session: {
+    get: async () => ({ data: { parentID } }), messages: async () => ({ data: messages }),
+    promptAsync: async ({ path, body }) => {
+      console.log("sent", path.id, body.agent, body.model.modelID, body.parts[0].text)
+      messages.push(user(body.parts[0].text), assistant())
+    },
+  },
+  tui: { showToast: async ({ body }) => console.log("toast", body.message) },
+}
+const hooks = await plugin.server({ directory, client })
+const idle = async (name) => { console.log(name); await hooks.event({ event: { type: "session.idle", properties: { sessionID: "o" } } }) }
+"""
+
+    def test_opencode_1_sends_the_agent_back_when_it_finishes(self):
+        self.write("shell.py", FLAG)
+        output = self.plugin(self.SESSION + """
+for (const turn of ["one", "two", "three"]) await idle(turn)
+messages.push(user("And now this."), assistant())
+await idle("new task")
+""")
+        one, two, three, new = (output.split(f"{turn}\n", 1)[1].split("\n" + after)[0] for turn, after in (("one", "two\n"), ("two", "three\n"), ("three", "new task\n"), ("new task", "never")))
+        self.assertIn("sent o build m c-lean: files changed on this branch", one)
+        self.assertIn("AR01 shell.py", one)
+        self.assertIn("finish attempt 1 of 5", one)
+        self.assertIn("finish attempt 2 of 5", two)
+        self.assertIn("toast c-lean: the agent finished with 1 findings left", three)
+        self.assertNotIn("sent", three)
+        self.assertIn("finish attempt 1 of 5", new)
+        self.assertEqual("opencode", self.log()[-1]["agent"])
+
+    def test_opencode_1_leaves_an_agent_alone_that_did_not_finish_or_is_clean(self):
+        self.write("more.py", CLEAN)
+        output = self.plugin(self.SESSION + 'await idle("clean")')
+        self.assertNotIn("sent", output)
+        self.assertEqual("finish", self.log()[-1]["mode"])
+        checks = len(self.log())
+        self.write("shell.py", FLAG)
+        output = self.plugin(self.SESSION + """
+for (const info of [{ error: { name: "MessageAbortedError" } }, {}, { finish: "tool-calls" }]) {
+  messages = [user("Do it."), assistant(info)]
+  await idle("stopped by the user")
+}
+messages = [user("Do it.")]
+await idle("not answered")
+messages = [user("Do it."), assistant()]
+parentID = "main"
+await idle("subagent")
+""")
+        self.assertNotIn("sent", output)
+        self.assertEqual(checks, len(self.log()))
 
     def test_opencode_2_refuses_protected_files_and_returns_findings(self):
         self.write("flags.py", FLAG)
