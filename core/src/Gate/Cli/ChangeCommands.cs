@@ -76,6 +76,10 @@ internal static class ChangeCommands
         return C6Hardening.ConflictFiled;
     }
 
+    /// <summary>The findings about architecture.yaml that an agent meets when it finishes.</summary>
+    private static readonly IReadOnlyList<string> ArchitectureRules =
+        [C2ArchitectureDelta.UnmappedRule, C2ArchitectureDelta.UndeclaredRule, ProjectStructure.UnexpectedRule];
+
     /// <summary>What a conflict is about: one rule in one file, or the task as a whole, which excuses no finding.</summary>
     private static Conflict Scope(string root, string rule, string file)
     {
@@ -89,8 +93,14 @@ internal static class ChangeCommands
             throw new GateFailure("--rule and --file go together: a conflict is about one rule in one file. Example: c-lean conflict \"the framework requires this signature\" --rule SZ04 --file src/handler.py");
         }
 
+        // The path of a missing part is the pattern that nothing matches.
+        if (rule == ProjectStructure.MissingRule)
+        {
+            return new Conflict(rule, file);
+        }
+
         var path = Files.Relative(root, file);
-        return RuleTable.Entries.All(entry => entry.Id != rule) ? throw new GateFailure($"--rule {rule}: there is no such built-in rule. Run `c-lean rules` for the IDs.")
+        return !ArchitectureRules.Contains(rule) && RuleTable.Entries.All(entry => entry.Id != rule) ? throw new GateFailure($"--rule {rule}: there is no such built-in rule. Run `c-lean rules` for the IDs.")
             : !Files.Exists(Path.Combine(root, path)) ? throw new GateFailure($"--file {file}: there is no such file under {Files.Absolute(root)}.")
             : new Conflict(rule, path);
     }

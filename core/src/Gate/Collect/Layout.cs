@@ -19,6 +19,8 @@ internal static class Layout
     public const string Nightly = ".gate/nightly";
     public const string TraceEdges = "trace-edges.jsonl";
     public const string EditOut = ".gate/edit";
+    /// <summary>The analysis of where the branch started, for the check of finished work.</summary>
+    public const string StartOut = ".gate/edit/start";
     public const string Attempts = ".gate/edit/attempts.tsv";
     public const string Sessions = ".gate/edit/sessions";
     /// <summary>The state and evidence of `c-lean run`, in a directory that git already ignores.</summary>

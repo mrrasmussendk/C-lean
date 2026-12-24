@@ -89,17 +89,27 @@ internal static class FileCheck
     {
         var started = Surroundings.Seconds();
         var config = InputReader.Config(root);
-        var byLanguage = config.Languages
-            .Select(language => (language, files: files.Where(file => LanguageFiles.Extensions(config, language).Any(file.EndsWith)).ToList()))
-            .Where(group => group.files.Count > 0).ToList();
+        var byLanguage = ByLanguage(config, files);
         if (byLanguage.Count == 0)
         {
             return new Examined(false, [], 0);
         }
 
-        var found = byLanguage.SelectMany(group => Analyzed(root, group.language, group.files)).ToList();
+        var found = byLanguage.SelectMany(group => Analyzed(root, group.Language, group.Files)).ToList();
+        return Weighed(root, config, found) with { Seconds = Surroundings.Seconds() - started };
+    }
+
+    /// <summary>The languages of the repository that some of these files are in, each with its files.</summary>
+    public static IReadOnlyList<(string Language, IReadOnlyList<string> Files)> ByLanguage(Config config, IReadOnlyList<string> files) =>
+        config.Languages
+            .Select(language => (Language: language, Files: (IReadOnlyList<string>)files.Where(file => LanguageFiles.Extensions(config, language).Any(file.EndsWith)).ToList()))
+            .Where(group => group.Files.Count > 0).ToList();
+
+    /// <summary>The findings as gate.yaml, the baseline and the filed conflicts leave them.</summary>
+    public static Examined Weighed(string root, Config config, IReadOnlyList<Finding> found)
+    {
         var weighed = C6Hardening.Weighed(InputReader.Protected(root), Settings.Enforced(config, found));
-        return new Examined(true, Conflicts.Weighed(HookFiles.Conflicts(root), weighed), Surroundings.Seconds() - started);
+        return new Examined(true, Conflicts.Weighed(HookFiles.Conflicts(root), weighed), 0);
     }
 
     public static IReadOnlyList<string> Lines(string root, Examined examined, string subject) =>
@@ -107,7 +117,7 @@ internal static class FileCheck
 
     private static IReadOnlyList<Finding> Analyzed(string root, string language, IReadOnlyList<string> files)
     {
-        NativeRunner.AnalyzeEdit(root, language, files);
+        NativeRunner.AnalyzeOnly(new Analysis(root, root, Path.Combine(root, Layout.EditOut)) { Edited = files }, [language]);
         return Documents.Read(Path.Combine(root, Layout.EditOut, language, "findings.sarif"), InterchangeText.Findings)
             .Where(finding => files.Contains(finding.Where.File)).ToList();
     }

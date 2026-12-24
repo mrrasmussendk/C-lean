@@ -343,6 +343,7 @@ The agent should meet the rules before and while it writes, not at merge.
 | Before an edit with the agent's edit tool | An edit of a `protected` path is refused | Yes | Yes |
 | After that edit | The edited file is checked | Yes | Yes |
 | When the agent finishes | Every file that differs from the default branch on `origin`, committed or not, is checked | Yes | OpenCode 1, not with `opencode run` |
+| At the same moment | The change is checked against `architecture.yaml`: layout, files in no component, forbidden dependencies | Yes | As above |
 | Before a read or edit, and after a compaction | With `guidance: scoped`, the agent is told what concerns the file | Yes | No |
 
 Both run `c-lean hook`, installed in `.claude/settings.json` and
@@ -364,7 +365,13 @@ hooks:
   stopped yourself is left alone. `opencode run` exits before the agent can go on, and
   OpenCode 2 does not tell a plugin that the agent has finished. There, run
   `c-lean check --file <path>` yourself, or use `c-lean run --agent opencode`, which checks
-  the changed files after every round.
+  the changed files and the structure after every round.
+- **The structure is checked at the finish**, not after each edit, because the next edit may
+  complete it. The agent is told about its own files outside the [layout](extensions.md#project-structure)
+  or outside every component, required parts that are missing, and dependencies the change
+  adds that `edges` does not allow. Forbidden dependencies and misplaced files that were
+  there before do not hold it up. An allowed dependency that no change record declares still
+  passes here and blocks in the full check.
 - **Subagents are checked too**, after each edit, in both. The finish check runs when the main
   agent finishes, and covers what they wrote.
 - **The agent may write its own change record**, one the default branch does not have.

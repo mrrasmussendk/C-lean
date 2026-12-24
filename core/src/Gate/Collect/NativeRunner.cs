@@ -39,11 +39,13 @@ internal static class NativeRunner
     /// <summary>Names the edited files to a package, one per line; see "Edited files" in spec/native-contract.md.</summary>
     private const string EditedFiles = "GATE_EDITED_FILES";
 
-    /// <summary>Analyzes the working tree with one language's package only, for the check that follows an edit.</summary>
-    public static void AnalyzeEdit(string root, string language, IReadOnlyList<string> edited)
+    /// <summary>Runs the packages of these languages only, for the checks that follow an edit and the end of the work.</summary>
+    public static void AnalyzeOnly(Analysis analysis, IReadOnlyList<string> languages)
     {
-        var analysis = new Analysis(root, root, Path.Combine(root, Layout.EditOut)) { Edited = edited };
-        Run(analysis, language, Arguments(analysis, language));
+        foreach (var language in languages)
+        {
+            Run(analysis, language, Arguments(analysis, language));
+        }
     }
 
     /// <summary>

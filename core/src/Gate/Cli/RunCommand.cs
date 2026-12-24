@@ -138,7 +138,7 @@ internal static class RunCommand
             return failed;
         }
 
-        var examined = FileCheck.Examine(root, GitChange.Touched(root).Where(path => !state.Fixed.ContainsKey(path)).ToList());
+        var examined = FinishCheck.Examine(root, GitChange.Touched(root).Where(path => !state.Fixed.ContainsKey(path)).ToList());
         return examined.ExitCode == C6Hardening.Passed ? [] : [new OpenItem("code rules", string.Join('\n', FileCheck.Lines(root, examined, "the changed files")))];
     }
 

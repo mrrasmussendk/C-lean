@@ -20,7 +20,7 @@ internal static class FinishHook
         var root = hook.Directory;
         var limit = InputReader.Config(root).Hooks.FinishAttempts;
         var files = GitChange.Touched(root);
-        var examined = FileCheck.Examine(root, files);
+        var examined = FinishCheck.Examine(root, files);
         if (!examined.Judged)
         {
             return C6Hardening.Passed;

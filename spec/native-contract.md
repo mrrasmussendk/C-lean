@@ -23,6 +23,7 @@ gate-<language> analyze --root <dir> --out <dir> --config <gate.yaml> --architec
 
 ### Edited files
 
+The check at the end of an agent's work does not set the variable below: it also reads `graph.json`.
 For the check that follows an edit the core sets `GATE_EDITED_FILES`: paths relative to
 `--root`, one per line. The core then reads only `findings.sarif`, and only the findings
 in those files. A package may use this to do less work: leave out findings in other files,

@@ -132,6 +132,18 @@ Fourteen runs compared three set-ups on the same two problems: plain instruction
   finish check in Claude Code (2.1.358) and by nothing in OpenCode (1.19.6). The OpenCode plugin now has a finish check
   too. It works in the terminal app and the server, not with `opencode run`, which exits first.
 
+## Structure at the finish
+
+Two more runs added a small structure to the hooks: an entry file, a component for the logic without effects and one for
+files, with a fixed layout. One run per problem, so only large differences count.
+
+- **The code was organised better, not proven to work better.** One 786-line file became 20 files. Hidden tests: 331 of 336
+  and 74 of 80, against 329 and 71 with hooks alone and 331 and 70.7 with instructions alone. The three extra tests turn on
+  one decision about one item that earlier runs also got right without a structure.
+- **Later steps rewrote as much old code as before**, and there was 18 and 57% more code. Tokens were about the same.
+- **The declared structure guided the agents; the check never had to act.** It still belongs at the finish: layout and
+  dependency rules ran only in the full check, so an agent could hand in a forbidden import without hearing of it.
+
 ## Evidence-backed extension policies
 
 See [theory and guarantees](../docs/theory.md) for the implemented models and primary

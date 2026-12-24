@@ -84,6 +84,7 @@ adapters, saved snapshots or a test run. This preview and full offline checks
 include local files, even untracked ones. Exclude generated directories as needed.
 The full online gate uses files committed in `HEAD`. Missing requirements
 produce `STRUCTURE.missing` and disallowed files produce `STRUCTURE.unexpected`.
+The [finish hook](workflow.md#agent-hooks) checks the layout too, for the files git tracks or would add.
 Run `c-lean instructions` to refresh the layout guidance for coding agents.
 
 ## Add a language adapter
