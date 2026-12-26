@@ -104,7 +104,7 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         self.assertTrue(json.loads((out / "mutants.json").read_text())["switched"])
         self.assertTrue((out / "traces.json").exists())
         mutants = json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"]
-        self.assertEqual(["Killed"], [m["status"] for m in mutants])
+        self.assertEqual(["Killed"] * 2, [m["status"] for m in mutants])
 
     def test_mutation_history_never_replaces_a_test_run(self):
         self.timed_suite(2)
@@ -113,7 +113,7 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         matrix = (out / "mutation.json").read_bytes()
         times = out / "mutation-times.json"
         previous = json.loads(times.read_text())
-        self.assertEqual(1, len(previous))
+        self.assertEqual(2, len(previous))
         hint = next(iter(previous.values()))
         self.assertGreater(hint["seconds"], 0)
         hint["timeout"] = True
@@ -146,7 +146,7 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         self.check(0)
         report = json.loads((self.root / ".gate/out/python/mutation.json").read_text())
         mutants = report["files"]["calc.py"]["mutants"]
-        self.assertEqual(["Killed"], [mutant["status"] for mutant in mutants])
+        self.assertEqual(["Killed"] * 2, [mutant["status"] for mutant in mutants])
 
     def isolated_suite(self, partial=False):
         config = self.root / "gate.yaml"
@@ -260,6 +260,10 @@ echo '</testsuite>' >> "$GATE_JUNIT"
         self.assertTrue(decision["fullSuite"])
         self.assertIn("expected tests", decision["reason"])
 
+    def listed(self, out):
+        files = json.loads((out / "mutation.json").read_text())["files"]
+        return [mutant for name in sorted(files) for mutant in files[name]["mutants"]]
+
     def test_switched_runs_keep_all_killers_and_only_the_suite_trace(self):
         self.commit_suite(EMPTY, 0)
         (self.root / "architecture.yaml").write_text(
@@ -279,12 +283,12 @@ echo '</testsuite>' >> "$GATE_JUNIT"
         )
         (self.root / "suite.sh").write_text(f'"{ADAPTER}" unittest\n')
         self.git("add", ".")
-        self.git("commit", "-qm", "cover two of three mutants")
+        self.git("commit", "-qm", "cover one of two functions")
         self.assertIn("C4.survivor", self.check(1).stdout)
         out = self.root / ".gate/out/python"
-        mutants = json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"]
-        self.assertEqual(["Killed", "Survived", "NoCoverage"], [m["status"] for m in mutants])
-        self.assertEqual(["test_calc.Tests.test_a", "test_calc.Tests.test_b"], mutants[0]["killedBy"])
+        mutants = self.listed(out)
+        self.assertEqual(["Killed", "Killed", "Survived", "NoCoverage", "NoCoverage", "Killed"], [m["status"] for m in mutants])
+        self.assertEqual(["test_calc.Tests.test_a", "test_calc.Tests.test_b"], mutants[1]["killedBy"])
         decisions = json.loads((out / "selection.json").read_text())
         self.assertEqual([m["id"] for m in mutants], [d["mutant"] for d in decisions])
         self.assertTrue(all(d["fullSuite"] for d in decisions))
@@ -294,11 +298,11 @@ echo '</testsuite>' >> "$GATE_JUNIT"
         # Give the survivor first priority. Neither the matrix nor the selection report follows dispatch order.
         history = out / "mutation-times.json"
         hints = json.loads(history.read_text())
-        self.assertEqual({m["id"] for m in mutants[:2]}, set(hints))
-        hints[mutants[1]["id"]]["timeout"] = True
+        self.assertEqual({m["id"] for m in mutants if m["status"] != "NoCoverage"}, set(hints))
+        hints[mutants[2]["id"]]["timeout"] = True
         history.write_text(json.dumps(hints))
         self.assertIn("C4.survivor", self.check(1).stdout)
-        self.assertEqual(mutants, json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"])
+        self.assertEqual(mutants, self.listed(out))
         self.assertEqual(decisions, json.loads((out / "selection.json").read_text()))
 
 

@@ -26,8 +26,8 @@ def copy(work, name):
     return target
 
 
-def build(directory):
-    done = subprocess.run(["dotnet", "build", directory, "--nologo", "-v", "quiet", "-o", os.path.join(directory, "built")], capture_output=True, text=True)
+def build(directory, *options):
+    done = subprocess.run(["dotnet", "build", directory, *options, "--nologo", "-v", "quiet", "-o", os.path.join(directory, "built")], capture_output=True, text=True)
     return done.returncode == 0, done.stdout
 
 
@@ -98,7 +98,7 @@ def main():
     for mutant in sample:
         with open(os.path.join(plain, "Program.cs"), "wb") as handle:
             handle.write(stored[:mutant["start"]] + mutant["replacement"].encode() + stored[mutant["end"]:])
-        built, log = build(plain)
+        built, log = build(plain, "-p:TreatWarningsAsErrors=false")  # code after `if (false)` is only a warning
         if not built:
             fail("byte-wise mutant %s does not build:\n%s" % (mutant["id"], log))
         if behaviour(plain) != results[mutant["id"]]:

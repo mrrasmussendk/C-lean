@@ -127,6 +127,14 @@ predates the updater, run the current installer once with `GATE_VERSION=latest`,
 your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes the updater.
 `GATE_HOME/current` records the active release directory.
 
+### Update a repository to a release after 0.8.0
+
+No files in your repositories need to change, but `c-lean check` asks more of the tests. Besides
+operators, it now also makes conditions false, removes calls and empties returned values on the changed
+lines. Expect more mutants per change, a longer mutation run and more `C4.survivor` findings. Add a test,
+[accept a mutant no test can kill](workflow.md#project-test-commands), or ignore a kind of mutant in
+`.gate/mutation-ignore.yaml`.
+
 ### Update a repository to 0.8.0
 
 No files in your repositories need to change. `c-lean check` behaves differently. The first

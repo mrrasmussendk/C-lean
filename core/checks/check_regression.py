@@ -1,4 +1,4 @@
-"""The tests of a fix run on the code before it, in real Git worktrees and through the whole check."""
+"""C4 through the whole check, in real Git worktrees: the proof of a fix, and the waiver of one mutant."""
 
 import os
 import subprocess
@@ -35,7 +35,7 @@ UNLOADABLE = PROOF.replace("import total", "import total, helper")
 RECORD = "id: c1\nreason: {}\nactor: marc\ndelta: {{add: [], remove: []}}\ntests: {{modify: [], delete: []}}\n"
 
 
-class RegressionChecks(unittest.TestCase):
+class Project(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory(prefix="gate-regression-")
         self.addCleanup(scratch.cleanup)
@@ -85,6 +85,8 @@ class RegressionChecks(unittest.TestCase):
         self.assertIn(result.returncode, (0, 1), result.stdout + result.stderr)
         return result.stdout
 
+
+class RegressionChecks(Project):
     @property
     def evidence(self):
         return self.root / ".gate/out/python/regression.xml"
@@ -135,6 +137,64 @@ class RegressionChecks(unittest.TestCase):
         output = self.check()
         self.assertIn("the code becomes", output)
         self.assertIn("test_two", output)
+
+
+class WaiverChecks(Project):
+    """`count > 3` is about free delivery of nothing: at 3 both sides give 0, so no test can tell `>=` from `>`."""
+
+    CODE = FIXED + "\n\ndef surplus(count: int) -> int:\n    return count - 3 if count > 3 else 0\n"
+    TESTS = PROOF.replace("import total", "import surplus, total") + (
+        "\n\ndef test_surplus() -> None:\n    assert (surplus(3), surplus(5)) == (0, 2)\n")
+    MUTANT = "price.py:6:31:EqualityOperator"
+
+    def setUp(self):
+        super().setUp()
+        self.change("feature", self.TESTS, self.CODE)
+
+    def waive(self, mutant=MUTANT, because="at 3 both give 0"):
+        return subprocess.run([str(GATE), "tests", "waive", mutant, "--because", because], cwd=self.root,
+                              capture_output=True, text=True, timeout=30)
+
+    def named(self, name):
+        self.git("config", "user.name", name)
+
+    def test_a_human_waives_the_mutant_the_message_names(self):
+        self.named("Tester")
+        self.assertIn(f"c-lean tests waive '{self.MUTANT}' --because", self.check())
+        result = self.waive()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('code: "return count - 3 if count > 3 else 0"', (self.root / ".gate/mutation-waivers.yaml").read_text())
+        self.assertNotIn("C4.survivor", self.check())
+
+    def test_the_waiver_follows_its_line_and_covers_no_other(self):
+        self.named("Tester")
+        self.check()
+        self.waive()
+        other = "\n\ndef extra(count: int) -> int:\n    return count - 4 if count > 4 else 0\n"
+        self.write("price.py", "# moved down\n" + self.CODE + other)
+        self.write("tests/test_price.py", self.TESTS.replace("import surplus", "import extra, surplus")
+                   + "\n\ndef test_extra() -> None:\n    assert (extra(4), extra(6)) == (0, 2)\n")
+        self.commit("more")
+        output = self.check()
+        self.assertIn("C4.survivor price.py:11", output)
+        self.assertNotIn("C4.survivor price.py:7", output)
+
+    def test_an_implementer_cannot_waive(self):
+        self.named("bot")
+        self.check()
+        result = self.waive()
+        self.assertEqual(1, result.returncode)
+        self.assertIn("waiver refused", result.stderr)
+        self.assertFalse((self.root / ".gate/mutation-waivers.yaml").exists())
+
+    def test_only_a_survivor_can_be_waived_and_other_entries_stay(self):
+        self.named("Tester")
+        self.write(".gate/mutation-waivers.yaml", "waivers:\n  - path: other.py\n    mutator: UnaryOperator\n")
+        self.check()
+        self.assertIn(self.MUTANT, self.waive("price.py:2:18:ArithmeticOperator").stderr)
+        self.assertEqual(0, self.waive().returncode)
+        text = (self.root / ".gate/mutation-waivers.yaml").read_text()
+        self.assertEqual(["  - path: other.py", '  - path: "price.py"'], [line for line in text.splitlines() if "path:" in line])
 
 
 if __name__ == "__main__":

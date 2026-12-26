@@ -68,7 +68,7 @@ class JavaScript(unittest.TestCase):
         self.invoke(GATE, "check", "--stage", "tests", "--base", "HEAD^")
         self.assertTrue(self.read("mutants.json")["switched"])
         mutants = self.read("mutation.json")["files"]["lib/calc.js"]["mutants"]
-        self.assertEqual(["Killed"], [m["status"] for m in mutants])
+        self.assertEqual([("ArithmeticOperator", "Killed"), ("ReturnValue", "Killed")], sorted((m["mutatorName"], m["status"]) for m in mutants))
         trace = (self.out / "trace-edges.jsonl").read_text().splitlines()
         self.assertIn({"from": "src", "to": "lib"}, list(map(json.loads, trace)))
         self.assertEqual("", self.invoke("git", "status", "--porcelain"))

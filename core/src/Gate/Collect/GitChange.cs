@@ -117,6 +117,10 @@ internal static class GitChange
         return result.ExitCode == 0 ? result.Output.Trim() : "";
     }
 
+    /// <summary>A file as the checkout's commit has it, whatever an adapter wrote over it.</summary>
+    public static string Committed(string tree, string path) =>
+        Git(tree, ["show", $"HEAD:./{path}"]);
+
     public static string UserName(string root) =>
         Git(root, ["config", "user.name"]).Trim();
 

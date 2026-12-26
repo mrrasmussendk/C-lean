@@ -29,6 +29,7 @@ list their subcommands. Help never executes the requested operation.
 | `contracts test` | Run shared API examples against every registered implementation |
 | `tests nightly` | Produce the full kill matrix |
 | `tests prune` | List tests to review; does not delete tests |
+| `tests waive <mutant>` | Accept one surviving mutant that no test can detect; needs `--because` and is refused for implementers |
 | `judge mint` | Mint advisory verdicts in CI |
 | `conflict <text>` | Write a conflict record and exit 3. `--rule <ID> --file <path>` names the one finding it is about |
 | `stats` | Show check costs and recurring findings |

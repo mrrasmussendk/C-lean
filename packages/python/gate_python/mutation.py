@@ -1,4 +1,4 @@
-"""Lists the mutants of production code: one per replacement of an operator or literal token."""
+"""Lists the mutants of production code: one per replaced operator, literal, condition, call or return value."""
 
 import ast
 import tokenize
@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from itertools import chain
 from typing import Any, Mapping
 
-from gate_python import lexing, members, scopes, textlines
+from gate_python import lexing, members, mutated_parts, scopes, textlines
 from gate_python.configuration import LineRange
 from gate_python.logcalls import is_log_call
 from gate_python.model import Located, Module, Program
@@ -108,7 +108,8 @@ def _row(mutant: Mutant) -> dict[str, Any]:
 
 
 def replacement_of(mutant: Mutant) -> str:
-    return SWAPS[mutant.mutator][mutant.piece.text]
+    whole = mutated_parts.REPLACEMENTS.get(mutant.mutator)
+    return whole if whole is not None else SWAPS[mutant.mutator][mutant.piece.text]
 
 
 def _covers(area: LineRange, mutant: Mutant) -> bool:
@@ -133,7 +134,29 @@ def _mutants(module: Module, program: Program) -> list[Mutant]:
     located = [item for item in scopes.scoped_nodes(module, program) if id(item.node) not in skipped]
     contexts = _contexts(located)
     gaps = chain.from_iterable(_gaps(item, starts, contexts) for item in located)
-    return list(chain.from_iterable(_mutant(gap, pieces, module) for gap in gaps))
+    tokens_replaced = chain.from_iterable(_mutant(gap, pieces, module) for gap in gaps)
+    parts = chain.from_iterable(mutated_parts.parts_of(item.node) for item in located)
+    return [*tokens_replaced, *(_whole(part, module, starts, contexts) for part in parts)]
+
+
+def _whole(part: mutated_parts.Part, module: Module, starts: list[int], contexts: Mapping[str, set[int]]) -> Mutant:
+    """The mutant that replaces an expression from its first byte to its last."""
+    node = part.node
+    outer = Span(_start(node, starts), _end(node, starts))
+    data = module.text.encode(module.encoding)
+    text = data[outer.start - module.prefix : outer.end - module.prefix].decode(module.encoding)
+    first = data[starts[node.lineno - 1] - module.prefix : outer.start - module.prefix].decode(module.encoding)
+    piece = Piece(text, outer.start, outer.end, node.lineno, len(first) + 1)
+    context = LOGGING if part.logs else _context(node, contexts)
+    return Mutant(_name(module, piece, part.mutator), module.path, piece, part.mutator, context, outer)
+
+
+def _name(module: Module, piece: Piece, mutator: str) -> str:
+    return f"{module.path}:{piece.line}:{piece.column}:{mutator}"
+
+
+def _context(node: ast.expr, contexts: Mapping[str, set[int]]) -> str:
+    return "".join([name for name, ids in contexts.items() if id(node) in ids][:1])
 
 
 def _contexts(located: list[Located]) -> dict[str, set[int]]:
@@ -197,7 +220,7 @@ def _gaps(item: Located, starts: list[int], contexts: Mapping[str, set[int]]) ->
     node = item.node
     if not isinstance(node, ast.expr):
         return []
-    context = "".join([name for name, ids in contexts.items() if id(node) in ids][:1])
+    context = _context(node, contexts)
     outer = Span(_start(node, starts), _end(node, starts))
     match node:
         case ast.BinOp(left=left, op=operator, right=right) if isinstance(
@@ -243,7 +266,7 @@ def _mutant(gap: Gap, pieces: list[Piece], module: Module) -> list[Mutant]:
     ]
     return [
         Mutant(
-            f"{module.path}:{piece.line}:{piece.column}:{gap.mutator}",
+            _name(module, piece, gap.mutator),
             module.path,
             piece,
             gap.mutator,

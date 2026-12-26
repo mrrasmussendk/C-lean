@@ -42,6 +42,11 @@ internal sealed record Mutant(string File, int Line, string Mutator, string Stat
     public string Context { get; init; } = "";
 
     public string Replacement { get; init; } = "";
+
+    public string Id { get; init; } = "";
+
+    /// <summary>The source line without its indentation; empty when the report has no source.</summary>
+    public string Code { get; init; } = "";
 }
 
 internal sealed record TestRun(string Name, double Seconds)

@@ -228,7 +228,7 @@ Assert(MutationSchedule.Order(work, hints, 1).All(job => job.Slots == 1), "seria
 Assert(MutationText.Timings("{").Count == 0 && MutationText.Timeouts("[").Count == 0, "truncated history is optional");
 Assert(MutationText.Timings("""{"m":{"seconds":-1},"n":{"seconds":1e999},"o":{"seconds":"x"}}""").Count == 0,
     "negative, infinite and nonnumeric hints are ignored");
-var oldReport = Mutation.Report([new(samplePlan, Mutation.Timeout, [])], []);
+var oldReport = Mutation.Report([new(samplePlan, Mutation.Timeout, [])], [], _ => "");
 Assert(double.IsPositiveInfinity(MutationText.Timeouts(oldReport)["m"]), "use the prior report on upgrade");
 
 var seen = new int[work.Length];

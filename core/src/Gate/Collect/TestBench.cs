@@ -86,7 +86,7 @@ internal static class TestBench
             }
 
             var results = sheet.Switched ? Switched(turn, plans, tests) : Rewritten(turn, plans, tests);
-            Files.Write(Path.Combine(bench.Out, language, "mutation.json"), Mutation.Report(results, tests.Select(test => test.Name).ToList()));
+            Files.Write(Path.Combine(bench.Out, language, "mutation.json"), Mutation.Report(results, tests.Select(test => test.Name).ToList(), path => GitChange.Committed(bench.Tree, path)));
             Surroundings.PrintError($"c-lean: {language}: {results.Count} mutants, {results.Count(result => result.Status == Mutation.Survived)} survived{(sheet.Switched ? ", switched in one build" : "")}");
         }
     }

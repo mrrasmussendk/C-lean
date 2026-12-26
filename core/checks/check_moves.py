@@ -67,7 +67,7 @@ class FileMoves(unittest.TestCase):
         self.assertTrue((self.root / ".gate/base/python/tests.xml").exists())
         self.gate("tests", "nightly")
         nightly = self.root / ".gate/nightly/python/mutants.json"
-        self.assertEqual(["new.py"], [m["file"] for m in json.loads(nightly.read_text())["mutants"]])
+        self.assertEqual(["new.py"] * 2, [m["file"] for m in json.loads(nightly.read_text())["mutants"]])
 
     def test_folder_move_keeps_only_the_edited_line_and_all_new_files(self):
         (self.root / "old").mkdir()
@@ -81,7 +81,7 @@ class FileMoves(unittest.TestCase):
         self.commit("move and edit")
         self.gate("check", "--base", "HEAD^", "--stage", "tests", expected=1)
         mutants = json.loads((self.out / "mutants.json").read_text())["mutants"]
-        self.assertCountEqual([("new folder/calc.py", 29), ("fresh.py", 2)],
+        self.assertCountEqual([("new folder/calc.py", 29), ("fresh.py", 2)] * 2,
                               [(m["file"], m["line"]) for m in mutants])
 
     def test_copy_and_test_promoted_to_production_keep_full_scope(self):
@@ -93,7 +93,7 @@ class FileMoves(unittest.TestCase):
         self.commit("copy and promote")
         self.gate("check", "--base", "HEAD^", "--stage", "tests", expected=1)
         mutants = json.loads((self.out / "mutants.json").read_text())["mutants"]
-        self.assertCountEqual(["production.py", "copy.py"], [m["file"] for m in mutants])
+        self.assertCountEqual(["production.py", "copy.py"] * 2, [m["file"] for m in mutants])
 
 
 if __name__ == "__main__":

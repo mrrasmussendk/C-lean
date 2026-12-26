@@ -81,7 +81,12 @@ internal static class MutationText
         using var document = JsonDocument.Parse(json);
         var names = TestNames(document.RootElement);
         return Json.Members(document.RootElement, "files")
-            .SelectMany(file => Json.Items(file.Value, "mutants").Select(mutant => Mutant(file.Name, mutant, names)))
+            .SelectMany(file =>
+            {
+                var lines = Json.Text(file.Value, "source").Split('\n');
+                return Json.Items(file.Value, "mutants").Select(mutant => Mutant(file.Name, mutant, names))
+                    .Select(mutant => mutant with { Code = lines.ElementAtOrDefault(mutant.Line - 1)?.Trim() ?? "" });
+            })
             .ToList();
     }
 
@@ -135,6 +140,7 @@ internal static class MutationText
             KilledBy = killers,
             Context = Json.Text(mutant, "description"),
             Replacement = Json.Text(mutant, "replacement"),
+            Id = Json.Text(mutant, "id"),
         };
     }
 }

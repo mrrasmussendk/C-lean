@@ -69,7 +69,7 @@ internal static class C4TestAdmission
         var nearby = new NearbyTests(input.Revisions.Head);
         var survivors = mutants
             .Where(mutant => mutant.Status == Survived && !Matches(waivers, mutant))
-            .Select(mutant => Blocking.At("C4.survivor", new Location(mutant.File, mutant.Line), $"mutant {Described(mutant)} on changed line {mutant.Line} of {mutant.File} is covered by tests and none of them fails for it. {nearby.Advice(mutant)}, or have a human add it to .gate/mutation-waivers.yaml."));
+            .Select(mutant => Blocking.At("C4.survivor", new Location(mutant.File, mutant.Line), $"mutant {Described(mutant)} on changed line {mutant.Line} of {mutant.File} is covered by tests and none of them fails for it. {nearby.Advice(mutant)}. If the code behaves the same with it for every input, leave the code as it is and tell a human why; they can run `c-lean tests waive '{mutant.Id}' --because \"<why>\"`."));
         var uncovered = mutants.Where(mutant => mutant.Status == Uncovered).Select(Unreached);
         return survivors.Concat(uncovered);
     }
@@ -122,6 +122,8 @@ internal static class C4TestAdmission
     private static bool Matches(IReadOnlyList<MutantPattern> patterns, Mutant mutant) =>
         patterns.Any(pattern => Glob.Matches(pattern.Path, mutant.File)
             && (pattern.Mutator == "*" || pattern.Mutator == mutant.Mutator)
+            && (pattern.Code.Length == 0 || pattern.Code == mutant.Code)
+            && (pattern.Replacement.Length == 0 || pattern.Replacement == mutant.Replacement)
             && (pattern.Context.Length == 0 || pattern.Context == mutant.Context));
 
     private static string Key(Mutant mutant) => $"{mutant.File}:{mutant.Line}:{mutant.Mutator}";

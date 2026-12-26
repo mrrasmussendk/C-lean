@@ -436,6 +436,28 @@ by default (`tests.redundancy: report`); `block` enables strict admission. A cha
 `C4.regression` when no test fails there (`tests.regression`). See
 [the theory and limits](theory.md#treat-mutation-evidence-as-evidence).
 
+A mutant swaps an operator or a truth value, makes a condition false, removes a call whose result
+nobody uses, or empties a returned value. [The contract](../spec/native-contract.md#mutants) lists them all. If one
+kind asks for more than your project wants, name it in `.gate/mutation-ignore.yaml`:
+
+```yaml
+ignore:
+  - {context: logging}
+  - {context: guard}
+  - {path: "scripts/**", mutator: CallStatement}
+```
+
+Some mutants cannot be killed: `if weight > 20: fee += (weight - 20) * 5` gives the same fee with `>=`.
+The code should not be bent for such a mutant. The finding names it, and a human accepts it:
+
+```sh
+c-lean tests waive 'shipping.py:15:15:EqualityOperator' --because "at 20 the surcharge is 0 either way"
+git add .gate/mutation-waivers.yaml
+```
+
+Implementers are refused. The entry holds for that replacement on that source line, so other mutants
+in the file still count, and changing the line ends it.
+
 The suite command must write JUnit XML or TRX to `$GATE_JUNIT`. If it exits
 unsuccessfully without reporting a failed test, the gate returns a tooling error
 (exit 2). A reported test failure on the head blocks the change under `C4.failing`.
@@ -476,6 +498,12 @@ It saves elapsed seconds and timeout flags in `mutation-times.json` next to
 the timeout nor the test selection. Without timing history, the
 scheduler uses timeout IDs from the last report and the instrumented durations
 of any isolated files. You can delete the timing file at any time.
+
+How much this comes to was measured on 102 bug-fix releases of 43 open-source Python packages. The changed
+lines gave 485 mutants, about five per fix, and running them took 1,153 seconds of test time, against
+217 seconds for one run of every suite. Before conditions, calls and returned values were included it was
+199 mutants and 525 seconds. Submitted without its own tests, 51 of the fixes would be blocked, up
+from 26. Submitted with them, 32 would still have a survivor to test or waive, up from 22.
 
 The processor count visible to .NET limits simultaneous mutant commands.
 Set `DOTNET_PROCESSOR_COUNT` to a smaller value to limit CPU use, or to `1`

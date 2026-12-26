@@ -33,7 +33,7 @@ internal static class Mutation
         : Survived;
 
     /// <summary>The kill matrix in the Stryker mutation testing report schema. Test names are the test IDs.</summary>
-    public static string Report(IReadOnlyList<MutantResult> results, IReadOnlyList<string> tests)
+    public static string Report(IReadOnlyList<MutantResult> results, IReadOnlyList<string> tests, Func<string, string> source)
     {
         using var stream = new MemoryStream();
         using (var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
@@ -44,7 +44,7 @@ internal static class Mutation
             json.WriteNumber("high", HighThreshold);
             json.WriteNumber("low", LowThreshold);
             json.WriteEndObject();
-            WriteFiles(json, results);
+            WriteFiles(json, results, source);
             WriteTests(json, tests);
             json.WriteEndObject();
         }
@@ -52,14 +52,14 @@ internal static class Mutation
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    private static void WriteFiles(Utf8JsonWriter json, IReadOnlyList<MutantResult> results)
+    private static void WriteFiles(Utf8JsonWriter json, IReadOnlyList<MutantResult> results, Func<string, string> source)
     {
         json.WriteStartObject("files");
         foreach (var file in results.GroupBy(result => result.Plan.File))
         {
             json.WriteStartObject(file.Key);
             json.WriteString("language", Path.GetExtension(file.Key).TrimStart('.'));
-            json.WriteString("source", "");
+            json.WriteString("source", source(file.Key));
             json.WriteStartArray("mutants");
             foreach (var result in file)
             {

@@ -286,7 +286,7 @@ Integration tests run with tracing, and every span carries its component name.
 A test is admitted on what it adds, not on its existence.
 
 - **Marginal kill:** a new test with no unique changed-line mutant kill is reported for review. It is held against the tests of the base, and then against the other new tests: when another new test makes all of its kills, and those are at least 3, the finding names that test. Of tests with equal kills one is kept. The rows of a parametrised test are judged together as one test. `tests.redundancy` defaults to `report`; `block` enables strict admission, `warn` requires acknowledgment and `off` disables this signal. The sample does not prove redundancy.
-- **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold.
+- **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold. A mutant that behaves like the code for every input is waived with `c-lean tests waive`. A waiver holds for one replacement on one source line: it follows the line when it moves and ends when the line changes. An entry without `code` covers the whole path.
 - **Survivor messages:** the finding shows what the code becomes and names tests that reach the line, so that an existing test can be strengthened instead of a new one added.
 - **Regression proof:** when the change record's reason is `fix`, the head's test files also run on the production code of the base. At least one test that passes on the head must fail there. Such a test is never reported as redundant. Without one, `C4.regression` is reported; `tests.regression` can raise it to `warn` or `block`, or switch it `off`. Tests that cannot load on the old code are no evidence, and the message says so.
 - **Ignore list:** mutants in logging, tracing and argument guards are excluded. The list is a protected path.
@@ -370,6 +370,7 @@ The CLI is `c-lean`; `install.sh` installs the core and available native package
 | `c-lean policy check` | Checks policy declarations without running repository commands |
 | `c-lean contracts test` | Runs shared API examples against every implementation |
 | `c-lean tests prune` | Prints tests to review from the latest nightly kill matrix |
+| `c-lean tests waive <mutant>` | Accepts one surviving mutant that no test can detect. Refused for the implementer identity |
 | `c-lean judge mint` | Mints verdicts for unjudged hashes. CI only |
 | `c-lean conflict "<text>" [--rule <ID> --file <path>]` | Files a conflict record and exits with code 3 |
 | `c-lean explain <rule ID>` | Prints the rule's definition, default and fix guidance |
