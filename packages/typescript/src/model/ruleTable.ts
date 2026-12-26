@@ -1,7 +1,7 @@
 /** The rule table of spec/rules.yaml that the package needs at run time: IDs, default severities and owners. */
 
 export const SPEC_VERSION = "1.0";
-export const PACKAGE_VERSION = "0.6.0";
+export const PACKAGE_VERSION = "0.8.0";
 declare const GATE_JAVASCRIPT: boolean;
 export const JAVASCRIPT = GATE_JAVASCRIPT;
 export const LANGUAGE = JAVASCRIPT ? "javascript" : "typescript";
