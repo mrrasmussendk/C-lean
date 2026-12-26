@@ -92,6 +92,11 @@ internal static class Malformed
             yield return $"{Line(hooks, "finish_attempts")}: hooks.finish_attempts must be a whole number from 0 (never hold the agent up) to 999.";
         }
 
+        if (keys.Contains("ahead") && Yaml.Text(hooks, "ahead") is not ("true" or "false"))
+        {
+            yield return $"{Line(hooks, "ahead")}: hooks.ahead must be true or false.";
+        }
+
         if (keys.Contains("guidance") && Yaml.Text(hooks, "guidance") is not (HookPolicy.Full or HookPolicy.Scoped))
         {
             yield return $"{Line(hooks, "guidance")}: hooks.guidance must be {HookPolicy.Full} or {HookPolicy.Scoped}.";

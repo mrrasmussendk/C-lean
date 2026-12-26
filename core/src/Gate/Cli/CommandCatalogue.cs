@@ -37,6 +37,7 @@ internal static class CommandCatalogue
                 new("--stage", "name", $"Stage: {string.Join(", ", Stages.Named.Select(stage => stage.Name))}, or all (default)."),
                 new("--file", "path", "Fast native-rule feedback for one file; excludes contracts and repository extensions."),
                 new(CheckCommand.KeepGoing, "", "Run the mutants even when the sources or the history already block the change."),
+                new(CheckCommand.Fresh, "", "Run the tests even when the same code was tested before."),
                 new(Report.JsonOption, "", "Print one JSON object instead of text; see spec/schemas/check-result.schema.json.")],
         },
         new("change new", "Create a change record to commit before implementation. Human approval is optional by default.", ChangeCommands.New) { Operand = "id" },
@@ -66,7 +67,10 @@ internal static class CommandCatalogue
         },
         new("stats", "Show check durations and recurring findings.", (args, _) => StatsCommand.Run(args)),
         new("instructions", "Refresh the generated agent instructions.", (args, _) => InitCommand.Instruct(args)),
-        new("hook", "Handle an agent's hook event from standard input.", (_, _) => HookCommand.Run()),
+        new("hook", "Handle an agent's hook event from standard input.", (args, _) => HookCommand.Run(args))
+        {
+            Options = [new(HookCommand.Ahead, "", "Run the tests and mutants of the last commit in the background; see docs/workflow.md.")],
+        },
         new("version", "Print the core and specification versions.", (_, _) => Guide.Version()),
     ];
 

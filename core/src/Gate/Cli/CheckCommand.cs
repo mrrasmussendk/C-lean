@@ -9,6 +9,10 @@ namespace Gate.Cli;
 internal static class CheckCommand
 {
     public const string KeepGoing = "--keep-going";
+    public const string Fresh = "--fresh";
+
+    /// <summary>Not on the command line: the repository a check that runs ahead belongs to. It has the claim already.</summary>
+    private const string Home = "--home";
 
     public static int Run(IReadOnlyList<string> arguments)
     {
@@ -68,6 +72,10 @@ internal static class CheckCommand
         return decision;
     }
 
+    /// <summary>The findings of the tests alone, on a copy of a commit. The other stages are quick, and work in progress need not meet them yet.</summary>
+    public static IReadOnlyList<Finding> Ahead(string copy, string home) =>
+        Evaluate(Collect([Options.RootOption, copy, Home, home, "--base", GitChange.Start(home), "--stage", "tests"]), "tests").Findings;
+
     private static Decision Evaluate(CheckInput input, string stage) =>
         C6Hardening.Decide(input.Protected, input.Change, Settings.Enforced(input.Config, Stages.Run(input, stage)));
 
@@ -102,75 +110,22 @@ internal static class CheckCommand
         }
 
         var baseRef = Options.Value(arguments, "--base", "origin/main");
+        var home = Options.Value(arguments, Home, root);
+        using var claim = home == root ? CheckClaim.Wait(root, GitChange.Commit(root, "HEAD")) : null;
         var mergeBase = GitChange.MergeBase(root, baseRef);
         var change = GitChange.Read(root, mergeBase) with { History = History(root, mergeBase) };
         var reviewed = stage is Stages.All or "rules" ? GitHubReviews.Require(root, baseRef, change, config) : null;
 
         var effective = reviewed is null ? config : config with { RequireHumanApproval = true };
-        var early = stage == Stages.All && !Options.Has(arguments, KeepGoing);
-        var checkedOut = CheckRevisions(root, mergeBase, effective, new Examination(change, early));
+        var checkedOut = RevisionCheck.Run(new Examination(root, home, mergeBase, effective)
+        {
+            Change = change, StopEarly = stage == Stages.All && !Options.Has(arguments, KeepGoing), Reuse = !Options.Has(arguments, Fresh),
+        });
         GitHubReviews.CheckRevision(root, reviewed);
         var read = InputReader.Read(root, change, checkedOut.Trees, effective) with { BlockedBefore = checkedOut.Blocked };
         var input = Input(root, read, checkedOut.Trees.Base, stage);
         GitHubReviews.CheckRevision(root, reviewed);
         return input;
-    }
-
-    /// <summary>The change, and whether a change that is blocked already may skip its mutants.</summary>
-    private sealed record Examination(ChangeSet Change, bool StopEarly);
-
-    private static ((string Base, string Head) Trees, IReadOnlyList<string> Blocked) CheckRevisions(string root, string mergeBase, Config config, Examination examined)
-    {
-        var trees = (Base: GitChange.Tree(root, "base", mergeBase), Head: GitChange.Tree(root, "head", "HEAD"));
-        var analysis = Task.Run(() => NativeRunner.AnalyzeBase(root, config, trees.Base));
-        var before = MeasureBase(analysis, new Bench(root, trees.Base, Path.Combine(root, Layout.BaseOut)), config);
-        RegressionRun.Forget(root, config);
-        NativeRunner.AnalyzeHead(root, config);
-        analysis.GetAwaiter().GetResult();
-        var bench = new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut));
-        var blocked = examined.StopEarly && config.Tests.Commands.Count > 0 ? BlockedBy(root, examined.Change, trees, config) : [];
-        if (blocked.Count > 0)
-        {
-            Surroundings.PrintError($"c-lean: {string.Join(", ", blocked)} already blocks the change; its mutants are not run ({KeepGoing} runs them)");
-            TestBench.RunBlocked(bench, config);
-        }
-        else
-        {
-            TestBench.RunHead(bench, config, Scope(root, mergeBase, config, examined.Change) with
-            {
-                Settling = language => Settled(root, config, before, language),
-            });
-        }
-
-        before.GetAwaiter().GetResult();
-        if (blocked.Count == 0 && RegressionTests.Wanted(config, InputReader.Records(root, examined.Change, trees), examined.Change))
-        {
-            RegressionRun.Run(new Bench(root, trees.Base, Path.Combine(root, Layout.BaseOut)), trees.Head, config, RegressionTests.Edited(config, examined.Change));
-        }
-
-        return (trees, blocked);
-    }
-
-    private static MutationScope Scope(string root, string mergeBase, Config config, ChangeSet change) =>
-        new(change.Lines, SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages))
-        {
-            Moves = config.Tests.Commands.Count > 0 && change.Lines.Any(line => line.Start == 1) ? GitChange.Moves(root, mergeBase) : [],
-        };
-
-    /// <summary>The rules that stop the merge whatever the tests say. No baseline or acknowledgement excuses them.</summary>
-    private static IReadOnlyList<string> BlockedBy(string root, ChangeSet change, (string Base, string Head) trees, Config config)
-    {
-        var read = InputReader.Read(root, change, trees, config);
-        var input = read with { ProjectPaths = ProjectFiles.Inventory(root, config, read.Architecture, "HEAD") };
-        return C6Hardening.Weighed(input.Protected, Settings.Enforced(config, Stages.BeforeTests(input)))
-            .Where(C6Hardening.Stops).Select(finding => finding.Rule).Distinct().ToList();
-    }
-
-    /// <summary>Which tests the base already had is known only once its suite has run.</summary>
-    private static Settling Settled(string root, Config config, Task before, string language)
-    {
-        before.GetAwaiter().GetResult();
-        return Settling.From(config, Documents.Read(Path.Combine(root, Layout.BaseOut, language, "tests.xml"), Parse.InterchangeText.Tests), InputReader.Protected(root).MutationIgnore);
     }
 
     /// <summary>Collect repository extensions only for the stages that consume them.</summary>
@@ -187,13 +142,6 @@ internal static class CheckCommand
             Custom = stage is Stages.All or "rules" ? RuleFiles.Evidence(root, input.Config, change) : [],
             Fitness = stage is Stages.All or "fitness" ? FitnessFiles.Evidence(root, baseTree, change) : [],
         };
-    }
-
-    /// <summary>The base is analyzed and its suite run while the head is being worked on.</summary>
-    private static async Task MeasureBase(Task analysis, Bench bench, Config config)
-    {
-        await analysis;
-        TestBench.Measure(bench, config);
     }
 
     private static IReadOnlyList<PastChange> History(string root, string mergeBase)

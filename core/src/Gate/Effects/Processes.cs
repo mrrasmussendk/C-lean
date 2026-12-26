@@ -36,6 +36,44 @@ internal static class Processes
         }
     }
 
+    /// <summary>This process, named so that another one that gets the same number later is not taken for it.</summary>
+    public static string Own()
+    {
+        using var own = Process.GetCurrentProcess();
+        return $"{own.Id} {Started(own)}";
+    }
+
+    /// <summary>Stops a process and all it started. False when it has ended already, or another one has its number.</summary>
+    public static bool Stop(string name)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(int.Parse(name.Split(' ')[0]));
+            if (Math.Abs(Started(process) - long.Parse(name.Split(' ')[1])) > ClockError)
+            {
+                return false;
+            }
+
+            process.Kill(entireProcessTree: true);
+            return true;
+        }
+        catch (Exception ended) when (ended is ArgumentException or InvalidOperationException or FormatException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Lets the processor serve others first, this process and all it starts.</summary>
+    public static void GiveWay()
+    {
+        using var own = Process.GetCurrentProcess();
+        own.PriorityClass = ProcessPriorityClass.BelowNormal;
+    }
+
+    private const long ClockError = 2;
+
+    private static long Started(Process process) => new DateTimeOffset(process.StartTime).ToUnixTimeSeconds();
+
     private static ProcessResult Start(ProcessCall call)
     {
         var start = new ProcessStartInfo(call.Command)

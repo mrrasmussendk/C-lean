@@ -39,6 +39,9 @@ internal static class RegressionRun
         }
     }
 
+    public static bool Done(string root, Config config) =>
+        config.Tests.Commands.Keys.All(language => Files.Exists(Path.Combine(root, Layout.HeadOut, language, Layout.Regression)));
+
     /// <summary>The result of an earlier check must not be taken for this change's.</summary>
     public static void Forget(string root, Config config)
     {

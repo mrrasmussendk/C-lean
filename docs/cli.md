@@ -64,6 +64,8 @@ unexpected positional arguments fail with exit 2 before the handler runs.
 | `--offline` | `check`, `judge mint` | Read saved native evidence instead of collecting it |
 | `--stage <name>` | `check` | `all` (default), `policy`, `compatibility`, `contracts`, `effects`, `boundaries`, `structure`, `rules`, `fitness`, `delta`, `tests`, `trace`, `judge` |
 | `--file <path>` | `check` | Fast native-rule feedback for one file |
+| `--fresh` | `check` | Run the tests even when [the same code was tested before](workflow.md#results-that-are-used-again) |
+| `--ahead` | `hook` | Run the tests and mutants of the last commit [in the background](workflow.md#agent-hooks) |
 | `--keep-going` | `check` | Run the mutants even when the change is [blocked already](workflow.md#what-the-mutation-run-costs) |
 | `--json` | `check` | Print one JSON object instead of text |
 | `--agent <name>` | `plan`, `run` | `claude`, `codex` or `opencode`. Required |

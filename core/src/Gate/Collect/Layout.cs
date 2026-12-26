@@ -24,6 +24,7 @@ internal static class Layout
     /// <summary>The analysis of where the branch started, for the check of finished work.</summary>
     public const string StartOut = ".gate/edit/start";
     public const string Attempts = ".gate/edit/attempts.tsv";
+    public const string Ahead = ".gate/edit/ahead";
     public const string Sessions = ".gate/edit/sessions";
     /// <summary>The state and evidence of `c-lean run`, in a directory that git already ignores.</summary>
     public static string Run(string id) => $".gate/edit/runs/{FileName(id)}.json";

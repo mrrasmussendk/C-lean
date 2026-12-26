@@ -13,5 +13,8 @@ internal sealed record HookPolicy(int FinishAttempts, string Guidance)
 
     public static readonly HookPolicy Default = new(DefaultAttempts, Full);
 
+    /// <summary>Whether the tests and mutants of each commit run in the background while the agent works on.</summary>
+    public bool Ahead { get; init; } = true;
+
     public bool IsScoped => Guidance == Scoped;
 }

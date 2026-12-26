@@ -58,7 +58,10 @@ internal static class ConfigText
 
     private static HookPolicy Hooks(YamlMappingNode map) =>
         new(int.TryParse(Yaml.Text(map, "finish_attempts"), out var attempts) ? attempts : HookPolicy.DefaultAttempts,
-            Yaml.Text(map, "guidance") is { Length: > 0 } guidance ? guidance : HookPolicy.Full);
+            Yaml.Text(map, "guidance") is { Length: > 0 } guidance ? guidance : HookPolicy.Full)
+        {
+            Ahead = Yaml.Text(map, "ahead") != "false",
+        };
 
     private static TestSettings Tests(YamlMappingNode map) =>
         new(Yaml.Text(map, "missing_report"))

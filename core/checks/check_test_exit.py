@@ -45,7 +45,7 @@ exit {code}
 
     def check(self, expected):
         result = subprocess.run(
-            [str(GATE), "check", "--stage", "tests", "--base", "HEAD^"],
+            [str(GATE), "check", "--fresh", "--stage", "tests", "--base", "HEAD^"],
             cwd=self.root, env={**os.environ, "TMPDIR": str(self.root.parent)},
             capture_output=True, text=True, timeout=30,
         )

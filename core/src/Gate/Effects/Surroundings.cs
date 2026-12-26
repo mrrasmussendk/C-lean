@@ -40,6 +40,11 @@ internal static class Surroundings
 
     public static string ReadInput() => Console.In.ReadToEnd();
 
+    /// <summary>A moment, for whoever waits for another process.</summary>
+    public static void Pause() => Thread.Sleep(PauseMilliseconds);
+
+    private const int PauseMilliseconds = 200;
+
     public static int Processors() => Environment.ProcessorCount;
 
     /// <summary>

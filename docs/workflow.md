@@ -344,6 +344,8 @@ The agent should meet the rules before and while it writes, not at merge.
 | After that edit | The edited file is checked | Yes | Yes |
 | When the agent finishes | Every file that differs from the default branch on `origin`, committed or not, is checked | Yes | OpenCode 1, not with `opencode run` |
 | At the same moment | The change is checked against `architecture.yaml`: layout, files in no component, forbidden dependencies | Yes | As above |
+| When a session starts | The base is analyzed and its tests run, in the background | Yes | No |
+| After a commit | Its tests and mutants run in the background. The agent is woken only by a finding that will block | Yes | No |
 | Before a read or edit, and after a compaction | With `guidance: scoped`, the agent is told what concerns the file | Yes | No |
 
 Both run `c-lean hook`, installed in `.claude/settings.json` and
@@ -355,6 +357,7 @@ leaves the file alone and prints the hooks to add.
 hooks:
   finish_attempts: 5   # 0 never holds the agent up
   guidance: full       # or scoped
+  ahead: true          # false runs no tests in the background
 ```
 
 - **Files written through the shell** are not seen by the edit checks, and some agents write
@@ -390,8 +393,12 @@ hooks:
   but not the components. The hook gives the component, its edges and the change record
   when the agent first opens a file there. Run `c-lean instructions` after switching.
   `AGENTS.md` always holds everything.
-- **Hooks run native rules only.** Repository rules, contracts, fitness functions and tests
-  wait for the full check.
+- **After an edit and at the finish, only native rules run.** Repository rules, contracts, fitness functions
+  and acceptance checks wait for the full check. Tests and mutants run after each commit.
+- **The background check works on a copy of the commit**, at low priority, so edits in progress do not
+  disturb it. A newer commit stops the check of the older one. It is left out when no branch on `origin` is
+  known. With `claude -p` a background check that is still running when the agent ends is stopped, so
+  the check at the end then does that work itself.
 - **A call to something that does not exist yet waits for the finish check.** The function may
   be the agent's next edit. `c-lean check --file` does report it.
 - **Hooks fail open.** If the gate itself fails inside a hook, the agent is not held up.
@@ -504,6 +511,29 @@ lines gave 485 mutants, about five per fix, and running them took 1,153 seconds 
 217 seconds for one run of every suite. Before conditions, calls and returned values were included it was
 199 mutants and 525 seconds. Submitted without its own tests, 51 of the fixes would be blocked, up
 from 26. Submitted with them, 32 would still have a survivor to test or waive, up from 22.
+
+### Results that are used again
+
+`c-lean check` stores the results of the tests and mutants, and uses them again when nothing they were made
+from has changed: the committed files, the base, `gate.yaml`, `architecture.yaml`, the ignore lists and the
+installed gate, on the same day. The hook that runs after each commit stores them too. A check of a commit that is
+being checked in the background waits for it and takes its results. What remains is the analysis of the rules:
+
+| Project | Every check before | At the end, after the background check |
+| --- | --- | --- |
+| bleach | 13.1 s | 3.7 s |
+| w3lib | 5.6 s | 1.8 s |
+| webcolors | 3.5 s | 0.8 s |
+| inflection | 3.4 s | 0.6 s |
+
+- **Findings are never stored.** They are judged again each time, so an accepted mutant, an acknowledgement or a
+  change record takes effect without running a test.
+- **A run with a failed test is not stored**, because the failure may be a flaky one. A flaky test that passed
+  is stored. `--fresh` runs everything.
+- **Tests that depend on something outside the repository**, such as a service or an environment variable, are not
+  seen by this. Use `--fresh` after changing it.
+- **CI starts without stored results.** They are kept in the temporary directory, which the code under test can write to.
+  Do not restore them in CI from a cache: a change could then bring its own results.
 
 The processor count visible to .NET limits simultaneous mutant commands.
 Set `DOTNET_PROCESSOR_COUNT` to a smaller value to limit CPU use, or to `1`

@@ -19,12 +19,14 @@ internal static class HookCommand
 
     private const string AfterEdit = "c-lean: the file you just edited breaks rules of this repository. Fix the code now, before editing anything else:";
 
-    public static int Run()
+    public const string Ahead = "--ahead";
+
+    public static int Run(IReadOnlyList<string> arguments)
     {
         try
         {
             var hook = Read(Surroundings.ReadInput());
-            return hook.Name switch
+            return Options.Has(arguments, Ahead) ? AheadHook.Run(hook) : hook.Name switch
             {
                 "PreToolUse" => BeforeToolHook.Run(hook),
                 "SessionStart" => BeforeToolHook.Restart(hook),

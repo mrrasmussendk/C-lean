@@ -14,6 +14,10 @@ internal static class HookTemplates
             ],
             "PostToolUse": [
               {
+                "matcher": "Bash",
+                "hooks": [{ "type": "command", "command": "c-lean hook --ahead", "if": "Bash(git *)", "asyncRewake": true, "timeout": 3600 }]
+              },
+              {
                 "matcher": "Edit|Write|MultiEdit",
                 "hooks": [{ "type": "command", "command": "c-lean hook" }]
               }
@@ -24,6 +28,10 @@ internal static class HookTemplates
               }
             ],
             "SessionStart": [
+              {
+                "matcher": "startup|resume|clear",
+                "hooks": [{ "type": "command", "command": "c-lean hook --ahead", "asyncRewake": true, "timeout": 3600 }]
+              },
               {
                 "matcher": "compact",
                 "hooks": [{ "type": "command", "command": "c-lean hook" }]

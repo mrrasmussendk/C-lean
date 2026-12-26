@@ -65,9 +65,11 @@ internal static class Templates
           votes: 5
         # How the agent hooks behave. The finish check sends an agent back this many times while findings are left.
         # guidance: scoped tells Claude Code about a component when it opens a file there, not all of them up front.
+        # ahead: true runs the tests and mutants of each commit in the background, so the check at the end is short.
         hooks:
           finish_attempts: 5
           guidance: full
+          ahead: true
         protected:
           - gate.yaml
           - .c-leanignore
