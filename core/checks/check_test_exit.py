@@ -95,7 +95,7 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         self.git("add", ".")
         self.git("commit", "-qm", "add timed function")
 
-    def test_instrumentation_is_excluded_at_the_budget_boundary(self):
+    def test_instrumented_durations_are_kept_apart(self):
         self.timed_suite(7)
         self.check(0)
         out = self.root / ".gate/out/python"
@@ -122,11 +122,9 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         self.assertEqual(matrix, (out / "mutation.json").read_bytes())
         self.assertFalse(next(iter(json.loads(times.read_text()).values()))["timeout"])
 
-    def test_fast_instrumentation_cannot_hide_a_real_runtime_increase(self):
-        self.timed_suite(8, traced=1)
-        result = self.check(1)
-        self.assertIn("C4.budget", result.stdout)
-        self.assertIn("adds 6 s", result.stdout)
+    def test_a_slower_suite_does_not_block(self):
+        self.timed_suite(60)
+        self.assertNotIn("block", self.check(0).stdout.replace("0 block", ""))
 
     def test_plain_failure_cannot_be_masked_by_the_switched_build(self):
         self.timed_suite(2, traced=2, plain_result="<failure/>")

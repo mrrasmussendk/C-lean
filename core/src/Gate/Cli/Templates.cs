@@ -54,7 +54,6 @@ internal static class Templates
         {packages}
         {rules}
         tests:
-          runtime_budget_seconds: 5
           # Per language: the project's own test command. It must write JUnit XML to $GATE_JUNIT and
           # should run only the files in $GATE_TEST_FILES when that is not empty. `c-lean check` runs it
           # once for the suite, once per mutant of the changed lines, and once instrumented for traces.

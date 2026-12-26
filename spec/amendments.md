@@ -172,3 +172,14 @@ on a CI runner. A survivor runs every selected file. On four cores that check no
   19,951 file runs at most before, 4,462 after. The nightly run keeps the importers.
 - **A file in which a mutant never changes a value is left out**, down to 3,278 file runs. A survivor such as `<=` for `<`
   on distances that are never equal needs no run at all.
+
+## The runtime budget is removed
+
+`C4.budget` blocked a change whose suite took over five seconds longer. It says nothing about whether the change is right,
+and it blocked for the wrong reasons:
+
+- A change to the rules of a game gave one simulated run more to compute. It was 8.35 s over, although its 34 new tests take
+  0.08 s, and that was the only block.
+- Durations are clock times on a shared machine. One commit was over the budget in one run and within it in the next.
+
+`tests.runtime_budget_seconds` in an existing `gate.yaml` has no effect.

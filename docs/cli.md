@@ -91,7 +91,7 @@ flowchart TD
     Collect[Collect shared native evidence] --> Rules[rules: native findings, custom rules and change policy]
     Collect --> Fitness[fitness: repository measurements]
     Collect --> Delta[delta: architecture change]
-    Collect --> Tests[tests: admission and runtime budget]
+    Collect --> Tests[tests: admission]
     Collect --> Theory[policy, compatibility, contracts, effects, boundaries]
     Theory --> Decide
     Paths[Project paths] --> Structure[structure: required and permitted files] --> Decide
