@@ -164,3 +164,11 @@ The findings and the status of every mutant are the same after these changes; th
   took 81 s instead of 347 s. This holds the cost down when many test files import the changed module.
 - **A blocked change runs no mutants.** That change had three records and could not merge whatever its tests said. The
   default check now says so in 1 min 50 s (`C4.deferred`).
+
+Changes to a module that most test files import still took hours: 127 mutants, 37 of them survivors, took almost 3 hours
+on a CI runner. A survivor runs every selected file. On four cores that check now takes 13 min 40 s, with the same findings.
+
+- **A check runs only the files that reached the mutant.** Importers that never evaluate it were most of the selection:
+  19,951 file runs at most before, 4,462 after. The nightly run keeps the importers.
+- **A file in which a mutant never changes a value is left out**, down to 3,278 file runs. A survivor such as `<=` for `<`
+  on distances that are never equal needs no run at all.

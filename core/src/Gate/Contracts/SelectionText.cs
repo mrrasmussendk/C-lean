@@ -16,7 +16,7 @@ internal static class SelectionText
                 json.WriteStartObject();
                 json.WriteString("mutant", plan.Id);
                 json.WriteString("reason", selected.Reason);
-                json.WriteBoolean("fullSuite", selected.Names.Count == 0 && selected.Files.Count == 0);
+                json.WriteBoolean("fullSuite", selected.Names.Count == 0 && selected.Files.Count == 0 && plan.Status.Length == 0);
                 Strings(json, "files", selected.Files);
                 Strings(json, "names", selected.Names);
                 json.WriteEndObject();

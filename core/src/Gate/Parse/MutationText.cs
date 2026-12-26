@@ -19,7 +19,10 @@ internal static class MutationText
 
             using var document = JsonDocument.Parse(line);
             var row = document.RootElement;
-            hits.Add(new SwitchHit(Json.Text(row, "id"), Json.Text(row, "root"), Json.Text(row, "file")));
+            hits.Add(new SwitchHit(Json.Text(row, "id"), Json.Text(row, "root"), Json.Text(row, "file"))
+            {
+                Differs = Json.Object(row, "differs").ValueKind != JsonValueKind.False,
+            });
         }
 
         return hits;

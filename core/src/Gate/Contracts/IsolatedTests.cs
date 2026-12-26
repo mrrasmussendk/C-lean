@@ -3,10 +3,17 @@ using Gate.Model;
 namespace Gate.Contracts;
 
 internal sealed record FileCoverage(IReadOnlyList<string> Reached, IReadOnlyList<SwitchHit> Hits,
-    IReadOnlyList<TestRun> Plain, IReadOnlyList<TestRun> Traced);
+    IReadOnlyList<TestRun> Plain, IReadOnlyList<TestRun> Traced)
+{
+    /// <summary>
+    /// Also select the test files that import the mutant's module without having evaluated its switch. In a
+    /// deterministic process they cannot kill it, and in a large project nearly every file imports a central module.
+    /// The nightly run includes them, so that a suite which breaks that assumption shows up there.
+    /// </summary>
+    public bool WithImporters { get; init; }
+}
 
-/// <summary>Independent test processes can report the entry file for each switch evaluation.
-/// Importers widen the observed set, including branches the tracing run did not take.</summary>
+/// <summary>Independent test processes can report the entry file for each switch evaluation.</summary>
 internal static class IsolatedTests
 {
     public static IReadOnlyList<SelectedMutant> Select(Graph graph, IReadOnlyList<SelectedMutant> plans, FileCoverage coverage)
@@ -32,19 +39,33 @@ internal static class IsolatedTests
         }
 
         var files = modules.ToDictionary(node => node.Id, node => node.File);
-        var importers = imports.ToLookup(edge => files[edge.To], edge => files[edge.From]);
-        var hits = coverage.Hits.ToLookup(hit => hit.Id, hit => Relative(root, hit.File));
+        var followed = coverage.WithImporters ? imports : [];
+        var importers = followed.ToLookup(edge => files[edge.To], edge => files[edge.From]);
+        var hits = coverage.Hits.ToLookup(hit => hit.Id, hit => (File: Relative(root, hit.File), hit.Differs));
         var sources = modules.Where(node => !node.Test).Select(node => node.File).ToHashSet();
         var affected = plans.Select(item => item.Plan.File).Distinct().Where(sources.Contains)
             .ToDictionary(file => file, file => TestSelection.Closure([file], importers));
-        return plans.Select(item => Narrow(item, hits[item.Plan.Id], affected.GetValueOrDefault(item.Plan.File), tests)).ToList();
+        return plans.Select(item =>
+        {
+            var reached = hits[item.Plan.Id].ToList();
+            var observed = reached.Where(hit => coverage.WithImporters || hit.Differs).Select(hit => hit.File).ToHashSet();
+            return reached.Count == 0 || !reached.All(hit => tests.Contains(hit.File)) ? item
+                : observed.Count == 0 ? Survivor(item)
+                : Narrow(item, observed, affected.GetValueOrDefault(item.Plan.File), tests);
+        }).ToList();
     }
 
-    private static SelectedMutant Narrow(SelectedMutant item, IEnumerable<string> hits,
+    /// <summary>Every test behaves as it does without the mutant, and the suite passed, so there is nothing to run.</summary>
+    private static SelectedMutant Survivor(SelectedMutant item) =>
+        new(item.Plan with { Status = Mutation.Survived }, new Selection([], [])
+        {
+            Reason = "not run: no test evaluates the mutated expression to another value",
+        });
+
+    private static SelectedMutant Narrow(SelectedMutant item, IReadOnlySet<string> observed,
         IReadOnlySet<string>? affected, ILookup<string, TestRun> tests)
     {
-        var observed = hits.ToHashSet();
-        if (affected is null || observed.Count == 0 || !observed.All(tests.Contains))
+        if (affected is null)
         {
             return item;
         }
@@ -58,7 +79,7 @@ internal static class IsolatedTests
         {
             Tests = new Selection(files.Select(group => group.Key).ToList(), [])
             {
-                Reason = "isolated test files: observed switch hits and transitive module importers",
+                Reason = "isolated test files: observed switch hits" + (affected.Count > 1 ? " and transitive module importers" : ""),
                 Expected = files.SelectMany(group => group).ToList(),
                 PerFile = files.Select(group => (IReadOnlyList<TestRun>)group.ToList()).ToList(),
             },

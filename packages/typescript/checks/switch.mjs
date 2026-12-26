@@ -97,7 +97,14 @@ execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "
 });
 const hits = readFileSync(hitsFile, "utf8").trim().split("\n").map(line => JSON.parse(line));
 expect(hits.every(hit => hit.root === realpathSync(switched) && hit.file === join(hit.root, "run.test.ts")), "incorrect test entry file");
-expect(JSON.stringify(hits.map(hit => hit.id).sort()) === JSON.stringify(expectedReached), "missing isolated switch hit");
+expect(JSON.stringify([...new Set(hits.map(hit => hit.id))].sort()) === JSON.stringify(expectedReached), "missing isolated switch hit");
+const appended = readFileSync(join(work, "isolated.txt"), "utf8").trim().split("\n").sort();
+expect(JSON.stringify(hits.map(hit => hit.id).sort()) === JSON.stringify(appended), "the two reach files disagree");
+// A mutant that never changed a value may be left out of the runs, so it must really be without effect.
+const differing = new Set(hits.filter(hit => hit.differs).map(hit => hit.id));
+const harmless = live.filter(mutant => expectedReached.includes(mutant.id) && !differing.has(mutant.id));
+for (const mutant of harmless) expect(bytewise.get(mutant.id) === original, `${mutant.id}: recorded as without effect, but it changes the output`);
+expect(harmless.length > 0 && differing.size > 0, `${harmless.length} mutants without effect and ${differing.size} with one: the sample shows only one kind`);
 
 // instrument on top of the switched copy: traces right, switches still working.
 const traceFile = join(work, "trace.jsonl");

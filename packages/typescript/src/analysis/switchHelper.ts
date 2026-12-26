@@ -19,11 +19,35 @@ const entry = environment.NODE_TEST_CONTEXT === "child-v8" ? runner.argv[1] : ""
 const seen = new Uint8Array(IDS.length);
 let kept: unknown;
 
+const differed = new Uint8Array(IDS.length);
+
+/** Appends the id to both files, so that they agree. A second line for a mutant says that it did make a difference. */
+function report(index: number, differs: boolean): void {
+  if (reachedFile) appendFileSync(reachedFile, IDS[index] + "\\n");
+  if (files) {
+    appendFileSync(files, JSON.stringify({ id: IDS[index], root: runner.cwd(), file: entry, differs }) + "\\n");
+  }
+}
+
 function mark(index: number): void {
   seen[index] = 1;
-  if (reachedFile) appendFileSync(reachedFile, IDS[index] + "\\n");
-  if (files) appendFileSync(files, JSON.stringify({ id: IDS[index], root: runner.cwd(), file: entry }) + "\\n");
+  report(index, true);
 }
+
+/**
+ * For the run that records: notes whether the mutant would change the value here. While it never does, the process
+ * runs as if the mutant were not there. Only numbers are compared: other operands may run code of their own.
+ */
+function compare(index: number, left: any, right: any, other: (left: any, right: any) => any, value: any): any {
+  const differs = typeof left !== "number" || typeof right !== "number" || !Object.is(value, other(left, right));
+  if (differs) differed[index] = 1;
+  if (differs || seen[index] === 0) report(index, differs);
+  seen[index] = 1;
+  return value;
+}
+
+/** Whether this evaluation still has something to record. */
+const open = (index: number): boolean => files !== "" && active < 0 && differed[index] === 0;
 
 /** True when the mutant with this index is the active one. The first evaluation of each switch is recorded. */
 function on(index: number): boolean {
@@ -31,18 +55,34 @@ function on(index: number): boolean {
   return index === active;
 }
 
-export const plus = (index: number, left: any, right: any): any => (on(index) ? left - right : left + right);
-export const minus = (index: number, left: any, right: any): any => (on(index) ? left + right : left - right);
-export const times = (index: number, left: any, right: any): any => (on(index) ? left / right : left * right);
-export const divide = (index: number, left: any, right: any): any => (on(index) ? left * right : left / right);
+export const plus = (index: number, left: any, right: any): any =>
+  open(index) ? compare(index, left, right, (a, b) => a - b, left + right)
+    : on(index) ? left - right : left + right;
+export const minus = (index: number, left: any, right: any): any =>
+  open(index) ? compare(index, left, right, (a, b) => a + b, left - right)
+    : on(index) ? left + right : left - right;
+export const times = (index: number, left: any, right: any): any =>
+  open(index) ? compare(index, left, right, (a, b) => a / b, left * right)
+    : on(index) ? left / right : left * right;
+export const divide = (index: number, left: any, right: any): any =>
+  open(index) ? compare(index, left, right, (a, b) => a * b, left / right)
+    : on(index) ? left * right : left / right;
 export const eq = (index: number, left: any, right: any): boolean => (on(index) ? left != right : left == right);
 export const ne = (index: number, left: any, right: any): boolean => (on(index) ? left == right : left != right);
 export const same = (index: number, left: any, right: any): boolean => (on(index) ? left !== right : left === right);
 export const differs = (index: number, left: any, right: any): boolean => (on(index) ? left === right : left !== right);
-export const lt = (index: number, left: any, right: any): boolean => (on(index) ? left <= right : left < right);
-export const le = (index: number, left: any, right: any): boolean => (on(index) ? left < right : left <= right);
-export const gt = (index: number, left: any, right: any): boolean => (on(index) ? left >= right : left > right);
-export const ge = (index: number, left: any, right: any): boolean => (on(index) ? left > right : left >= right);
+export const lt = (index: number, left: any, right: any): boolean =>
+  open(index) ? compare(index, left, right, (a, b) => a <= b, left < right)
+    : on(index) ? left <= right : left < right;
+export const le = (index: number, left: any, right: any): boolean =>
+  open(index) ? compare(index, left, right, (a, b) => a < b, left <= right)
+    : on(index) ? left < right : left <= right;
+export const gt = (index: number, left: any, right: any): boolean =>
+  open(index) ? compare(index, left, right, (a, b) => a >= b, left > right)
+    : on(index) ? left >= right : left > right;
+export const ge = (index: number, left: any, right: any): boolean =>
+  open(index) ? compare(index, left, right, (a, b) => a > b, left >= right)
+    : on(index) ? left > right : left >= right;
 export const bool = (index: number, value: boolean): boolean => (on(index) ? !value : value);
 export const one = (value: any): any => value;
 export const not = (index: number, value: any): any => (on(index) ? value : !value);
