@@ -12,7 +12,6 @@ namespace Gate.Cli;
 internal static class WaiveCommand
 {
     public const string Because = "--because";
-    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private const string Heading = "waivers:";
 
     public static int Run(IReadOnlyList<string> arguments, IReadOnlyList<string> words)
@@ -76,12 +75,15 @@ internal static class WaiveCommand
     /// <summary>A JSON string is a YAML string, whatever the source line holds.</summary>
     private static string Entry(Mutant mutant, string approver, string reason) =>
         $"""
-        - path: {JsonSerializer.Serialize(mutant.File, Readable)}
+        - path: {Quoted(mutant.File)}
           mutator: {mutant.Mutator}
-          code: {JsonSerializer.Serialize(mutant.Code, Readable)}
-          replacement: {JsonSerializer.Serialize(mutant.Replacement, Readable)}
-          approver: {JsonSerializer.Serialize(approver, Readable)}
-          reason: {JsonSerializer.Serialize(reason, Readable)}
+          code: {Quoted(mutant.Code)}
+          replacement: {Quoted(mutant.Replacement)}
+          approver: {Quoted(approver)}
+          reason: {Quoted(reason)}
 
         """;
+
+    private static string Quoted(string text) =>
+        $"\"{JsonEncodedText.Encode(text, JavaScriptEncoder.UnsafeRelaxedJsonEscaping)}\"";
 }
