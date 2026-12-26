@@ -41,18 +41,31 @@ internal static class IsolatedTests
         var files = modules.ToDictionary(node => node.Id, node => node.File);
         var followed = coverage.WithImporters ? imports : [];
         var importers = followed.ToLookup(edge => files[edge.To], edge => files[edge.From]);
-        var hits = coverage.Hits.ToLookup(hit => hit.Id, hit => Relative(root, hit.File));
+        var hits = coverage.Hits.ToLookup(hit => hit.Id, hit => (File: Relative(root, hit.File), hit.Differs));
         var sources = modules.Where(node => !node.Test).Select(node => node.File).ToHashSet();
         var affected = plans.Select(item => item.Plan.File).Distinct().Where(sources.Contains)
             .ToDictionary(file => file, file => TestSelection.Closure([file], importers));
-        return plans.Select(item => Narrow(item, hits[item.Plan.Id], affected.GetValueOrDefault(item.Plan.File), tests)).ToList();
+        return plans.Select(item =>
+        {
+            var reached = hits[item.Plan.Id].ToList();
+            var observed = reached.Where(hit => coverage.WithImporters || hit.Differs).Select(hit => hit.File).ToHashSet();
+            return reached.Count == 0 || !reached.All(hit => tests.Contains(hit.File)) ? item
+                : observed.Count == 0 ? Survivor(item)
+                : Narrow(item, observed, affected.GetValueOrDefault(item.Plan.File), tests);
+        }).ToList();
     }
 
-    private static SelectedMutant Narrow(SelectedMutant item, IEnumerable<string> hits,
+    /// <summary>Every test behaves as it does without the mutant, and the suite passed, so there is nothing to run.</summary>
+    private static SelectedMutant Survivor(SelectedMutant item) =>
+        new(item.Plan with { Status = Mutation.Survived }, new Selection([], [])
+        {
+            Reason = "not run: no test evaluates the mutated expression to another value",
+        });
+
+    private static SelectedMutant Narrow(SelectedMutant item, IReadOnlySet<string> observed,
         IReadOnlySet<string>? affected, ILookup<string, TestRun> tests)
     {
-        var observed = hits.ToHashSet();
-        if (affected is null || observed.Count == 0 || !observed.All(tests.Contains))
+        if (affected is null)
         {
             return item;
         }

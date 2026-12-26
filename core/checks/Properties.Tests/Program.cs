@@ -116,6 +116,17 @@ Assert(SelectFiles(fileEvidence with { Hits = [fileEvidence.Hits[0]] }).Files.Co
 Assert(SelectFiles(fileEvidence with { Traced = suite.Skip(1).ToList() }).Files.Count == 0, "different traced inventory falls back");
 Assert(SelectFiles(fileEvidence with { Hits = [fileEvidence.Hits[0], new("m", "/repo", "")] }).Files.Count == 0, "unattributed hit falls back");
 Assert(SelectFiles(fileEvidence with { Hits = [fileEvidence.Hits[0], new("m", "/repo", "/else/b.js")] }).Files.Count == 0, "foreign entry falls back");
+var alive = new SwitchHit("m", "/repo", "/repo/a.js") { Differs = false };
+var unchanged = IsolatedTests.Select(modules, full, fileEvidence with { Hits = [alive, alive with { File = "/repo/b.js" }] })[0];
+Assert(unchanged.Plan.Status == Mutation.Survived, "a mutant that never changes a value survives without a run");
+Assert(SelectFiles(fileEvidence with { Hits = [alive, new("m", "/repo", "/repo/b.js")] }).Files.SequenceEqual(["b.js"]), "only files where the value changes run");
+Assert(SelectFiles(fileEvidence with { Reached = ["m", "m", "m"], Hits = [alive, alive with { Differs = true }, alive with { File = "/repo/b.js" }] })
+    .Files.SequenceEqual(["a.js"]), "a later difference counts");
+var foreign = IsolatedTests.Select(modules, full, fileEvidence with { Hits = [alive, alive with { File = "/repo/server.js" }] })[0];
+Assert(foreign.Plan.Status.Length == 0 && foreign.Tests.Files.Count == 0, "a process of its own is no evidence");
+Assert(IsolatedTests.Select(modules, full, fileEvidence with { Hits = [alive, alive with { File = "/repo/b.js" }], WithImporters = true })[0].Tests.Files.Count == 2,
+    "the nightly run tests every file that reached the mutant");
+Assert(MutationText.Hits("{\"id\":\"m\"}")[0].Differs && !MutationText.Hits("{\"id\":\"m\",\"differs\":false}")[0].Differs, "an adapter that does not say is not trusted");
 Assert(MutationText.Hits("{\"id\":\"m\"}\n{").Count == 0, "partial hit record invalidates file evidence");
 var missingModule = modules with { Edges = [new("b", "missing", "import")] };
 Assert(SelectFiles(fileEvidence with { Traced = [suite[0] with { Seconds = 9 }, suite[1] with { Seconds = 1 }, suite[2]] }).Files

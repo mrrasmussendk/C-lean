@@ -460,6 +460,10 @@ the tests of each reached mutant. Three things keep the last part from growing w
   once each new test that could gain from it is known to be the only killer of some other mutant.
   With `tests.redundancy: off` any kill does. The findings are the same as after running every file.
   `killedBy` lists the killers found until then. `c-lean tests nightly` still records all of them.
+- **A mutant that changes nothing is not run.** The JavaScript and TypeScript packages note in the instrumented
+  suite whether a mutant of an arithmetic or ordering operator ever changes the value of its expression. Only the
+  isolated test files where it does are run. When there is none, the mutant has survived. The reason is in
+  `selection.json`: make a test reach the value where the two differ, such as the exact boundary.
 - **A mutant that hangs is stopped by the time of its own tests**: five times what the tests of the run took
   in the instrumented suite, plus 30 seconds.
 

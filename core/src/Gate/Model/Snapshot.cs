@@ -49,7 +49,11 @@ internal sealed record TestRun(string Name, double Seconds)
     public string File { get; init; } = "";
 }
 
-internal sealed record SwitchHit(string Id, string Root, string File);
+internal sealed record SwitchHit(string Id, string Root, string File)
+{
+    /// <summary>False when the mutant would not have changed the value of its expression. True when the adapter does not say.</summary>
+    public bool Differs { get; init; } = true;
+}
 
 /// <summary>One mutant a native package proposes: replace bytes [Start, End) of the file with the replacement.</summary>
 internal sealed record MutantPlan(string Id, string File, string Mutator, string Replacement)

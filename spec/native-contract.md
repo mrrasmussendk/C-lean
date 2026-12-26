@@ -421,12 +421,17 @@ deterministic, isolated test processes, one entry file per process. During the
 instrumented suite the core sets `GATE_MUTANT_FILES` to the absolute path of a
 fresh `switch-hits.jsonl`. For each append to `GATE_MUTANT_REACHED`, append one
 JSON object with the same `id`, the absolute checkout `root` and absolute test
-entry `file`. Unknown entries must be empty. The bundled Node helper recognizes
+entry `file`. Unknown entries must be empty. An adapter may
+add `differs`: `false` when the mutant would not have changed the value of its
+expression in this evaluation. It must then append one more line to both files, with
+`differs: true`, at the first evaluation in that process where the value changes or
+cannot be compared without running project code. A missing `differs` counts as true. The bundled Node helper recognizes
 isolated test children and uses their entry script.
 
 The ID counts must agree, the two head suites must report the same unique test
 identities and file paths, and the paths must resolve to test modules. The core
-selects the observed entry files; the nightly run adds the direct and transitive
+selects the observed entry files in which the value differs. When there is none the
+mutant has survived and is not run. The nightly run selects every observed file and adds the direct and transitive
 importers of the mutant's module. It sets only `GATE_TEST_FILES`, leaving names empty. Missing or ambiguous
 evidence falls back to the full suite. If a selected run returns a different
 test inventory the core retries in full. Outside the nightly run the core may call the

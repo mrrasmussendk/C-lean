@@ -251,7 +251,9 @@ to the first evaluation of the active switch. A file that never evaluates that
 switch cannot observe its replacement. This reasoning requires stable inputs,
 independence from other files, and no direct use of the mutation environment
 by the project. Observing one run cannot establish those properties. The policy
-owner must opt in. A check of a change relies on the observed files alone. A file
+owner must opt in. A check of a change relies on the observed files alone.
+The same reasoning leaves out a file in which the mutated expression always has its
+original value: `a < b` and `a <= b` differ only when both are equal. A file
 missing from them can only leave a mutant alive, which blocks, or leave a redundant new
 test unreported; it cannot hide a survivor. The nightly run also includes the files that import the module, and the
 gate checks the reported test identities again after each selected run.
