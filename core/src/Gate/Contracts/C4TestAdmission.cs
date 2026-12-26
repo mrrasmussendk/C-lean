@@ -12,6 +12,11 @@ internal static class C4TestAdmission
     public static IReadOnlyList<Finding> Check(CheckInput input)
     {
         var head = input.Revisions.Head;
+        if (input.BlockedBefore.Count > 0)
+        {
+            return [.. Failing(head), .. OverBudget(input), .. PropertyTests.Missing(input), Deferred(input.BlockedBefore)];
+        }
+
         if (!head.HasMutationReport)
         {
             return [MissingReport(input.Config)];
@@ -38,6 +43,13 @@ internal static class C4TestAdmission
     private static IEnumerable<Finding> Failing(Snapshot head) =>
         head.Tests.Where(test => test.Failed)
             .Select(test => Blocking.At("C4.failing", new Location(test.Name, 0), $"test {test.Name} fails on the head of the change, before any mutant is applied. Make it pass; no test is admitted while the suite is red."));
+
+    /// <summary>Not a pass: the findings it names block the change, and the next check without them runs the mutants.</summary>
+    private static Finding Deferred(IReadOnlyList<string> rules) =>
+        new("C4.deferred", Severities.Report, new Location(".gate/out", 0), $"C4.deferred: the mutants of the changed lines and the traced suite were not run, because {string.Join(", ", rules)} already blocks the change. Fix that first, or pass --keep-going to see every finding now.")
+        {
+            Fingerprint = "C4.deferred",
+        };
 
     private static Finding MissingReport(Config config) =>
         new("C4.report", Severities.Named(config.Tests.MissingReport.Length > 0 ? config.Tests.MissingReport : Severities.Block.Name), new Location(".gate/out", 0), "C4.report: there is no .gate/out/<language>/mutation.json for any language in gate.yaml, so no test can be admitted. Set `tests.commands.<language>` in gate.yaml to the project's test command (it must write JUnit XML to $GATE_JUNIT); `c-lean check` then runs the suite once per mutant of the changed lines itself.")
@@ -98,6 +110,10 @@ internal static class C4TestAdmission
             ? [Blocking.At("C4.budget", new Location(".gate/out", 0), $"the change adds {added:0.##} s of test time, budget {budget:0.##} s (`tests.runtime_budget_seconds`). Most added: {costly}. Make these faster or fewer.")]
             : [];
     }
+
+    /// <summary>Whether the ignore list keeps the mutant out of every decision.</summary>
+    public static bool Ignored(IReadOnlyList<MutantPattern> patterns, MutantPlan plan) =>
+        Matches(patterns, new Mutant(plan.File, plan.Line, plan.Mutator, plan.Status) { KilledBy = [], Context = plan.Context });
 
     private static bool Matches(IReadOnlyList<MutantPattern> patterns, Mutant mutant) =>
         patterns.Any(pattern => Glob.Matches(pattern.Path, mutant.File)

@@ -41,5 +41,8 @@ internal sealed record CheckInput(Config Config, Architecture Architecture, Chan
 
     public IReadOnlyList<Finding> Acceptance { get; init; } = [];
 
+    /// <summary>The rules that already block the change, for which its mutants were not run. Empty when they were.</summary>
+    public IReadOnlyList<string> BlockedBefore { get; init; } = [];
+
     public ApiRevision Api { get; init; } = new([], []);
 }

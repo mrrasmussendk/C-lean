@@ -9,6 +9,9 @@ internal sealed record Selection(IReadOnlyList<string> Files, IReadOnlyList<stri
     public string Reason { get; init; } = "full suite requested";
 
     public IReadOnlyList<TestRun> Expected { get; init; } = [];
+
+    /// <summary>The expected tests of each of the files, in the same order. Empty when the files cannot be run apart.</summary>
+    public IReadOnlyList<IReadOnlyList<TestRun>> PerFile { get; init; } = [];
 }
 
 internal sealed record SelectedMutant(MutantPlan Plan, Selection Tests);

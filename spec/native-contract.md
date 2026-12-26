@@ -429,7 +429,9 @@ identities and file paths, and the paths must resolve to test modules. The core
 unions observed entry files with direct and transitive importers of the mutant's
 module. It sets only `GATE_TEST_FILES`, leaving names empty. Missing or ambiguous
 evidence falls back to the full suite. If a selected run returns a different
-test inventory the core retries in full. The normal timeout still applies.
+test inventory the core retries in full. Outside the nightly run the core may call the
+command several times for one mutant, each time with other files of the selection, and
+stops once no further test can change a finding. The timeout follows the tests of each run.
 
 `callsComplete` defaults to false. It asserts complete modeling of dynamic dispatch,
 callbacks, external dependencies and test entry points; the bundled adapters currently

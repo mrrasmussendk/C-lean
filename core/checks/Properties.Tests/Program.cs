@@ -118,6 +118,54 @@ Assert(SelectFiles(fileEvidence with { Hits = [fileEvidence.Hits[0], new("m", "/
 Assert(SelectFiles(fileEvidence with { Hits = [fileEvidence.Hits[0], new("m", "/repo", "/else/b.js")] }).Files.Count == 0, "foreign entry falls back");
 Assert(MutationText.Hits("{\"id\":\"m\"}\n{").Count == 0, "partial hit record invalidates file evidence");
 var missingModule = modules with { Edges = [new("b", "missing", "import")] };
+Assert(SelectFiles(fileEvidence with { Traced = [suite[0] with { Seconds = 9 }, suite[1] with { Seconds = 1 }, suite[2]] }).Files
+    .SequenceEqual(["b.js", "a.js"]), "quick files run first");
+var core = modules with { Edges = [new("a", "source", "import"), new("b", "source", "import"), new("c", "source", "import")] };
+var everyFile = IsolatedTests.Select(core, full, fileEvidence with { Reached = ["m"], Hits = [new("m", "/repo", "/repo/c.js")] })[0].Tests;
+Assert(everyFile.Files.SequenceEqual(["c.js", "a.js", "b.js"]), "a module every file imports is still run in batches, observed files first");
+var parts = MutantBatches.Split(everyFile, 1);
+Assert(parts.Select(part => part.Files.Count).SequenceEqual([1, 2]), "batches grow");
+Assert(parts.SelectMany(part => part.Files).SequenceEqual(everyFile.Files) && parts.SelectMany(part => part.Expected).SequenceEqual(everyFile.Expected),
+    "batches cover the selection exactly");
+Assert(MutantBatches.Split(TestSelection.Everything, 1).Count == 1, "a full suite is one command");
+
+// The decision C4 takes from a kill matrix that stops early must equal the one from the full matrix.
+for (var sample = 0; sample < 500; sample++)
+{
+    context = $"settling {sample}";
+    var names = Enumerable.Range(0, 6).Select(i => $"t{i}").ToList();
+    var known = names.Where(_ => random.Next(2) == 0).Select(name => new TestRun(name, 0)).ToList();
+    var after = names.Select(name => new TestRun(name, 0)).ToList();
+    string Operator(int line) => line == 2 ? "ignored" : "op";
+    var kills = Enumerable.Range(0, 8).Select(_ => names.Where(_ => random.Next(4) == 0).ToList()).ToList();
+    foreach (var redundancy in new[] { "report", "block", "off" })
+    {
+        var policy = settings with { Tests = settings.Tests with { Redundancy = redundancy, RuntimeBudgetSeconds = 5 } };
+        var settle = Settling.From(policy, known, [new MutantPattern("f", "ignored")]);
+        // Every mutant runs the tests in an order of its own, one at a time. The third one is on the ignore list.
+        List<string> Stopped(List<string> killing, int line)
+        {
+            var order = names.OrderBy(_ => random.Next()).ToList();
+            var found = new List<string>();
+            for (var at = 0; at < order.Count; at++)
+            {
+                if (killing.Contains(order[at])) found.Add(order[at]);
+                if (at < order.Count - 1 && settle.By(found, after.Where(test => order.Skip(at + 1).Contains(test.Name)))) return found;
+            }
+            settle.Complete(new MutantPlan("m", "f", Operator(line), ""), found);
+            return found;
+        }
+        IReadOnlyList<Finding> Judged(IEnumerable<List<string>> matrix) => C4TestAdmission.Check(new CheckInput(policy, new([], []),
+            new([], [new LineRange("f", 1, 9)]), new(Snapshot(modules) with { Tests = known }, Snapshot(modules) with
+            {
+                HasMutationReport = true, Tests = after,
+                Mutants = matrix.Select((by, line) => new Mutant("f", line + 1, Operator(line), by.Count > 0 ? Mutation.Killed : Mutation.Survived) { KilledBy = by }).ToList(),
+            })) { Records = [], Protected = new(new HashSet<string>(), new HashSet<string>()) { Lock = [], Waivers = [], MutationIgnore = [new("f", "ignored")] } });
+        Assert(Judged(kills).SequenceEqual(Judged(kills.Select(Stopped))), $"stopping early changes no finding with redundancy {redundancy}");
+    }
+}
+context = "isolated test files";
+Assert(Mutation.Limit([new("t", 2)]) == 40, "the timeout follows the tests of the run");
 Assert(IsolatedTests.Select(missingModule, full, fileEvidence)[0].Tests.Files.Count == 0, "unresolved imports fall back");
 
 context = "verified Git moves";
