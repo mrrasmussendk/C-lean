@@ -46,7 +46,7 @@ internal static class RevisionCheck
             return new CheckedOut(trees, []);
         }
 
-        var headKey = EvidenceStore.HeadKey(work.Root, config, GitChange.Commit(work.Root, "HEAD"), key);
+        var headKey = new EvidenceStore(work.Home).HeadKey(work.Root, config, GitChange.Commit(work.Root, "HEAD"), key);
         var blocked = Tested(work, trees, before.Suite, headKey);
         before.Suite.GetAwaiter().GetResult();
         return new CheckedOut(trees, blocked);

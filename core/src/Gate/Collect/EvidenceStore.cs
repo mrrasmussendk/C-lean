@@ -15,6 +15,7 @@ internal sealed record EvidenceStore(string Home)
     private const int Kept = 24;
     private const string Base = "base";
     private const string Marker = "complete";
+    private const string Graph = "graph.json";
     private const string Suite = "tests.xml";
 
     private static readonly IReadOnlyList<string> OfHead =
@@ -27,16 +28,21 @@ internal sealed record EvidenceStore(string Home)
         EvidenceKey.Of(Base, [.. Common(root, config), EvidenceKey.Sources(GitChange.Listing(root, commit))]);
 
     /// <summary>
-    /// The key of the head. The graph selects the tests of a mutant, and with uncommitted edits it is a graph of other
-    /// files than the commit's, so it is then part of the key. Without them the commit says it all, also where files git
-    /// ignores, such as installed packages, make the graph of a fresh copy a little different.
+    /// The key of the head. The graph selects the tests of a mutant. Without uncommitted files it is the commit's, also
+    /// where files git ignores, such as installed packages, make the graph of a fresh copy a little different. With
+    /// some, the commit's results still hold when the graph is the same; otherwise the graph is part of the key.
     /// </summary>
-    public static string HeadKey(string root, Config config, string commit, string baseKey) =>
-        EvidenceKey.Of("head",
-        [
-            baseKey, EvidenceKey.Sources(GitChange.Listing(root, commit)),
-            .. GitChange.IsClean(root) ? [] : config.Languages.Select(language => Files.Read(Path.Combine(root, Layout.HeadOut, language, "graph.json"))),
-        ]);
+    public string HeadKey(string root, Config config, string commit, string baseKey)
+    {
+        IReadOnlyList<string> sources = [baseKey, EvidenceKey.Sources(GitChange.Listing(root, commit))];
+        var key = EvidenceKey.Of("head", sources);
+        var graphs = Graphs(Path.Combine(root, Layout.HeadOut), config);
+        return GitChange.IsClean(root) || (Has(key) && Graphs(Path.Combine(Directory, key), config).SequenceEqual(graphs))
+            ? key : EvidenceKey.Of("head", [.. sources, .. graphs]);
+    }
+
+    private static IReadOnlyList<string> Graphs(string directory, Config config) =>
+        config.Languages.Select(language => Files.Read(Path.Combine(directory, language, Graph))).ToList();
 
     private static IEnumerable<string> Common(string root, Config config) =>
     [
@@ -62,7 +68,7 @@ internal sealed record EvidenceStore(string Home)
                 Files.Remove(Path.Combine(to, language, name));
             }
 
-            foreach (var file in Files.In(Path.Combine(Directory, key, language)))
+            foreach (var file in Files.In(Path.Combine(Directory, key, language)).Where(file => key.StartsWith(Base) || Path.GetFileName(file) != Graph))
             {
                 Files.Copy(file, Path.Combine(to, language, Path.GetFileName(file)));
             }
@@ -82,7 +88,7 @@ internal sealed record EvidenceStore(string Home)
         Files.RemoveDirectory(Path.Combine(Directory, key));
         foreach (var language in config.Languages)
         {
-            foreach (var name in Files.In(Path.Combine(from, language)).Select(Path.GetFileName).OfType<string>().Where(name => key.StartsWith(Base) || OfHead.Contains(name)))
+            foreach (var name in Files.In(Path.Combine(from, language)).Select(Path.GetFileName).OfType<string>().Where(name => key.StartsWith(Base) || name == Graph || OfHead.Contains(name)))
             {
                 Files.Copy(Path.Combine(from, language, name), Path.Combine(Directory, key, language, name));
             }

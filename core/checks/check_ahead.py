@@ -147,6 +147,12 @@ class AheadChecks(unittest.TestCase):
         self.ahead()
         self.assertEqual(0, self.check()[1])
 
+    def test_a_stray_file_does_not_hide_the_results(self):
+        self.work()
+        self.write("notes.txt", "todo")
+        self.ahead()
+        self.assertEqual(0, self.check()[1])
+
     def test_uncommitted_edits_do_not_take_the_results_of_the_commit(self):
         self.work()
         self.check()

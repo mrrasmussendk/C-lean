@@ -521,10 +521,10 @@ being checked in the background waits for it and takes its results. What remains
 
 | Project | Every check before | At the end, after the background check |
 | --- | --- | --- |
-| bleach | 13.1 s | 3.7 s |
-| w3lib | 5.6 s | 1.8 s |
-| webcolors | 3.5 s | 0.8 s |
-| inflection | 3.4 s | 0.6 s |
+| bleach | 14.1 s | 4.2 s |
+| w3lib | 5.3 s | 1.4 s |
+| webcolors | 3.6 s | 0.8 s |
+| inflection | 3.7 s | 0.6 s |
 
 - **Findings are never stored.** They are judged again each time, so an accepted mutant, an acknowledgement or a
   change record takes effect without running a test.
