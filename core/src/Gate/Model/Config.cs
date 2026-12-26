@@ -2,7 +2,7 @@ namespace Gate.Model;
 
 internal sealed record RuleSetting(int Limit, string Severity);
 
-internal sealed record TestSettings(double RuntimeBudgetSeconds, string MissingReport)
+internal sealed record TestSettings(string MissingReport)
 {
     public string Redundancy { get; init; } = "report";
 

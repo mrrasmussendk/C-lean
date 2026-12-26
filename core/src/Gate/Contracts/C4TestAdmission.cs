@@ -7,14 +7,13 @@ internal static class C4TestAdmission
 {
     private const string Survived = "Survived";
     private const string Uncovered = "NoCoverage";
-    private const int ShownTests = 3;
 
     public static IReadOnlyList<Finding> Check(CheckInput input)
     {
         var head = input.Revisions.Head;
         if (input.BlockedBefore.Count > 0)
         {
-            return [.. Failing(head), .. OverBudget(input), .. PropertyTests.Missing(input), Deferred(input.BlockedBefore)];
+            return [.. Failing(head), .. PropertyTests.Missing(input), Deferred(input.BlockedBefore)];
         }
 
         if (!head.HasMutationReport)
@@ -23,7 +22,7 @@ internal static class C4TestAdmission
         }
 
         var mutants = ChangedMutants(input);
-        return [.. Failing(head), .. Survivors(input, mutants), .. Redundant(input, mutants), .. OverBudget(input), .. PropertyTests.Missing(input)];
+        return [.. Failing(head), .. Survivors(input, mutants), .. Redundant(input, mutants), .. PropertyTests.Missing(input)];
     }
 
     /// <summary>Tests that kill nothing, or whose kills another test also makes (nightly pruning).</summary>
@@ -93,22 +92,6 @@ internal static class C4TestAdmission
             {
                 Fingerprint = $"C4.redundant|{test}",
             });
-    }
-
-    private static IEnumerable<Finding> OverBudget(CheckInput input)
-    {
-        var before = input.Revisions.Base.Tests.GroupBy(test => test.Name).ToDictionary(group => group.Key, group => group.Sum(test => test.Seconds));
-        var slower = input.Revisions.Head.Tests
-            .Select(test => (test.Name, Added: test.Seconds - before.GetValueOrDefault(test.Name, 0)))
-            .Where(test => test.Added > 0)
-            .OrderByDescending(test => test.Added)
-            .ToList();
-        var added = input.Revisions.Head.Tests.Sum(test => test.Seconds) - before.Values.Sum();
-        var budget = input.Config.Tests.RuntimeBudgetSeconds;
-        var costly = string.Join(", ", slower.Take(ShownTests).Select(test => $"{test.Name} +{test.Added:0.##} s"));
-        return added > budget
-            ? [Blocking.At("C4.budget", new Location(".gate/out", 0), $"the change adds {added:0.##} s of test time, budget {budget:0.##} s (`tests.runtime_budget_seconds`). Most added: {costly}. Make these faster or fewer.")]
-            : [];
     }
 
     /// <summary>Whether the ignore list keeps the mutant out of every decision.</summary>

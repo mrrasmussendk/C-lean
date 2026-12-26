@@ -6,7 +6,6 @@ namespace Gate.Parse;
 /// <summary>gate.yaml and architecture.yaml.</summary>
 internal static class ConfigText
 {
-    private const double DefaultBudgetSeconds = 5;
     private const int DefaultVotes = 5;
 
     public static Config Config(string text)
@@ -60,17 +59,14 @@ internal static class ConfigText
         new(int.TryParse(Yaml.Text(map, "finish_attempts"), out var attempts) ? attempts : HookPolicy.DefaultAttempts,
             Yaml.Text(map, "guidance") is { Length: > 0 } guidance ? guidance : HookPolicy.Full);
 
-    private static TestSettings Tests(YamlMappingNode map)
-    {
-        var budget = double.TryParse(Yaml.Text(map, "runtime_budget_seconds"), out var seconds) ? seconds : DefaultBudgetSeconds;
-        return new TestSettings(budget, Yaml.Text(map, "missing_report"))
+    private static TestSettings Tests(YamlMappingNode map) =>
+        new(Yaml.Text(map, "missing_report"))
         {
             Redundancy = Yaml.Keys(map).Contains("redundancy") ? Yaml.Text(map, "redundancy") : "report",
             IsolatedFiles = Yaml.Texts(map, "isolated_files"),
             Commands = Table(Yaml.Map(map, "commands")),
             Setup = Table(Yaml.Map(map, "setup")),
         };
-    }
 
     private static IReadOnlyDictionary<string, string> Table(YamlMappingNode map) =>
         Yaml.Keys(map).ToDictionary(key => key, key => Yaml.Text(map, key));
