@@ -127,6 +127,19 @@ predates the updater, run the current installer once with `GATE_VERSION=latest`,
 your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes the updater.
 `GATE_HOME/current` records the active release directory.
 
+### Update a repository to 0.8.0
+
+No files in your repositories need to change. `c-lean check` behaves differently. The first
+two points already apply to v0.7.0:
+
+1. A change that something else already blocks is reported without running its mutants.
+   They run once that is resolved. Pass `--keep-going` to run them at once; see
+   [what the mutation run costs](workflow.md#what-the-mutation-run-costs).
+2. `killedBy` can list fewer tests, because a mutant stops once the result is settled.
+   If you read the full kill matrix from a check, use `c-lean tests nightly` instead.
+3. With `tests.isolated_files`, only test files that can detect a mutant run for it. These
+   files must give the same result on every run.
+
 ### Update a repository to 0.6.0
 
 In each repository set up with an earlier version:
@@ -214,7 +227,7 @@ The ordinary CI workflow also runs the Linux standalone smoke test.
      `src/model/ruleTable.ts` in `packages/typescript`
    - Python: `pyproject.toml` and `gate_python/rule_table.py` in `packages/python`
 2. Merge once CI passes, then tag the merged commit and push the tag, for example
-   `git tag -a v0.6.0 -m "C-Lean v0.6.0"` and `git push origin v0.6.0`.
+   `git tag -a v0.8.0 -m "C-Lean v0.8.0"` and `git push origin v0.8.0`.
 
 Pushing the tag publishes the release once its checks pass. Installations that track
 `latest` then update themselves.
