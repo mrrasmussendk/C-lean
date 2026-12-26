@@ -173,5 +173,9 @@ on a CI runner. A survivor runs every selected file. On four cores that check no
 - **A file in which a mutant never changes a value is left out**, down to 3,278 file runs. A survivor such as `<=` for `<`
   on distances that are never equal needs no run at all.
 
-A change that only exceeded the runtime budget still ran 132 mutants for 34 minutes on a CI runner. The budget is known once
-both unmodified suites have run, so it now stops the check there. The mutants wait for the suite of the base.
+The runtime budget blocked the wrong changes. It compared the whole suites, so a change to the rules of a game that made
+one simulated run longer was 8.35 s over, although its 34 new tests take 0.08 s. The same commit of another change was
+over in one run and within it in the next.
+
+- **Only new tests count towards the budget.** Existing tests that take longer are reported as `C4.slower`.
+- **A change over the budget runs no mutants.** It is known once both unmodified suites have run.

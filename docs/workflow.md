@@ -424,8 +424,9 @@ tests:
 
 With a test command set, `c-lean check` works in throwaway checkouts of the base and the
 head. The gate runs the unmodified suite on both revisions before generating mutants or
-adding tracing. The runtime budget compares the sums of the reported test durations
-in their respective `tests.xml` files. Neither the separate `instrumented.xml` run nor
+adding tracing. The runtime budget covers the reported durations of the new tests, less those
+of the removed ones. Tests that the base already had can take longer because the code does more or the
+machine was busy, so `C4.slower` only reports that. Both read the `tests.xml` files. Neither the separate `instrumented.xml` run nor
 individual mutant runs count toward this budget. A suite that passes normally but fails
 under instrumentation raises a tooling error.
 

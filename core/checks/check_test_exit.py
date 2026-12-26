@@ -122,11 +122,12 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         self.assertEqual(matrix, (out / "mutation.json").read_bytes())
         self.assertFalse(next(iter(json.loads(times.read_text()).values()))["timeout"])
 
-    def test_fast_instrumentation_cannot_hide_a_real_runtime_increase(self):
+    def test_a_slower_existing_test_is_reported_and_does_not_block(self):
         self.timed_suite(8, traced=1)
-        result = self.check(1)
-        self.assertIn("C4.budget", result.stdout)
-        self.assertIn("adds 6 s", result.stdout)
+        result = self.check(0)
+        self.assertIn("report C4.slower", result.stdout)
+        self.assertIn("take 6 s longer", result.stdout)
+        self.assertNotIn("C4.budget", result.stdout)
 
     def test_plain_failure_cannot_be_masked_by_the_switched_build(self):
         self.timed_suite(2, traced=2, plain_result="<failure/>")
