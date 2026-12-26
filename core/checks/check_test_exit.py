@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 GATE = REPOSITORY / "core/bin/gate"
@@ -187,6 +188,67 @@ echo '</testsuite>' >> "$GATE_JUNIT"
         mutant = json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"][0]
         self.assertEqual(["test_dynamic.py", "test_import.py"], mutant["killedBy"])
         return json.loads((out / "selection.json").read_text())[0], (self.root.parent / "calls").read_text().splitlines()
+
+    def commit_blocked_change(self, *options):
+        """A change without a record, which the history alone blocks, in a full check."""
+        self.timed_suite(2)
+        result = subprocess.run([str(GATE), "check", "--base", "HEAD^", *options], cwd=self.root,
+                                env={**os.environ, "TMPDIR": str(self.root.parent)}, capture_output=True, text=True, timeout=30)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("block C1.record", result.stdout)
+        return result.stdout
+
+    def test_a_change_the_history_blocks_runs_no_mutants(self):
+        out = self.root / ".gate/out/python"
+        out.mkdir(parents=True)
+        for stale in ("mutation.json", "traces.json"):
+            (out / stale).write_text('{"files": {}}')
+        output = self.commit_blocked_change()
+        self.assertIn("C4.deferred", output)
+        self.assertNotIn("C4.report", output)
+        self.assertTrue((out / "tests.xml").exists())
+        self.assertFalse((out / "mutation.json").exists(), "a stale matrix must not pass for this change's")
+        self.assertFalse((out / "traces.json").exists())
+
+    def test_keep_going_runs_the_mutants_of_a_blocked_change(self):
+        self.assertNotIn("C4.deferred", self.commit_blocked_change("--keep-going"))
+        self.assertTrue((self.root / ".gate/out/python/mutation.json").exists())
+
+    def settled_suite(self):
+        """Both test files kill the only mutant, and the base has them already. Answers the runs that took."""
+        config = self.root / "gate.yaml"
+        config.write_text(config.read_text().replace("  commands:", "  isolated_files: [python]\n  commands:"))
+        shutil.copy(SAMPLE / "calc.py", self.root)
+        for name in ("test_a.py", "test_b.py"):
+            (self.root / name).write_text("from calc import add\n")
+        (self.root / "suite.sh").write_text(r"""set -eu
+if test -n "$GATE_MUTANT_REACHED"; then
+    id=$(python3 -c 'import _gate_mutant; print(_gate_mutant.IDS[0])')
+    for file in test_a.py test_b.py; do
+        echo "$id" >> "$GATE_MUTANT_REACHED"
+        printf '{"id":"%s","root":"/repo","file":"/repo/%s"}\n' "$id" "$file" >> "$GATE_MUTANT_FILES"
+    done
+fi
+test -z "$GATE_MUTANT" || echo "$GATE_TEST_FILES" >> "$TMPDIR/calls"
+echo '<testsuite>' > "$GATE_JUNIT"
+for file in ${GATE_TEST_FILES:-test_a.py test_b.py}; do
+    echo "<testcase file='/repo/$file' name='$file'>${GATE_MUTANT:+<failure/>}</testcase>" >> "$GATE_JUNIT"
+done
+echo '</testsuite>' >> "$GATE_JUNIT"
+""")
+        self.git("add", ".")
+        self.git("commit", "-qm", "two test files")
+        (self.root / "calc.py").write_text((self.root / "calc.py").read_text().replace("left + right", "right + left"))
+        self.git("commit", "-qam", "change the tested line")
+        with patch.dict(os.environ, DOTNET_PROCESSOR_COUNT="1"):
+            self.check(0)
+        report = json.loads((self.root / ".gate/out/python/mutation.json").read_text())
+        return report["files"]["calc.py"]["mutants"][0], (self.root.parent / "calls").read_text().splitlines()
+
+    def test_a_kill_by_an_existing_test_settles_the_mutant(self):
+        mutant, calls = self.settled_suite()
+        self.assertEqual("Killed", mutant["status"])
+        self.assertEqual(["test_a.py"], calls)
 
     def test_isolated_hits_include_transitive_importers(self):
         decision, calls = self.isolated_suite()

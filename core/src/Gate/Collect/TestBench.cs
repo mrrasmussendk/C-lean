@@ -12,6 +12,9 @@ internal sealed record Bench(string Root, string Tree, string Out);
 internal sealed record MutationScope(IReadOnlyList<LineRange>? Lines, Snapshot Head)
 {
     public IReadOnlyList<FileMove> Moves { get; init; } = [];
+
+    /// <summary>Per language, what settles a mutant. Null for the nightly run, which wants every killer of every mutant.</summary>
+    public Func<string, Settling?> Settling { get; init; } = _ => null;
 }
 
 /// <summary>One language's turn on a bench: its test command and what it may mutate.</summary>
@@ -26,10 +29,7 @@ internal sealed record Turn(Bench Bench, string Language, string Command, Mutati
 /// </summary>
 internal static class TestBench
 {
-    private const double TimeoutFactor = 5;
-    private const double TimeoutFloorSeconds = 30;
     private const int TailLines = 15;
-    private const string AlreadyBuilt = "1";
 
     /// <summary>Collect the same unmodified suite evidence on both revisions, before any language rewrites the tree.</summary>
     public static void Measure(Bench bench, Config config)
@@ -41,6 +41,21 @@ internal static class TestBench
             Files.Write(Path.Combine(bench.Out, language, "tests.xml"), Suite(turn, ""));
         }
     }
+
+    /// <summary>
+    /// The head of a change that is blocked already: the unmodified suite only. Results of an earlier check are
+    /// removed, so that no later step can take them for this change's.
+    /// </summary>
+    public static void RunBlocked(Bench bench, Config config)
+    {
+        Measure(bench, config);
+        foreach (var file in config.Tests.Commands.Keys.SelectMany(language => Mutated.Select(name => Path.Combine(bench.Out, language, name))))
+        {
+            Files.Remove(file);
+        }
+    }
+
+    private static readonly IReadOnlyList<string> Mutated = ["mutation.json", "traces.json", "instrumented.xml", "selection.json"];
 
     private static readonly Snapshot Empty = new([], new Graph([], []), [])
     {
@@ -100,9 +115,8 @@ internal static class TestBench
             Files.Write(report, SelectionText.Report(selected));
         }
 
-        var limit = Limit(suite);
-        var runs = MutationScheduler.Run(Path.Combine(turn.Bench.Out, turn.Language), selected,
-            item => Execute(turn, item, reached, limit));
+        var run = new SwitchedRun(turn, reached, turn.Scope.Settling(turn.Language));
+        var runs = MutationScheduler.Run(Path.Combine(turn.Bench.Out, turn.Language), selected, job => run.Execute(job, suite));
         if (!runs.Select(run => run.Item).SequenceEqual(selected))
         {
             Files.Write(report, SelectionText.Report(runs.Select(run => run.Item).ToList()));
@@ -111,37 +125,10 @@ internal static class TestBench
         return runs.Select(run => run.Result).ToList();
     }
 
-    private static (SelectedMutant Item, MutantResult Result) Execute(Turn turn, SelectedMutant item, IReadOnlySet<string> reached, double limit)
-    {
-        var known = Known(item.Plan, reached);
-        if (known is not null)
-        {
-            return (item, known);
-        }
-
-        var call = new TestCall(item.Tests, limit) { Mutant = item.Plan.Id, Built = AlreadyBuilt };
-        var outcome = TestRunner.Run(turn, call);
-        if (item.Tests.Expected.Count > 0 && outcome.ExitCode != Processes.TimedOut
-            && !IsolatedTests.SameTests(item.Tests.Expected, outcome.Tests))
-        {
-            var full = TestSelection.Everything with { Reason = "isolated run did not report the expected tests" };
-            item = item with { Tests = full };
-            outcome = TestRunner.Run(turn, call with { Tests = full });
-        }
-
-        return (item, TestRunner.Result(item.Plan, outcome));
-    }
-
-    /// <summary>The outcome of a mutant that needs no run: the package backed it out, or no test reaches it.</summary>
-    private static MutantResult? Known(MutantPlan plan, IReadOnlySet<string> reached) =>
-        plan.Status.Length > 0 ? new MutantResult(plan, plan.Status, [])
-        : reached.Count > 0 && !reached.Contains(plan.Id) ? new MutantResult(plan, Mutation.NoCoverage, [])
-        : null;
-
     /// <summary>Each mutant is applied by replacing bytes of its file, one at a time; then the code is instrumented and the suite run once more.</summary>
     private static IReadOnlyList<MutantResult> Rewritten(Turn turn, IReadOnlyList<SelectedMutant> plans, IReadOnlyList<TestRun> tests)
     {
-        var limit = Limit(tests);
+        var limit = Mutation.Limit(tests);
         var results = plans.Select(plan => Try(turn, plan, limit)).ToList();
         TraceSuite(turn, "", tests);
         return results;
@@ -150,9 +137,6 @@ internal static class TestBench
     /// <summary>While the suite is red every mutant would look killed, so none is run.</summary>
     private static IReadOnlyList<SelectedMutant> Runnable(IReadOnlyList<TestRun> suite, IReadOnlyList<SelectedMutant> plans) =>
         suite.Any(test => test.Failed) ? [] : plans;
-
-    private static double Limit(IReadOnlyList<TestRun> suite) =>
-        (suite.Sum(test => test.Seconds) * TimeoutFactor) + TimeoutFloorSeconds;
 
     /// <summary>Keep trace timings separate. A green suite that fails only after rewriting cannot prove mutant kills.</summary>
     private static IReadOnlyList<TestRun> TraceSuite(Turn turn, string reachedFile, IReadOnlyList<TestRun> tests)

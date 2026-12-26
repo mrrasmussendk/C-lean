@@ -15,6 +15,12 @@ internal static class Mutation
 
     private const int HighThreshold = 80;
     private const int LowThreshold = 60;
+    private const double TimeoutFactor = 5;
+    private const double TimeoutFloorSeconds = 30;
+
+    /// <summary>How long a run of these tests may take before the mutant counts as hanging.</summary>
+    public static double Limit(IReadOnlyList<TestRun> tests) =>
+        (tests.Sum(test => test.Seconds) * TimeoutFactor) + TimeoutFloorSeconds;
 
     /// <summary>The file's bytes with the mutant's byte range replaced.</summary>
     public static byte[] Apply(byte[] source, MutantPlan plan) =>

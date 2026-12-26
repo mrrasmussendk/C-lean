@@ -33,6 +33,12 @@ internal static class Stages
             .Distinct()
             .ToList();
 
+    /// <summary>The stages that read sources and history only, so their findings are final before any test runs.</summary>
+    private static readonly IReadOnlyList<string> Static = ["policy", "effects", "boundaries", "structure", "rules", "delta"];
+
+    public static IReadOnlyList<Finding> BeforeTests(CheckInput input) =>
+        Static.SelectMany(stage => Run(input, stage)).Distinct().ToList();
+
     private static IReadOnlyList<Finding> FitnessStage(CheckInput input) =>
         [.. PolicyConsistency.Intervals(input.Fitness.Select(item => item.Function).ToList(), input.Fitness), .. Fitness.Check(input)];
 

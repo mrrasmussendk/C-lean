@@ -32,15 +32,17 @@ const shared: Shared =
 
 function observe(from: string, to: string): void {
   if (!from || !to || from === to) return;
-  const line = JSON.stringify({ from, to });
-  if (shared.seen.has(line)) return;
-  shared.seen.add(line);
-  appendFileSync(TRACE_FILE, line + "\\n");
+  const key = from + "\\n" + to;
+  if (shared.seen.has(key)) return;
+  shared.seen.add(key);
+  appendFileSync(TRACE_FILE, JSON.stringify({ from, to }) + "\\n");
 }
 
 export function enter(component: string): Scope {
   if (!tracing) return inactive;
   const previous = shared.current.getStore() ?? "";
+  // Most calls stay inside one component. Switching the store is by far the dearest step, so only a crossing pays it.
+  if (previous === component) return { component, previous, active: false };
   observe(previous, component);
   shared.current.enterWith(component);
   return { component, previous, active: true };
@@ -67,7 +69,9 @@ export function back<T>(scope: Scope, value: T): T {
 
 export function run<T>(component: string, body: () => T): T {
   if (!tracing) return body();
-  observe(shared.current.getStore() ?? "", component);
+  const previous = shared.current.getStore() ?? "";
+  if (previous === component) return body();
+  observe(previous, component);
   return shared.current.run(component, body);
 }
 

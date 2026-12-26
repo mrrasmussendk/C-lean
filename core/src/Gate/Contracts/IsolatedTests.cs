@@ -49,13 +49,18 @@ internal static class IsolatedTests
             return item;
         }
 
-        var files = tests.Select(group => group.Key).Where(file => affected.Contains(file) || observed.Contains(file)).ToList();
-        return files.Count == tests.Count ? item : item with
+        // Files that reached the mutant are the likeliest to kill it, and quick ones say so soonest.
+        var files = tests.Where(group => affected.Contains(group.Key) || observed.Contains(group.Key))
+            .OrderBy(group => observed.Contains(group.Key) ? 0 : 1)
+            .ThenBy(group => group.Sum(test => test.Seconds))
+            .ToList();
+        return item with
         {
-            Tests = new Selection(files, [])
+            Tests = new Selection(files.Select(group => group.Key).ToList(), [])
             {
                 Reason = "isolated test files: observed switch hits and transitive module importers",
-                Expected = files.SelectMany(file => tests[file]).ToList(),
+                Expected = files.SelectMany(group => group).ToList(),
+                PerFile = files.Select(group => (IReadOnlyList<TestRun>)group.ToList()).ToList(),
             },
         };
     }

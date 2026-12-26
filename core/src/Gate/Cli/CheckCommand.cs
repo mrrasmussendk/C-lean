@@ -8,6 +8,8 @@ namespace Gate.Cli;
 /// <summary>`c-lean check`: collect, run the stages, decide the exit code.</summary>
 internal static class CheckCommand
 {
+    public const string KeepGoing = "--keep-going";
+
     public static int Run(IReadOnlyList<string> arguments)
     {
         if (Options.Value(arguments, FileCheck.Option, "").Length > 0)
@@ -104,32 +106,65 @@ internal static class CheckCommand
         var change = GitChange.Read(root, mergeBase) with { History = History(root, mergeBase) };
         var reviewed = stage is Stages.All or "rules" ? GitHubReviews.Require(root, baseRef, change, config) : null;
 
-        var trees = CheckRevisions(root, mergeBase, config, change);
-        GitHubReviews.CheckRevision(root, reviewed);
         var effective = reviewed is null ? config : config with { RequireHumanApproval = true };
-        var input = Input(root, InputReader.Read(root, change, trees, effective), trees.Base, stage);
+        var early = stage == Stages.All && !Options.Has(arguments, KeepGoing);
+        var checkedOut = CheckRevisions(root, mergeBase, effective, new Examination(change, early));
+        GitHubReviews.CheckRevision(root, reviewed);
+        var read = InputReader.Read(root, change, checkedOut.Trees, effective) with { BlockedBefore = checkedOut.Blocked };
+        var input = Input(root, read, checkedOut.Trees.Base, stage);
         GitHubReviews.CheckRevision(root, reviewed);
         return input;
     }
 
-    private static (string Base, string Head) CheckRevisions(string root, string mergeBase, Config config, ChangeSet change)
+    /// <summary>The change, and whether a change that is blocked already may skip its mutants.</summary>
+    private sealed record Examination(ChangeSet Change, bool StopEarly);
+
+    private static ((string Base, string Head) Trees, IReadOnlyList<string> Blocked) CheckRevisions(string root, string mergeBase, Config config, Examination examined)
     {
         var trees = (Base: GitChange.Tree(root, "base", mergeBase), Head: GitChange.Tree(root, "head", "HEAD"));
         var analysis = Task.Run(() => NativeRunner.AnalyzeBase(root, config, trees.Base));
         var before = MeasureBase(analysis, new Bench(root, trees.Base, Path.Combine(root, Layout.BaseOut)), config);
-        var moves = config.Tests.Commands.Count > 0 && change.Lines.Any(line => line.Start == 1)
-            ? GitChange.Moves(root, mergeBase) : [];
         NativeRunner.AnalyzeHead(root, config);
-        var head = SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages);
-        if (moves.Count > 0)
+        analysis.GetAwaiter().GetResult();
+        var bench = new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut));
+        var blocked = examined.StopEarly && config.Tests.Commands.Count > 0 ? BlockedBy(root, examined.Change, trees, config) : [];
+        if (blocked.Count > 0)
         {
-            analysis.GetAwaiter().GetResult();
+            Surroundings.PrintError($"c-lean: {string.Join(", ", blocked)} already blocks the change; its mutants are not run ({KeepGoing} runs them)");
+            TestBench.RunBlocked(bench, config);
+        }
+        else
+        {
+            TestBench.RunHead(bench, config, Scope(root, mergeBase, config, examined.Change) with
+            {
+                Settling = language => Settled(root, config, before, language),
+            });
         }
 
-        var scope = new MutationScope(change.Lines, head) { Moves = moves };
-        TestBench.RunHead(new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut)), config, scope);
         before.GetAwaiter().GetResult();
-        return trees;
+        return (trees, blocked);
+    }
+
+    private static MutationScope Scope(string root, string mergeBase, Config config, ChangeSet change) =>
+        new(change.Lines, SnapshotReader.Read(Path.Combine(root, Layout.HeadOut), config.Languages))
+        {
+            Moves = config.Tests.Commands.Count > 0 && change.Lines.Any(line => line.Start == 1) ? GitChange.Moves(root, mergeBase) : [],
+        };
+
+    /// <summary>The rules that stop the merge whatever the tests say. No baseline or acknowledgement excuses them.</summary>
+    private static IReadOnlyList<string> BlockedBy(string root, ChangeSet change, (string Base, string Head) trees, Config config)
+    {
+        var read = InputReader.Read(root, change, trees, config);
+        var input = read with { ProjectPaths = ProjectFiles.Inventory(root, config, read.Architecture, "HEAD") };
+        return C6Hardening.Weighed(input.Protected, Settings.Enforced(config, Stages.BeforeTests(input)))
+            .Where(C6Hardening.Stops).Select(finding => finding.Rule).Distinct().ToList();
+    }
+
+    /// <summary>Which tests the base already had is known only once its suite has run.</summary>
+    private static Settling Settled(string root, Config config, Task before, string language)
+    {
+        before.GetAwaiter().GetResult();
+        return Settling.From(config, Documents.Read(Path.Combine(root, Layout.BaseOut, language, "tests.xml"), Parse.InterchangeText.Tests), InputReader.Protected(root).MutationIgnore);
     }
 
     /// <summary>Collect repository extensions only for the stages that consume them.</summary>

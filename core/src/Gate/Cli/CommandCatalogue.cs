@@ -36,6 +36,7 @@ internal static class CommandCatalogue
             Options = [Base, Offline,
                 new("--stage", "name", $"Stage: {string.Join(", ", Stages.Named.Select(stage => stage.Name))}, or all (default)."),
                 new("--file", "path", "Fast native-rule feedback for one file; excludes contracts and repository extensions."),
+                new(CheckCommand.KeepGoing, "", "Run the mutants even when the sources or the history already block the change."),
                 new(Report.JsonOption, "", "Print one JSON object instead of text; see spec/schemas/check-result.schema.json.")],
         },
         new("change new", "Create a change record to commit before implementation. Human approval is optional by default.", ChangeCommands.New) { Operand = "id" },

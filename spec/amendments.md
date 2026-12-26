@@ -152,3 +152,15 @@ implementation examples, may-effect propagation with explicit unknowns, exported
 boundaries, and deterministic metamorphic regression checks. C4 redundancy is advisory
 by default; strict enforcement is explicit policy. These changes do not assert universal
 rule consistency, full language-level effect typing, or proof of arbitrary behavior.
+
+## The time of a full check
+
+One change to a project with 179 test files and 69 mutants took 9 min 27 s on four cores, and 25 min on a CI runner.
+The findings and the status of every mutant are the same after these changes; the check took 4 min 9 s.
+
+- **The JavaScript and TypeScript tracer was the largest cost.** It switched the async context twice on every call. It now
+  does so only when a call crosses components: the instrumented suite went from 4 min 32 s to about 1 min 30 s.
+- **A mutant stops when no further test can change a finding**, where test files are isolated. Together the mutant runs
+  took 81 s instead of 347 s. This holds the cost down when many test files import the changed module.
+- **A blocked change runs no mutants.** That change had three records and could not merge whatever its tests said. The
+  default check now says so in 1 min 50 s (`C4.deferred`).

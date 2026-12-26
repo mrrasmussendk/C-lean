@@ -445,10 +445,31 @@ the core can reuse one instrumented build for tracing and run one test process
 per reached mutant. Workers take the next mutant as they finish, and the kill
 matrix retains the original mutant order.
 
+### What the mutation run costs
+
+A full check runs the unmodified suite on the base and the head, the instrumented suite once, and then
+the tests of each reached mutant. Three things keep the last part from growing with the project:
+
+- **A change that is blocked already runs no mutants.** The native rules, the change record, the order of
+  the commits, the architecture delta and the layout need no test. When one of them blocks, the check runs
+  the unmodified suites only, reports `C4.deferred`, and exits 1. The next check without the block runs the
+  mutants. `--keep-going` runs them at once. A selected `--stage` always collects everything.
+- **A mutant stops when its outcome is settled.** With [isolated test files](#select-isolated-node-test-files)
+  the gate runs the files in growing batches: first those that reached the mutant, the quickest first. A kill
+  by a test the base already had settles the mutant, because then no new test can be the only one that kills it. A kill by new tests settles it
+  once each new test that could gain from it is known to be the only killer of some other mutant.
+  With `tests.redundancy: off` any kill does. The findings are the same as after running every file.
+  `killedBy` lists the killers found until then. `c-lean tests nightly` still records all of them.
+- **A mutant that hangs is stopped by the time of its own tests**: five times what the tests of the run took
+  in the instrumented suite, plus 30 seconds.
+
+Without isolated files each mutant runs the whole suite, so the time does grow with the project. Opt in
+where the test files allow it.
+
 The scheduler starts previous timeouts first, then the longest estimated runs.
 It saves elapsed seconds and timeout flags in `mutation-times.json` next to
-`mutation.json`. These hints affect scheduling only. Every reached mutant still
-runs with the same timeout and test selection. Without timing history, the
+`mutation.json`. These hints affect scheduling only. They change neither
+the timeout nor the test selection. Without timing history, the
 scheduler uses timeout IDs from the last report and the instrumented durations
 of any isolated files. You can delete the timing file at any time.
 
@@ -519,15 +540,16 @@ tests:
 ```
 
 Both unmodified suites and the instrumented head suite still run in full. For
-each reached switch the gate reruns every file that hit it, plus every test
-file that directly or indirectly imports the changed module. It runs the whole
-file so all killing tests can be recorded. Inspect `selection.json` for the
+each reached switch the gate selects every file that hit it, plus every test
+file that directly or indirectly imports the changed module. It runs whole files,
+until the outcome is [settled](#what-the-mutation-run-costs). Inspect `selection.json` for the
 actual decisions. Missing file attribution, older helpers, or a JUnit reporter
 without file paths cause a full-suite fallback.
 
 Leave this off for suites with shared external state, variable test discovery,
 or nondeterministic coverage. Before adopting it, compare `mutation.json` with
-a full run on the same revision, including the `killedBy` lists.
+a full run on the same revision: every status must agree. For equal `killedBy` lists
+compare two runs of `c-lean tests nightly`.
 
 `tools/judge` is the judge command for `c-lean judge mint`: it calls the Claude Messages
 API with the Python standard library only and reads `ANTHROPIC_API_KEY`.

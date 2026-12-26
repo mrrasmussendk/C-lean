@@ -11,7 +11,7 @@ internal sealed record MutationRun(SelectedMutant Item, MutantResult Result, dou
 internal static class MutationScheduler
 {
     public static IReadOnlyList<MutationRun> Run(string directory, IReadOnlyList<SelectedMutant> items,
-        Func<SelectedMutant, (SelectedMutant Item, MutantResult Result)> execute)
+        Func<MutationJob, (SelectedMutant Item, MutantResult Result)> execute)
     {
         if (items.Count == 0)
         {
@@ -30,7 +30,7 @@ internal static class MutationScheduler
         Dispatch(MutationSchedule.Order(items, previous, processors), processors, job =>
         {
             var start = Surroundings.Seconds();
-            var (item, result) = execute(job.Item);
+            var (item, result) = execute(job);
             runs[job.Index] = new MutationRun(item, result, Surroundings.Seconds() - start);
         });
 
