@@ -429,6 +429,20 @@ tests:
     csharp: "dotnet restore tests/Shop.Tests"
 ```
 
+### How `init` finds your tests
+
+`c-lean init` writes these for you when it recognizes the runner:
+
+| Project | Recognized by | Also set up |
+| --- | --- | --- |
+| Python | pytest in the project files or tests, else `unittest` | `uv sync` with a `uv.lock`; `PYTHONPATH=src` for a `src` directory; a `pip install` step in the CI job |
+| JavaScript, TypeScript | `vitest`, `jest` with `jest-junit`, or `mocha` in the root `package.json`; a `node --test` script; tests that import `node:test` | The install command of your lock file |
+| C# | Exactly one project with `Microsoft.NET.Test.Sdk` | `dotnet restore` |
+
+For anything else it says what is missing. Set the command yourself, or fix what it names and run `c-lean init` again:
+it fills in `tests.commands` while that is still `{}` and never replaces a command you set. Look at the CI job too if your
+tests need more than packages, such as a database.
+
 With a test command set, `c-lean check` works in throwaway checkouts of the base and the
 head. The gate runs the unmodified suite on both revisions before generating mutants or
 adding tracing. A suite that passes normally but fails

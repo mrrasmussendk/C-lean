@@ -132,5 +132,5 @@ internal static class Files
         }
     }
 
-    private static readonly IReadOnlyList<string> Skipped = [".git", ".gate", "node_modules", "bin", "obj", "dist", "__pycache__"];
+    private static readonly IReadOnlyList<string> Skipped = [".git", ".gate", ".venv", "venv", "site-packages", "node_modules", "bin", "obj", "dist", "__pycache__"];
 }

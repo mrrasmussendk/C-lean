@@ -10,7 +10,7 @@ list their subcommands. Help never executes the requested operation.
 
 | Command | Purpose |
 | --- | --- |
-| `init` | Write missing setup files, draft architecture, configure hooks |
+| `init` | Write missing setup files, [find how the tests run](workflow.md#how-init-finds-your-tests), draft architecture, configure hooks |
 | `update` | Install the latest stable [standalone release](installation.md#automatic-updates). Use `--check` to check availability without installing |
 | `doctor` | Check installed adapters and spec major versions; note missing hooks and unprotected agent files |
 | `check` | Run the complete check or a selected scope |

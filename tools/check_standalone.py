@@ -76,8 +76,7 @@ def main(archive):
         assert config["languages"] == ["python"], config
         assert config["require_human_approval"] is False, config
         assert "c-lean change approve" not in (project / "AGENTS.md").read_text()
-        config["tests"]["commands"] = {"python": "gate-python unittest --start tests"}
-        config_path.write_text(yaml.safe_dump(config, sort_keys=False))
+        assert config["tests"]["commands"] == {"python": "gate-python unittest --start tests"}, config
         workflow = (project / ".github/workflows/gate.yml").read_text()
         assert 'languages: "python"' in workflow and "setup-dotnet" not in workflow
         run(gate, "doctor", "--root", project)

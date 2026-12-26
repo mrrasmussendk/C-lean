@@ -3,6 +3,17 @@ namespace Gate.Cli;
 /// <summary>The files `c-lean init` and `c-lean change new` write.</summary>
 internal static class Templates
 {
+    /// <summary>The lines of a new gate.yaml that `c-lean init` replaces once it knows how the tests run.</summary>
+    public const string NoCommands = "\n  commands: {}\n";
+    public const string NoSetup = "\n  setup: {}\n";
+
+    /// <summary>A section with a shell command per language, single-quoted so that YAML changes nothing in it.</summary>
+    public static string Entries(string section, IEnumerable<(string Language, string Command)> commands)
+    {
+        var lines = commands.Where(entry => entry.Command.Length > 0).Select(entry => $"    {entry.Language}: '{entry.Command.Replace("'", "''")}'\n").ToList();
+        return lines.Count == 0 ? $"\n  {section}: {{}}\n" : $"\n  {section}:\n{string.Concat(lines)}";
+    }
+
     public const string ChangeRecord = """
         # Commit this record before implementation. Human approval is optional unless
         # gate.yaml enables require_human_approval or verified GitHub reviews.

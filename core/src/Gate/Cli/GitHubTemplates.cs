@@ -3,7 +3,12 @@ namespace Gate.Cli;
 /// <summary>The workflow and review ownership that an initialized project can require on its protected branch.</summary>
 internal static class GitHubTemplates
 {
-    public const string Workflow = """
+    /// <summary>The workflow with the adapters it installs, and what the tests need on a new machine.</summary>
+    public static string WorkflowFor(IEnumerable<string> languages, IEnumerable<string> machine) =>
+        Workflow.Replace("{languages}", string.Join(",", languages.DefaultIfEmpty("none")))
+            .Replace("{machine}", string.Concat(machine.Where(command => command.Length > 0).Distinct().Select(command => $"      # What the tests need.\n      - run: {command}\n")));
+
+    private const string Workflow = """
         name: gate
         on:
           pull_request:
@@ -25,7 +30,7 @@ internal static class GitHubTemplates
               - uses: mrrasmussendk/C-lean@main
                 with:
                   languages: "{languages}"
-              # Hooks give fast feedback only. This job is the gate: exit codes 1, 2 and 3 all fail it.
+        {machine}      # Hooks give fast feedback only. This job is the gate: exit codes 1, 2 and 3 all fail it.
               - run: c-lean doctor
               - run: c-lean check --base "$CLEAN_BASE"
                 env:

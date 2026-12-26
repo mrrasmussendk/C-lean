@@ -84,8 +84,8 @@ core/bin/gate init --root /path/to/project
 
 `init` detects `.js`, `.jsx`, `.mjs` and `.cjs` files. For an existing configuration,
 add `javascript` to `languages`, include JavaScript tests in `paths.tests` and
-select the adapter in your workflow. For projects using Node's built-in test
-runner, merge the relevant settings below into `gate.yaml`.
+select the adapter in your workflow. `init` sets the test command of a new
+configuration; for an existing one, merge the relevant settings below into `gate.yaml`.
 
 ```yaml
 languages: [javascript]
@@ -130,7 +130,8 @@ your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes 
 ### Update a repository to a release after 0.8.0
 
 Run `c-lean init` in each repository. It adds two hooks to `.claude/settings.json` that run the tests and mutants of
-each commit [in the background](workflow.md#agent-hooks). `hooks.ahead: false` in `gate.yaml` turns them off.
+each commit [in the background](workflow.md#agent-hooks). `hooks.ahead: false` in `gate.yaml` turns them off. It also
+[finds your test command](workflow.md#how-init-finds-your-tests) if `tests.commands` is still `{}`.
 
 `c-lean check` asks more of the tests. Besides
 operators, it now also makes conditions false, removes calls and empties returned values on the changed

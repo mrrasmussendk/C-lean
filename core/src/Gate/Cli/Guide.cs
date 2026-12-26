@@ -93,6 +93,7 @@ internal static class Guide
         .. Progress(root, pen),
         "",
         "Also review, then commit; these files are protected from the implementer:",
+        $"  {Layout.Config}: `tests.commands`, how your tests run.",
         $"  {Layout.Architecture}: the drafted components and the dependencies allowed between them.",
         $"  {Layout.Baseline}: the existing violations, to accept or to fix. New ones block.",
         "",
