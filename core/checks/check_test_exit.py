@@ -214,6 +214,31 @@ echo '</testsuite>' >> "$GATE_JUNIT"
         self.assertNotIn("C4.deferred", self.commit_blocked_change("--keep-going"))
         self.assertTrue((self.root / ".gate/out/python/mutation.json").exists())
 
+    def commit_slow_change(self, *options):
+        """A change that only the runtime budget blocks, in a full check."""
+        self.commit_suite(EMPTY, 0)
+        record = self.root / "changes/slow.yaml"
+        record.parent.mkdir(exist_ok=True)
+        record.write_text("id: slow\nreason: feature\nactor: tester\nacceptance: [the sum is right]\n"
+                          "delta: {add: [], remove: []}\ntests: {modify: [], delete: []}\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "record")
+        self.timed_suite(60)
+        result = subprocess.run([str(GATE), "check", "--base", "HEAD~3", *options], cwd=self.root,
+                                env={**os.environ, "TMPDIR": str(self.root.parent)}, capture_output=True, text=True, timeout=30)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(["block C4.budget .gate/out"], [line for line in result.stdout.splitlines() if line.startswith("block")])
+        return result.stdout
+
+    def test_a_change_over_the_budget_runs_no_mutants(self):
+        output = self.commit_slow_change()
+        self.assertIn("because C4.budget already blocks", output)
+        self.assertFalse((self.root / ".gate/out/python/mutation.json").exists())
+
+    def test_keep_going_runs_the_mutants_of_a_change_over_the_budget(self):
+        self.assertNotIn("C4.deferred", self.commit_slow_change("--keep-going"))
+        self.assertTrue((self.root / ".gate/out/python/mutation.json").exists())
+
     def settled_suite(self):
         """Both test files kill the only mutant, and the base has them already. Answers the runs that took."""
         config = self.root / "gate.yaml"

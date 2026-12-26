@@ -95,7 +95,8 @@ internal static class C4TestAdmission
             });
     }
 
-    private static IEnumerable<Finding> OverBudget(CheckInput input)
+    /// <summary>Known once the unmodified suites have run, before any mutant.</summary>
+    public static IEnumerable<Finding> OverBudget(CheckInput input)
     {
         var before = input.Revisions.Base.Tests.GroupBy(test => test.Name).ToDictionary(group => group.Key, group => group.Sum(test => test.Seconds));
         var slower = input.Revisions.Head.Tests

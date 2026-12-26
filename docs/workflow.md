@@ -451,8 +451,8 @@ A full check runs the unmodified suite on the base and the head, the instrumente
 the tests of each reached mutant. Three things keep the last part from growing with the project:
 
 - **A change that is blocked already runs no mutants.** The native rules, the change record, the order of
-  the commits, the architecture delta and the layout need no test. When one of them blocks, the check runs
-  the unmodified suites only, reports `C4.deferred`, and exits 1. The next check without the block runs the
+  the commits, the architecture delta and the layout need no test, and the runtime budget needs only the
+  unmodified suites. When one of them blocks, the check runs the unmodified suites only, reports `C4.deferred`, and exits 1. The next check without the block runs the
   mutants. `--keep-going` runs them at once. A selected `--stage` always collects everything.
 - **A mutant stops when its outcome is settled.** With [isolated test files](#select-isolated-node-test-files)
   the gate runs the files in growing batches: first those that reached the mutant, the quickest first. A kill

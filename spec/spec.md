@@ -288,7 +288,7 @@ A test is admitted on what it adds, not on its existence.
 - **Runtime budget:** test time added by one change must not exceed `tests.runtime_budget_seconds` (default 5 seconds), based on the reported test durations.
 - **Selection:** the baseline and trace suites always run in full. Graph-based selection requires an explicitly complete call graph and resolved units/test IDs. Bundled adapters do not assert completeness. For deterministic, independent test processes, `tests.isolated_files` can opt into [file-level switch evidence](native-contract.md#test-selection-per-mutant). Insufficient evidence falls back to the full suite.
 - **Settled mutants:** a kill by a test of the base answers both questions above, and so does a kill by new tests that each have a unique kill already. With isolated files the remaining files are then not run for that mutant. The nightly run records every killer.
-- **Blocked changes:** when a rule that needs no test already blocks the change, the mutants and the traced suite are not run and `C4.deferred` says so. The change stays blocked. `--keep-going` runs them.
+- **Blocked changes:** when a rule that needs no test, or the runtime budget, already blocks the change, the mutants and the traced suite are not run and `C4.deferred` says so. The change stays blocked. `--keep-going` runs them.
 - **Pruning:** the nightly run produces the full matrix of which test kills which mutant. A test that kills nothing, or whose kills are a subset of another test's, is listed for human review, never automatic deletion.
 - Mutation testing does not catch code that special-cases the tested inputs. Property-based tests are required for components the model marks as core logic.
 

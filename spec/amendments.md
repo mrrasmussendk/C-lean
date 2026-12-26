@@ -172,3 +172,6 @@ on a CI runner. A survivor runs every selected file. On four cores that check no
   19,951 file runs at most before, 4,462 after. The nightly run keeps the importers.
 - **A file in which a mutant never changes a value is left out**, down to 3,278 file runs. A survivor such as `<=` for `<`
   on distances that are never equal needs no run at all.
+
+A change that only exceeded the runtime budget still ran 132 mutants for 34 minutes on a CI runner. The budget is known once
+both unmodified suites have run, so it now stops the check there. The mutants wait for the suite of the base.

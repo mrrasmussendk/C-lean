@@ -127,21 +127,25 @@ internal static class CheckCommand
         NativeRunner.AnalyzeHead(root, config);
         analysis.GetAwaiter().GetResult();
         var bench = new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut));
-        var blocked = examined.StopEarly && config.Tests.Commands.Count > 0 ? BlockedBy(root, examined.Change, trees, config) : [];
+        var read = () => InputReader.Read(root, examined.Change, trees, config);
+        var early = examined.StopEarly && config.Tests.Commands.Count > 0;
+        var blocked = early ? BlockedBy(root, read(), Stages.BeforeTests) : [];
+        TestBench.Measure(bench, config);
+        before.GetAwaiter().GetResult();
+        blocked = early && blocked.Count == 0 ? BlockedBy(root, read(), C4TestAdmission.OverBudget) : blocked;
         if (blocked.Count > 0)
         {
             Surroundings.PrintError($"c-lean: {string.Join(", ", blocked)} already blocks the change; its mutants are not run ({KeepGoing} runs them)");
-            TestBench.RunBlocked(bench, config);
+            TestBench.Discard(bench, config);
         }
         else
         {
-            TestBench.RunHead(bench, config, Scope(root, mergeBase, config, examined.Change) with
+            TestBench.RunMutants(bench, config, Scope(root, mergeBase, config, examined.Change) with
             {
-                Settling = language => Settled(root, config, before, language),
+                Settling = language => Settled(root, config, language),
             });
         }
 
-        before.GetAwaiter().GetResult();
         return (trees, blocked);
     }
 
@@ -151,21 +155,17 @@ internal static class CheckCommand
             Moves = config.Tests.Commands.Count > 0 && change.Lines.Any(line => line.Start == 1) ? GitChange.Moves(root, mergeBase) : [],
         };
 
-    /// <summary>The rules that stop the merge whatever the tests say. No baseline or acknowledgement excuses them.</summary>
-    private static IReadOnlyList<string> BlockedBy(string root, ChangeSet change, (string Base, string Head) trees, Config config)
+    /// <summary>The rules that stop the merge whatever the mutants say. No baseline or acknowledgement excuses them.</summary>
+    private static IReadOnlyList<string> BlockedBy(string root, CheckInput read, Func<CheckInput, IEnumerable<Finding>> rules)
     {
-        var read = InputReader.Read(root, change, trees, config);
-        var input = read with { ProjectPaths = ProjectFiles.Inventory(root, config, read.Architecture, "HEAD") };
-        return C6Hardening.Weighed(input.Protected, Settings.Enforced(config, Stages.BeforeTests(input)))
+        var input = read with { ProjectPaths = ProjectFiles.Inventory(root, read.Config, read.Architecture, "HEAD") };
+        return C6Hardening.Weighed(input.Protected, Settings.Enforced(input.Config, [.. rules(input)]))
             .Where(C6Hardening.Stops).Select(finding => finding.Rule).Distinct().ToList();
     }
 
-    /// <summary>Which tests the base already had is known only once its suite has run.</summary>
-    private static Settling Settled(string root, Config config, Task before, string language)
-    {
-        before.GetAwaiter().GetResult();
-        return Settling.From(config, Documents.Read(Path.Combine(root, Layout.BaseOut, language, "tests.xml"), Parse.InterchangeText.Tests), InputReader.Protected(root).MutationIgnore);
-    }
+    /// <summary>Which tests the base already had is known, because its suite has run.</summary>
+    private static Settling Settled(string root, Config config, string language) =>
+        Settling.From(config, Documents.Read(Path.Combine(root, Layout.BaseOut, language, "tests.xml"), Parse.InterchangeText.Tests), InputReader.Protected(root).MutationIgnore);
 
     /// <summary>Collect repository extensions only for the stages that consume them.</summary>
     private static CheckInput Input(string root, CheckInput input, string baseTree, string stage)
