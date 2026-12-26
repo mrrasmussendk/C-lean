@@ -155,7 +155,8 @@ def _switch(span: Span, plan: Plan) -> bytes:
 def _variant(mutant: Mutant, span: Span, nested: list[Patch], plan: Plan) -> bytes:
     token = Patch(Span(mutant.piece.start, mutant.piece.end), mutation.replacement_of(mutant).encode(ENCODING))
     switch = f" if {MUTANT_MODULE}.on({plan.indexes[mutant.name]}) else ".encode(ENCODING)
-    return b"(" + _spliced(span, [*nested, token], plan) + b")" + switch
+    inside = [] if token.span == span else nested
+    return b"(" + _spliced(span, [*inside, token], plan) + b")" + switch
 
 
 def _spliced(span: Span, patches: list[Patch], plan: Plan) -> bytes:

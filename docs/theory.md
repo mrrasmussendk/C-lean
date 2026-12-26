@@ -275,7 +275,15 @@ means running every test that reaches it:
 ```yaml
 tests:
   redundancy: report  # report (default), warn, block, or off
+  regression: report  # the same values; for changes recorded as a fix
 ```
+
+With `warn` or `block`, a new test is compared with the tests that were there, and then with the other new
+tests. Ten new tests that catch the same three mutants give nine findings, each naming
+the test that is kept. Fewer than three shared kills are not reported, and the rows of a
+parametrised test count as one test: a few sampled mutants cannot tell which boundary
+case matters. With `regression`, the tests of a fix also run on the code before
+it. A test that passes there too does not show the bug.
 
 With `block` a check looks for every killer and enforces the strict admission policy; `warn` needs
 acknowledgment. `report` and `off` leave it to `c-lean tests nightly` and `c-lean tests prune`. Neither

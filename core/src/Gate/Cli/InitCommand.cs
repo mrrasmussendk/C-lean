@@ -23,8 +23,11 @@ internal static class InitCommand
 
         var config = Templates.Config.Replace("{languages}", string.Join(", ", languages)).Replace("{packages}", Packages(root, languages)).Replace("{rules}", RuleCatalogue.Yaml())
             .Replace("{agentFiles}", string.Join('\n', Layout.AgentFiles.Select(path => $"  - \"{path}\"")));
+        var detection = new TestDetection(root, tree);
+        var tests = languages.ToDictionary(language => language, detection.For);
         WriteMissing(root, Layout.Config, config);
-        WriteMissing(root, ".github/workflows/gate.yml", GitHubTemplates.Workflow.Replace("{languages}", string.Join(",", languages.Where(LanguageFiles.BuiltIn.ContainsKey).DefaultIfEmpty("none"))));
+        FillTests(root, tests);
+        WriteMissing(root, ".github/workflows/gate.yml", GitHubTemplates.WorkflowFor(languages.Where(LanguageFiles.BuiltIn.ContainsKey), tests.Values.Select(found => found.Machine)));
         WriteFixedFiles(root);
         MakeStrict(root, tree);
         if (!Files.Exists(Path.Combine(root, Layout.Architecture)))
@@ -35,6 +38,12 @@ internal static class InitCommand
         WriteBaseline(root);
         Instruct(arguments);
         Surroundings.Print("c-lean: initialised.");
+        Close(root, languages);
+        return C6Hardening.Passed;
+    }
+
+    private static void Close(string root, IReadOnlyList<string> languages)
+    {
         var pen = Guide.Pen();
         var banner = Surroundings.Watched() ? Art.Banner(pen, "is set up in this repository.") : [];
         var missing = languages.Where(language => NotInstalled(root, language)).Select(Guide.Missing);
@@ -42,8 +51,24 @@ internal static class InitCommand
         {
             Surroundings.Print(line);
         }
+    }
 
-        return C6Hardening.Passed;
+    /// <summary>Sets the test commands where none is set, also in a gate.yaml from before `init` could work them out.</summary>
+    private static void FillTests(string root, IReadOnlyDictionary<string, TestSetup> tests)
+    {
+        var path = Path.Combine(root, Layout.Config);
+        var before = Files.Read(path);
+        if (!before.Contains(Templates.NoCommands))
+        {
+            return;
+        }
+
+        Files.Write(path, before.Replace(Templates.NoCommands, Templates.Entries("commands", tests.Select(test => (test.Key, test.Value.Command))))
+            .Replace(Templates.NoSetup, Templates.Entries("setup", tests.Where(test => test.Value.Command.Length > 0).Select(test => (test.Key, test.Value.Setup)))));
+        foreach (var (language, test) in tests)
+        {
+            Surroundings.Print(test.Command.Length > 0 ? $"found how the {language} tests run: {test.Command}" : $"no test command for {language}: {test.Hint}");
+        }
     }
 
     /// <summary>The files whose text does not depend on the repository: the owners, the hooks and the ignore lists.</summary>

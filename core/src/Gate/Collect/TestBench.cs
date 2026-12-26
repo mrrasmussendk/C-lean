@@ -36,11 +36,23 @@ internal static class TestBench
     {
         foreach (var language in config.Tests.Commands.Keys)
         {
-            var turn = new Turn(bench, language, config.Tests.Commands[language], new MutationScope([], Empty));
+            var turn = Plain(bench, config, language);
             Setup(turn, config);
             Files.Write(Path.Combine(bench.Out, language, "tests.xml"), Suite(turn, ""));
         }
     }
+
+    /// <summary>Installs what the tests need, for a checkout whose suite was not run this time.</summary>
+    public static void Prepare(Bench bench, Config config)
+    {
+        foreach (var language in config.Tests.Commands.Keys)
+        {
+            Setup(Plain(bench, config, language), config);
+        }
+    }
+
+    private static Turn Plain(Bench bench, Config config, string language) =>
+        new(bench, language, config.Tests.Commands[language], new MutationScope([], Empty));
 
     /// <summary>
     /// The head of a change that is blocked already: the unmodified suite only. Results of an earlier check are
@@ -57,7 +69,7 @@ internal static class TestBench
 
     private static readonly IReadOnlyList<string> Mutated = ["mutation.json", "traces.json", "instrumented.xml", "selection.json"];
 
-    private static readonly Snapshot Empty = new([], new Graph([], []), [])
+    public static readonly Snapshot Empty = new([], new Graph([], []), [])
     {
         HasMutationReport = false,
         Mutants = [],
@@ -86,7 +98,7 @@ internal static class TestBench
             }
 
             var results = sheet.Switched ? Switched(turn, plans, tests) : Rewritten(turn, plans, tests);
-            Files.Write(Path.Combine(bench.Out, language, "mutation.json"), Mutation.Report(results, tests.Select(test => test.Name).ToList()));
+            Files.Write(Path.Combine(bench.Out, language, "mutation.json"), Mutation.Report(results, tests.Select(test => test.Name).ToList(), path => GitChange.Committed(bench.Tree, path)));
             Surroundings.PrintError($"c-lean: {language}: {results.Count} mutants, {results.Count(result => result.Status == Mutation.Survived)} survived{(sheet.Switched ? ", switched in one build" : "")}");
         }
     }

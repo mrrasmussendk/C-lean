@@ -28,6 +28,9 @@ from gate_python.rules import (
     SZ06,
     TS01,
     TS02,
+    TS04,
+    TS05,
+    TS06,
 )
 
 
@@ -68,6 +71,9 @@ FUNCTION_RULES: tuple[FunctionRule, ...] = (
     FunctionRule(FR02.RULE, FR02.check),
     FunctionRule(TS01.RULE, TS01.check),
     FunctionRule(TS02.RULE, TS02.check),
+    FunctionRule(TS04.RULE, TS04.check),
+    FunctionRule(TS05.RULE, TS05.check),
+    FunctionRule(TS06.RULE, TS06.check),
 )
 TYPE_RULES: tuple[TypeRule, ...] = (TypeRule(SZ05.RULE, SZ05.check),)
 FILE_RULES: tuple[FileRule, ...] = (

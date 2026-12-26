@@ -13,6 +13,30 @@ internal static class GitChange
     public static string MergeBase(string root, string baseRef) =>
         Git(root, ["merge-base", baseRef, "HEAD"]).Trim();
 
+    public static string Commit(string root, string revision) =>
+        Git(root, ["rev-parse", "--verify", $"{revision}^{{commit}}"]).Trim();
+
+    /// <summary>Whether the files are those of the last commit, apart from what git ignores.</summary>
+    public static bool IsClean(string root) =>
+        Git(root, ["status", "--porcelain", "-z"]).Length == 0;
+
+    /// <summary>Every file of a commit with the hash of its content.</summary>
+    public static string Listing(string root, string commit) =>
+        Git(root, ["ls-tree", "-r", "-z", "--full-tree", commit]);
+
+    /// <summary>A check that was stopped may have left git's own lock in a checkout. Whoever holds the claim may remove it.</summary>
+    public static void Unlock(string home)
+    {
+        foreach (var tree in new[] { "base", "head", "ahead" }.Select(name => Surroundings.TreeDirectory(home, name)).Where(tree => Files.Exists(Path.Combine(tree, ".git"))))
+        {
+            var found = Processes.Run(new ProcessCall("git", ["rev-parse", "--git-path", "index.lock"], tree));
+            if (found.ExitCode == 0)
+            {
+                Files.Remove(Path.Combine(tree, found.Output.Trim()));
+            }
+        }
+    }
+
     public static ChangeSet Read(string root, string mergeBase)
     {
         var log = Git(root, [.. Plain, "log", "-z", "--reverse", "--no-renames", "-c", CommitFormat, "--name-only", $"{mergeBase}..HEAD"]);
@@ -42,7 +66,7 @@ internal static class GitChange
     public static string Tree(string root, string name, string revision)
     {
         var tree = Surroundings.TreeDirectory(root, name);
-        var commit = Git(root, ["rev-parse", "--verify", $"{revision}^{{commit}}"]).Trim();
+        var commit = Commit(root, revision);
         Git(root, ["worktree", "prune"]);
         if (Files.Exists(Path.Combine(tree, ".git")) && Processes.Run(new ProcessCall("git", ["rev-parse", "--git-dir"], tree)).ExitCode != 0)
         {
@@ -53,12 +77,19 @@ internal static class GitChange
         if (Files.Exists(Path.Combine(tree, ".git")))
         {
             Git(tree, ["checkout", "--quiet", "--force", "--detach", commit]);
-            Git(tree, ["clean", "--quiet", "-fd"]);
+            Restore(tree);
             return tree;
         }
 
         Git(root, ["worktree", "add", "--force", "--detach", tree, commit]);
         return tree;
+    }
+
+    /// <summary>Puts a checkout of the gate's own back to the revision it is at. Files git ignores survive.</summary>
+    public static void Restore(string tree)
+    {
+        Git(tree, ["reset", "--quiet", "--hard"]);
+        Git(tree, ["clean", "--quiet", "-fd"]);
     }
 
     /// <summary>First-parent history of the trailing window, oldest first, with the paths each commit changed.</summary>
@@ -109,6 +140,10 @@ internal static class GitChange
         var result = Processes.Run(new ProcessCall("git", ["rev-parse", "--abbrev-ref", "HEAD"], root));
         return result.ExitCode == 0 ? result.Output.Trim() : "";
     }
+
+    /// <summary>A file as the checkout's commit has it, whatever an adapter wrote over it.</summary>
+    public static string Committed(string tree, string path) =>
+        Git(tree, ["show", $"HEAD:./{path}"]);
 
     public static string UserName(string root) =>
         Git(root, ["config", "user.name"]).Trim();

@@ -5,6 +5,7 @@ import type { Project, SourceUnit } from "../model/project";
 import { JAVASCRIPT } from "../model/ruleTable";
 import { type Edit, applyEdits, helperImport, placeHelper, runtimeSource } from "./edits";
 import type { Mutant, PlacedMutant } from "./mutants";
+import { PART_REPLACEMENTS } from "./mutatedParts";
 import { productionFiles } from "./report";
 import { ancestors } from "./syntax";
 import { SWITCH_ALIAS, SWITCH_HELPER_NAME, switchHelperSource } from "./switchHelper";
@@ -33,6 +34,7 @@ const LOGICAL_HELPERS: ReadonlyMap<ts.SyntaxKind, string> = new Map([
   [ts.SyntaxKind.AmpersandAmpersandToken, "and"],
   [ts.SyntaxKind.BarBarToken, "or"],
 ]);
+const HALF_A_LEVEL = 0.5;
 const NOT_SWITCHED = "CompileError";
 
 /** Type errors a mutant causes (lost narrowing, literal types) must not stop the build: the mutant is under test. */
@@ -91,6 +93,7 @@ function editsFor(entry: PlacedMutant, index: number): Edit[] {
   const token = entry.token;
   const call = (name: string): string => `${SWITCH_ALIAS}.${name}(${index}, `;
   const depth = ancestors(token).length;
+  if (PART_REPLACEMENTS.has(entry.mutant.mutator)) return partEdits(token, entry.mutant.replacement, call("on"));
   if (ts.isBinaryExpression(token.parent)
     && token.parent.operatorToken === token) return binaryEdits(token.parent, call);
   if (ts.isPrefixUnaryExpression(token)) {
@@ -104,6 +107,16 @@ function editsFor(entry: PlacedMutant, index: number): Edit[] {
   return [
     { at: token.getStart(), remove: 0, text: call("bool"), closes: false, depth },
     { at: token.end, remove: 0, text: ")", closes: true, depth },
+  ];
+}
+
+/** Half a level out: the switch of a whole expression goes around the switch of its own operator. */
+function partEdits(node: ts.Node, replacement: string, call: string): Edit[] {
+  const depth = ancestors(node).length - HALF_A_LEVEL;
+  const test = call.replace(/, $/, ")");
+  return [
+    { at: node.getStart(), remove: 0, text: `${SWITCH_ALIAS}.one(${test} ? ${replacement} : (`, closes: false, depth },
+    { at: node.end, remove: 0, text: "))", closes: true, depth },
   ];
 }
 

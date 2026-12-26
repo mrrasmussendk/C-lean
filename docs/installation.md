@@ -84,8 +84,8 @@ core/bin/gate init --root /path/to/project
 
 `init` detects `.js`, `.jsx`, `.mjs` and `.cjs` files. For an existing configuration,
 add `javascript` to `languages`, include JavaScript tests in `paths.tests` and
-select the adapter in your workflow. For projects using Node's built-in test
-runner, merge the relevant settings below into `gate.yaml`.
+select the adapter in your workflow. `init` sets the test command of a new
+configuration; for an existing one, merge the relevant settings below into `gate.yaml`.
 
 ```yaml
 languages: [javascript]
@@ -129,7 +129,17 @@ your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes 
 
 ### Update a repository to 0.9.0
 
-No files in your repositories need to change. `c-lean check` behaves differently:
+Run `c-lean init` in each repository. It adds two hooks to `.claude/settings.json` that run the tests and mutants of
+each commit [in the background](workflow.md#agent-hooks). `hooks.ahead: false` in `gate.yaml` turns them off. It also
+[finds your test command](workflow.md#how-init-finds-your-tests) if `tests.commands` is still `{}`.
+
+`c-lean check` asks more of the tests. Besides
+operators, it now also makes conditions false, removes calls and empties returned values on the changed
+lines. Expect more mutants per change, a longer mutation run and more `C4.survivor` findings. Add a test,
+[accept a mutant no test can kill](workflow.md#project-test-commands), or ignore a kind of mutant in
+`.gate/mutation-ignore.yaml`.
+
+`c-lean check` also behaves differently:
 
 1. The test runtime budget is gone. `C4.budget` no longer appears, and
    `tests.runtime_budget_seconds` in `gate.yaml` has no effect. You can delete it.

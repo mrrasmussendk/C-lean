@@ -62,8 +62,8 @@ def main() -> int:
         assert behaviour(switched, {"GATE_MUTANT": "no such mutant"}) == baseline, "an unknown mutant id changes behaviour"
         reached = reached_file.read_text(encoding="utf-8").splitlines()
         uncalled = {mutant["id"] for mutant in live if mutant["file"] == "app/orders.py" and mutant["line"] >= 79}
-        assert len(uncalled) == 4 and len(reached) == len(set(reached)), "the uncalled function must hold 4 mutants; ids are reached once"
-        assert set(reached) == {mutant["id"] for mutant in live} - uncalled, f"reached {sorted(reached)}"
+        assert len(uncalled) == 5 and len(reached) == len(set(reached)), "the uncalled function must hold 5 mutants; ids are reached once"
+        assert set(reached) == {mutant["id"] for mutant in live} - uncalled, f"reached differs in {sorted(set(reached) ^ ({m['id'] for m in live} - uncalled))}"
         results = {mutant["id"]: behaviour(switched, {"GATE_MUTANT": mutant["id"]}) for mutant in live}
         for mutant in live:
             assert results[mutant["id"]] == mutated(original, mutant), f"{mutant['id']}: switched and byte-wise mutated behaviour differ"

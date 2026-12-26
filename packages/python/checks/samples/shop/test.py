@@ -22,6 +22,7 @@ def main() -> None:
     assert orders.names() == ["BOLT", "NAIL", "SCREW"]
     assert orders.conversation() == ["BOLT", "GOT HELLO"]
     assert orders.missing("glue") == "missing 'glue'"
+    assert orders.missing("nail") == "present"
     assert orders.unmapped("bolt") == 6
     assert orders.label("a", True) == "ÉA"
     assert orders.total.__name__ == "total" and orders.names.__doc__.startswith("Walks")

@@ -88,6 +88,8 @@ internal static class ChangeText
         new(Yaml.Text(map, "path").Length > 0 ? Yaml.Text(map, "path") : "**", Yaml.Text(map, "mutator").Length > 0 ? Yaml.Text(map, "mutator") : "*")
         {
             Context = Yaml.Text(map, "context"),
+            Code = Yaml.Text(map, "code").Trim(),
+            Replacement = Yaml.Text(map, "replacement"),
         };
 
     private static Verdict Verdict(YamlMappingNode map) =>

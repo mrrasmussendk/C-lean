@@ -1,0 +1,3 @@
+description: A fix whose new test also passes on the code before the fix.
+exit: 1
+rules: ["C4.regression"]

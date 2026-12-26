@@ -30,21 +30,27 @@ process/file adapters.
 
 ## Get started
 
-From a clone:
+Two commands, the second one in your project:
 
 ```sh
-GATE_LANGUAGES=python ./install.sh   # Choose your project language(s).
-cd /path/to/your/project
+curl -fsSL https://raw.githubusercontent.com/mrrasmussendk/C-lean/main/install.sh | sh
 c-lean init
-c-lean doctor
-c-lean help
 ```
 
-The default install uses a standalone native CLI: **Python projects need no .NET or Node**.
+`init` finds your languages and [how your tests run](docs/workflow.md#how-init-finds-your-tests), drafts the architecture,
+and adds the CI job and the agent hooks. Read through what it wrote, commit it, and start your first change:
+
+```sh
+c-lean change new add-invoices
+```
+
+`c-lean help` shows at any time what is left to set up, and the next step.
+
+The CLI is a standalone native program: **Python projects need no .NET or Node**.
 Python 3.13+ is needed for Python, Node 22+ for JavaScript and TypeScript, and .NET 10 only for C#
-or building the core from source. Git is needed for repository checks. See
-[installation options](docs/installation.md) for release availability, local archives,
-PATH setup, and language-specific GitHub Actions.
+or building the core from source. The installer adds an adapter for each of these it finds; choose
+them yourself with `GATE_LANGUAGES=python sh` in place of `sh`. See
+[installation options](docs/installation.md) for local archives, PATH setup and GitHub Actions.
 
 For [JavaScript projects](docs/installation.md#javascript), select `GATE_LANGUAGES=javascript`.
 The gate detects `.js`, `.jsx`, `.mjs` and `.cjs` files without a TypeScript configuration.
@@ -52,9 +58,6 @@ The gate detects `.js`, `.jsx`, `.mjs` and `.cjs` files without a TypeScript con
 Standalone installs tracking `latest` [update automatically](docs/installation.md#automatic-updates).
 Run `c-lean update --check` to see what’s available or `c-lean update` to upgrade now.
 Set `GATE_AUTO_UPDATE=0` to disable background checks.
-
-`init` writes a setup checklist. Review the drafted architecture and baseline, set
-`tests.commands` in `gate.yaml`, and commit the configuration before implementation.
 
 ## Check extension promises
 

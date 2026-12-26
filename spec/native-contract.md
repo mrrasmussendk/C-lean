@@ -281,7 +281,7 @@ gate-<language> mutants --root <dir> --out <dir> --config <gate.yaml> --architec
 ```
 
 Writes `<out>/mutants.json`: every mutant of production code under `--root`, or only
-those whose mutated token starts on a line listed in `--lines` (YAML:
+those whose replaced text starts on a line listed in `--lines` (YAML:
 `lines: [{path: app/a.py, start: 10, end: 14}]`, paths relative to the root). An explicit
 `lines: []` selects zero mutants. Omitting `--lines` selects the whole project.
 The command without `--switch` lists candidates without executing tests or rewriting sources.
@@ -304,8 +304,14 @@ The command without `--switch` lists candidates without executing tests or rewri
   - `LogicalOperator`: and↔or (`&&`↔`||`).
   - `BooleanLiteral`: true↔false.
   - `UnaryOperator`: a logical negation is removed (`!x`→`x`, `not x`→`x`).
+  - `ConditionalExpression`: the whole condition of an `if`, `while` or conditional expression becomes
+    false, so the branch is never taken. Constant conditions and questions about the platform or the
+    interpreter version are left alone. A condition that declares a variable is still evaluated.
+  - `CallStatement`: a call whose result nobody uses is removed.
+  - `ReturnValue`: a returned value becomes `None`, `undefined` or `default`. Values that are empty
+    already, truth values and the bodies of callbacks are left alone.
 - `context` is `logging` when the mutated token is inside the arguments of a log call
-  (as ER01 defines one), `guard` when it is inside the condition of an `if` whose body
+  (as ER01 defines one) or the removed call is one, `guard` when it is inside the condition of an `if` whose body
   only throws or raises, else empty. The core's ignore list matches on it.
 - Nothing in test code, generated code, attributes/decorators, type annotations,
   constant declarations (`const`, `static readonly`, UPPER_CASE module constants), or

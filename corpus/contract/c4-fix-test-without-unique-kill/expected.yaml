@@ -1,0 +1,3 @@
+description: A test that fails on the code before the fix makes no unique kill. It shows the bug, so it is not redundant.
+exit: 0
+rules: []

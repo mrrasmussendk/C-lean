@@ -10,7 +10,7 @@ list their subcommands. Help never executes the requested operation.
 
 | Command | Purpose |
 | --- | --- |
-| `init` | Write missing setup files, draft architecture, configure hooks |
+| `init` | Write missing setup files, [find how the tests run](workflow.md#how-init-finds-your-tests), draft architecture, configure hooks |
 | `update` | Install the latest stable [standalone release](installation.md#automatic-updates). Use `--check` to check availability without installing |
 | `doctor` | Check installed adapters and spec major versions; note missing hooks and unprotected agent files |
 | `check` | Run the complete check or a selected scope |
@@ -29,6 +29,7 @@ list their subcommands. Help never executes the requested operation.
 | `contracts test` | Run shared API examples against every registered implementation |
 | `tests nightly` | Produce the full kill matrix |
 | `tests prune` | List tests to review; does not delete tests |
+| `tests waive <mutant>` | Accept one surviving mutant that no test can detect; needs `--because` and is refused for implementers |
 | `judge mint` | Mint advisory verdicts in CI |
 | `conflict <text>` | Write a conflict record and exit 3. `--rule <ID> --file <path>` names the one finding it is about |
 | `stats` | Show check costs and recurring findings |
@@ -63,6 +64,8 @@ unexpected positional arguments fail with exit 2 before the handler runs.
 | `--offline` | `check`, `judge mint` | Read saved native evidence instead of collecting it |
 | `--stage <name>` | `check` | `all` (default), `policy`, `compatibility`, `contracts`, `effects`, `boundaries`, `structure`, `rules`, `fitness`, `delta`, `tests`, `trace`, `judge` |
 | `--file <path>` | `check` | Fast native-rule feedback for one file |
+| `--fresh` | `check` | Run the tests even when [the same code was tested before](workflow.md#results-that-are-used-again) |
+| `--ahead` | `hook` | Run the tests and mutants of the last commit [in the background](workflow.md#agent-hooks) |
 | `--keep-going` | `check` | Run the mutants even when the change is [blocked already](workflow.md#what-the-mutation-run-costs) |
 | `--json` | `check` | Print one JSON object instead of text |
 | `--agent <name>` | `plan`, `run` | `claude`, `codex` or `opencode`. Required |

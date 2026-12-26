@@ -2,6 +2,7 @@
 import * as ts from "typescript";
 import type { Project, SourceUnit } from "../model/project";
 import { isLogCall } from "./logging";
+import { PART_REPLACEMENTS, logs, partMutator } from "./mutatedParts";
 import { productionFiles } from "./report";
 import type { LineRange } from "./settings";
 import { ancestors, descendants, hasModifier, isFunctionNode } from "./syntax";
@@ -63,7 +64,8 @@ export function mutantsOf(project: Project, ranges: readonly LineRange[] | undef
   return productionFiles(project)
     .flatMap((unit) => {
       const offset = withMark.has(unit.path) ? BYTE_ORDER_MARK_BYTES : 0;
-      const swaps = descendants(unit.source).filter(isMutable).flatMap((node) => swapsAt(node, project.checker));
+      const swaps = descendants(unit.source).filter(isMutable).flatMap((node) =>
+        [...swapsAt(node, project.checker), ...partSwap(node)]);
       return swaps
         .sort((left, right) => left.start - right.start || compare(left.mutator, right.mutator))
         .map((swap) => ({ mutant: mutantOf(unit, swap, offset), unit, token: swap.node }));
@@ -91,8 +93,15 @@ function mutantOf(unit: SourceUnit, swap: Swap, offset: number): Mutant {
     end: offset + Buffer.byteLength(text.slice(0, swap.end), "utf8"),
     original: text.slice(swap.start, swap.end),
     replacement: swap.replacement,
-    context: contextOf(swap.node),
+    context: swap.mutator === "CallStatement" && logs(swap.node) ? "logging" : contextOf(swap.node),
   };
+}
+
+/** The whole expression, when it is a condition, a call that is a statement, or a returned value. */
+function partSwap(node: ts.Node): Swap[] {
+  const mutator = partMutator(node);
+  const replacement = PART_REPLACEMENTS.get(mutator);
+  return replacement ? [{ mutator, node, start: node.getStart(), end: node.end, replacement }] : [];
 }
 
 function swapsAt(node: ts.Node, checker: ts.TypeChecker): Swap[] {

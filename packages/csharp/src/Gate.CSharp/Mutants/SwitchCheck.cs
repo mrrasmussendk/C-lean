@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gate.CSharp.Model;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Gate.CSharp.Mutants;
@@ -14,6 +15,7 @@ namespace Gate.CSharp.Mutants;
 internal static class SwitchCheck
 {
     public const string Everything = "*";
+    private const string Nullability = "CS86";
 
     /// <summary>The errors and warnings of a tree, as rule, file and message (positions move when switches go
     /// in).</summary>
@@ -40,11 +42,17 @@ internal static class SwitchCheck
         }
         var around = root.FindNode(problem.Location.SourceSpan).AncestorsAndSelf().ToList();
         var member = around.OfType<MemberDeclarationSyntax>().FirstOrDefault();
-        return new[] { Switches(around).Take(1), Switches(member?.DescendantNodes() ?? []),
+        var inMember = member?.DescendantNodes().ToList() ?? [];
+        return new[] { problem.Id.StartsWith(Nullability) ? Switches(inMember.Where(ComparesNull)) : [], Switches(around).Take(1), Switches(inMember),
             Switches(root.DescendantNodes()), [Everything] }
             .Select(ids => ids.ToList()).First(ids => ids.Count > 0);
     }
 
+    /// <summary>`(... ? x != null : x == null)`: the compiler no longer learns from it that x is there.</summary>
+    private static bool ComparesNull(SyntaxNode node) =>
+        node is ConditionalExpressionSyntax { WhenFalse: BinaryExpressionSyntax test }
+            && (test.Left.IsKind(SyntaxKind.NullLiteralExpression) || test.Right.IsKind(SyntaxKind.NullLiteralExpression));
+
     private static IEnumerable<string> Switches(IEnumerable<SyntaxNode> nodes) =>
-        nodes.OfType<ConditionalExpressionSyntax>().Select(Switcher.SwitchedKey).Where(key => key != "");
+        nodes.Select(Switcher.SwitchedKey).Where(key => key != "");
 }

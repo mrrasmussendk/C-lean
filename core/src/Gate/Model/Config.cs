@@ -6,6 +6,9 @@ internal sealed record TestSettings(string MissingReport)
 {
     public string Redundancy { get; init; } = "report";
 
+    /// <summary>What a fix without a test that fails on the code before it is: report, warn, block or off.</summary>
+    public string Regression { get; init; } = "report";
+
     /// <summary>Whether a new test without a kill of its own can stop a change. Otherwise a check does not look for every killer.</summary>
     public bool AdmitsOnUniqueKill => Redundancy == Severities.Block.Name || Redundancy == Severities.Warn.Name;
 
@@ -49,6 +52,9 @@ internal sealed record Config(
     /// <summary>The author or co-author of the commit who is an implementer, or empty. An agent often commits under a developer's name.</summary>
     public string Implementer(Commit commit) =>
         commit.CoAuthors.Prepend(commit.Author).FirstOrDefault(person => Implementers.Any(person.Contains), "");
+
+    /// <summary>`paths.tests`: the globs of test code.</summary>
+    public IReadOnlyList<string> TestPaths { get; init; } = [];
 
     /// <summary>`paths.excluded`: folders and files the gate leaves alone.</summary>
     public IReadOnlyList<string> Excluded { get; init; } = [];

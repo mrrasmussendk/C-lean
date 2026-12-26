@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Gate.CSharp.Model;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -45,6 +46,14 @@ internal static class TestCode
 
     public static IEnumerable<Assertion> Assertions(SyntaxNode scope) =>
         scope.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().SelectMany(Recognise);
+
+    /// <summary>Assertions in functions of the same file that the test calls.</summary>
+    public static int HelperAssertions(FunctionUnit unit) =>
+        unit.Body.DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Select(call => Symbols.Lookup(unit.File.Model, call)).OfType<IMethodSymbol>()
+            .SelectMany(helper => helper.DeclaringSyntaxReferences)
+            .Where(reference => reference.SyntaxTree == unit.File.Tree)
+            .Sum(reference => Assertions(reference.GetSyntax()).Count());
 
     private static IEnumerable<string> Attributes(SyntaxNode function) =>
         function is MethodDeclarationSyntax method

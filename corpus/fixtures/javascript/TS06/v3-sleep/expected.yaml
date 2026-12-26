@@ -1,0 +1,2 @@
+findings:
+  - {rule: TS06, file: order.test.js, line: 4}

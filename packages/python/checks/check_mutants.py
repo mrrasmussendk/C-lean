@@ -14,7 +14,38 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 COMMAND = HERE.parent / "bin" / "gate-python"
 SAMPLE = HERE / "samples" / "shop"
-MUTATORS = {"ArithmeticOperator", "EqualityOperator", "LogicalOperator", "BooleanLiteral", "UnaryOperator"}
+MUTATORS = {"ArithmeticOperator", "EqualityOperator", "LogicalOperator", "BooleanLiteral", "UnaryOperator", "ConditionalExpression", "CallStatement", "ReturnValue"}
+PARTS = """import os
+import sys
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import json
+
+
+def walk(found: list[str], log: object) -> object:
+    while True:
+        if sys.version_info >= (3, 9) or sys.platform == "x" or os.name == "nt":
+            found.append("a")
+        elif found: log.warning("b")
+        if not found: raise ValueError
+        return (yield), [
+            1]
+    return None
+
+
+async def later(wait: object) -> bool:
+    await wait()
+    return True
+"""
+WHOLE = [
+    ("CallStatement", 'found.append("a")', "None", ""),
+    ("ConditionalExpression", "found", "False", ""),
+    ("CallStatement", 'log.warning("b")', "None", "logging"),
+    ("ConditionalExpression", "not found", "False", "guard"),
+    ("ReturnValue", "(yield), [\n            1]", "None", ""),
+    ("CallStatement", "await wait()", "None", ""),
+]
 BOM = b"\xef\xbb\xbf"
 EXTRA = "# Ünïcode first\r\ndef pick(a: int, b: int) -> bool:\r\n    naïve = 'é' * a\r\n    return a - b >= 0 or not naïve\r\n"
 
@@ -50,6 +81,7 @@ def main() -> int:
         root = Path(scratch) / "shop"
         shutil.copytree(SAMPLE, root)
         (root / "app" / "extra.py").write_bytes(BOM + EXTRA.encode("utf-8"))
+        (root / "app" / "parts.py").write_text(PARTS, encoding="utf-8")
         before = {path: path.read_bytes() for path in root.rglob("*.py")}
         mutants = run_mutants(root, Path(scratch) / "out", [])
         for mutant in mutants:
@@ -67,7 +99,10 @@ def main() -> int:
         assert not [text for text in touched if text.strip().startswith(skipped[:4])], "a constant or enum value was mutated"
         assert not [m for m in mutants if m["original"] == "+" and '"é" + name' in lines[m["file"]][m["line"] - 1]], "string concatenation was mutated"
         extra = [mutant for mutant in mutants if mutant["file"] == "app/extra.py"]
-        assert sorted(mutant["original"] for mutant in extra) == ["*", "-", ">=", "not", "or"], "BOM, CRLF and non-ASCII file is wrong"
+        assert sorted(mutant["original"] for mutant in extra) == ["*", "-", ">=", "a - b >= 0 or not naïve", "not", "or"], "BOM, CRLF and non-ASCII file is wrong"
+        whole = [m for m in mutants if m["file"] == "app/parts.py" and m["mutator"] in {row[0] for row in WHOLE}]
+        listed = [(m["mutator"], m["original"], m["replacement"], m["context"]) for m in whole]
+        assert listed == WHOLE, f"conditions, calls and return values are {listed}"
         (root / "lines.yaml").write_text("lines:\n  - {path: app/orders.py, start: 26, end: 30}\n", encoding="utf-8")
         some = run_mutants(root, Path(scratch) / "out", ["--lines", str(root / "lines.yaml")])
         assert some and all(m["file"] == "app/orders.py" and 26 <= m["line"] <= 30 for m in some), "--lines does not filter"

@@ -7,6 +7,10 @@ internal static class C4TestAdmission
 {
     private const string Survived = "Survived";
     private const string Uncovered = "NoCoverage";
+    private const int ReplacementLength = 60;
+
+    /// <summary>Two different tests often share one or two sampled kills. Fewer than this many say nothing about them.</summary>
+    private const int SharedKills = 3;
 
     public static IReadOnlyList<Finding> Check(CheckInput input)
     {
@@ -22,21 +26,14 @@ internal static class C4TestAdmission
         }
 
         var mutants = ChangedMutants(input);
-        return [.. Failing(head), .. Survivors(input, mutants), .. Redundant(input, mutants), .. PropertyTests.Missing(input)];
+        return [.. Failing(head), .. Survivors(input, mutants), .. Redundant(input, mutants), .. RegressionTests.Missing(input), .. PropertyTests.Missing(input)];
     }
 
     /// <summary>Tests that kill nothing, or whose kills another test also makes (nightly pruning).</summary>
     public static IReadOnlyList<string> PruneCandidates(IReadOnlyList<Mutant> matrix, IReadOnlyList<string> tests)
     {
-        var kills = tests.ToDictionary(test => test, test => matrix.Where(mutant => mutant.KilledBy.Contains(test)).Select(Key).ToHashSet());
-        return tests.Where(test => kills[test].Count == 0 || tests.Any(other => Covers(kills, other, test))).ToList();
-    }
-
-    private static bool Covers(IReadOnlyDictionary<string, HashSet<string>> kills, string other, string test)
-    {
-        var larger = kills[other].Count > kills[test].Count;
-        var tieBreak = kills[other].Count == kills[test].Count && string.CompareOrdinal(other, test) < 0;
-        return other != test && kills[test].IsSubsetOf(kills[other]) && (larger || tieBreak);
+        var kills = new KillMatrix(matrix, tests);
+        return tests.Where(test => kills.KillsNothing(test) || kills.CoveredBy(test).Length > 0).ToList();
     }
 
     private static IEnumerable<Finding> Failing(Snapshot head) =>
@@ -69,11 +66,22 @@ internal static class C4TestAdmission
     private static IEnumerable<Finding> Survivors(CheckInput input, IReadOnlyList<Mutant> mutants)
     {
         var waivers = input.Protected.Waivers;
+        var nearby = new NearbyTests(input.Revisions.Head);
         var survivors = mutants
             .Where(mutant => mutant.Status == Survived && !Matches(waivers, mutant))
-            .Select(mutant => Blocking.At("C4.survivor", new Location(mutant.File, mutant.Line), $"mutant {mutant.Mutator} on changed line {mutant.Line} of {mutant.File} is covered by tests and none of them fails for it. Add a test that fails for it, or have a human add it to .gate/mutation-waivers.yaml."));
+            .Select(mutant => Blocking.At("C4.survivor", new Location(mutant.File, mutant.Line), $"mutant {Described(mutant)} on changed line {mutant.Line} of {mutant.File} is covered by tests and none of them fails for it. {nearby.Advice(mutant)}. If the code behaves the same with it for every input, leave the code as it is and tell a human why; they can run `c-lean tests waive '{mutant.Id}' --because \"<why>\"`."));
         var uncovered = mutants.Where(mutant => mutant.Status == Uncovered).Select(Unreached);
         return survivors.Concat(uncovered);
+    }
+
+    private static string Described(Mutant mutant) =>
+        mutant.Replacement.Length > 0 ? $"{mutant.Mutator} (the code becomes `{OneLine(mutant.Replacement)}`)" : mutant.Mutator;
+
+    /// <summary>A replacement can be a whole block, and a message is one line.</summary>
+    private static string OneLine(string code)
+    {
+        var line = string.Join(' ', code.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length > ReplacementLength ? line[..ReplacementLength] + "…" : line;
     }
 
     private static Finding Unreached(Mutant mutant) =>
@@ -82,16 +90,29 @@ internal static class C4TestAdmission
             Fingerprint = $"C4.uncovered|{Key(mutant)}",
         };
 
+    /// <summary>New tests are held against the tests of the base first, and then against each other.</summary>
     private static IEnumerable<Finding> Redundant(CheckInput input, IReadOnlyList<Mutant> mutants)
     {
+        if (!input.Config.Tests.AdmitsOnUniqueKill)
+        {
+            return [];
+        }
+
         var existing = input.Revisions.Base.Tests.Select(test => test.Name).ToHashSet();
-        var added = input.Revisions.Head.Tests.Select(test => test.Name).Where(name => !existing.Contains(name)).Distinct();
-        return added.Where(_ => input.Config.Tests.AdmitsOnUniqueKill)
-            .Where(test => !mutants.Any(mutant => mutant.KilledBy.Contains(test) && !mutant.KilledBy.Any(existing.Contains)))
-            .Select(test => new Finding("C4.redundant", Severities.Named(input.Config.Tests.Redundancy), new Location(test, 0), $"new test {test} adds no unique kill among {mutants.Count} changed-line mutants. This sampled evidence does not establish redundancy; review its specification, regression and property coverage before removing it.")
-            {
-                Fingerprint = $"C4.redundant|{test}",
-            });
+        var added = input.Revisions.Head.Tests.Select(test => test.Name).Where(name => !existing.Contains(name)).ToHashSet();
+        var functions = added.Select(TestCases.Function).Distinct().ToList();
+        var unique = mutants.Where(mutant => !mutant.KilledBy.Any(existing.Contains)).Select(mutant => TestCases.ByFunction(mutant, added)).ToList();
+        var kills = new KillMatrix(unique, functions);
+        var proving = RegressionTests.Proving(input);
+        return from test in functions
+               where !proving.Contains(test)
+               let other = kills.Kills(test) < SharedKills ? "" : kills.CoveredBy(test)
+               where kills.KillsNothing(test) || other.Length > 0
+               let evidence = other.Length > 0 ? $"makes no kill that new test {other} does not also make" : "adds no unique kill"
+               select new Finding("C4.redundant", Severities.Named(input.Config.Tests.Redundancy), new Location(test, 0), $"new test {test} {evidence} among {mutants.Count} changed-line mutants. This sampled evidence does not establish redundancy; review its specification, regression and property coverage before removing it.")
+               {
+                   Fingerprint = $"C4.redundant|{test}",
+               };
     }
 
     /// <summary>Whether the ignore list keeps the mutant out of every decision.</summary>
@@ -101,6 +122,8 @@ internal static class C4TestAdmission
     private static bool Matches(IReadOnlyList<MutantPattern> patterns, Mutant mutant) =>
         patterns.Any(pattern => Glob.Matches(pattern.Path, mutant.File)
             && (pattern.Mutator == "*" || pattern.Mutator == mutant.Mutator)
+            && (pattern.Code.Length == 0 || pattern.Code == mutant.Code)
+            && (pattern.Replacement.Length == 0 || pattern.Replacement == mutant.Replacement)
             && (pattern.Context.Length == 0 || pattern.Context == mutant.Context));
 
     private static string Key(Mutant mutant) => $"{mutant.File}:{mutant.Line}:{mutant.Mutator}";

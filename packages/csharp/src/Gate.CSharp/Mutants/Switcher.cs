@@ -98,14 +98,26 @@ internal static class Switcher
     {
         var helper = HelperClass(file.Assembly);
         var edits = placed.OrderByDescending(place => Holder(place.Site).Span.Length)
+            .ThenBy(place => place.Site.Whole is null)
             .ThenBy(place => place.Site.Token.SpanStart)
             .SelectMany(place => Edits(place, helper));
         return TextEdits.Apply(file.Tree.GetText().ToString(), edits);
     }
 
-    /// <summary>The key of the mutant a conditional expression switches, or empty when it is not a switch.</summary>
-    public static string SwitchedKey(ConditionalExpressionSyntax choice) =>
-        choice.Condition is BinaryExpressionSyntax { Right: LiteralExpressionSyntax index,
+    /// <summary>The key of the mutant that a conditional expression or an if statement switches, or empty when it is
+    /// not a switch.</summary>
+    public static string SwitchedKey(SyntaxNode node) => node switch
+    {
+        ConditionalExpressionSyntax choice => Key(choice.Condition),
+        BinaryExpressionSyntax { Right: BinaryExpressionSyntax test } both when both.IsKind(SyntaxKind.LogicalAndExpression) =>
+            Key(test),
+        IfStatementSyntax { Condition: PrefixUnaryExpressionSyntax { Operand: ParenthesizedExpressionSyntax test } } =>
+            Key(test.Expression),
+        _ => "",
+    };
+
+    private static string Key(ExpressionSyntax test) =>
+        test is BinaryExpressionSyntax { Right: LiteralExpressionSyntax index,
             Left: ParenthesizedExpressionSyntax { Expression: ConditionalExpressionSyntax probe } }
         && probe.WhenFalse is MemberAccessExpressionSyntax { Expression: AliasQualifiedNameSyntax helper }
         && helper.Name.Identifier.ValueText.StartsWith(HelperPrefix)
@@ -121,8 +133,7 @@ internal static class Switcher
     {
         var holder = Holder(site);
         var model = site.File.Model;
-        var declares = holder.DescendantNodes()
-            .Any(node => node is SingleVariableDesignationSyntax or DeclarationExpressionSyntax);
+        var declares = !DropsAnswer(site) && PartFinder.Declares(holder);
         var isLoopCondition = holder is LiteralExpressionSyntax
             && holder.Parent is WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax;
         return !declares && !isLoopCondition && !holder.Ancestors().Any(node => IsBarrier(node, model));
@@ -143,16 +154,34 @@ internal static class Switcher
         HelperPrefix
             + string.Concat(assembly.Select(character => char.IsAsciiLetterOrDigit(character) ? character : '_'));
 
-    private static SyntaxNode Holder(Site site) => site.Token.Parent ?? site.File.Tree.GetRoot();
+    private static bool DropsAnswer(Site site) => site.Mutant.Replacement.EndsWith(PartFinder.Dropped);
+
+    private static SyntaxNode Holder(Site site) => site.Whole ?? site.Token.Parent ?? site.File.Tree.GetRoot();
 
     private static IEnumerable<Edit> Edits(Placed place, string helper)
     {
         var holder = Holder(place.Site);
-        var text = holder.ToString();
-        var at = place.Site.Token.SpanStart - holder.SpanStart;
-        var mutated = text[..at] + place.Site.Mutant.Replacement + text[(at + place.Site.Token.Span.Length)..];
         var active = $"(global::{helper}.Tracking ? global::{helper}.Reached({place.Index}) : global::{helper}.Active)";
+        if (holder is StatementSyntax)
+        {
+            return [TextEdits.Insert(holder.SpanStart, $"{{ if (!({active} == {place.Index})) {{ "),
+                TextEdits.Insert(holder.Span.End, " } }")];
+        }
+        if (DropsAnswer(place.Site))
+        {
+            return [TextEdits.Insert(holder.SpanStart, "(("),
+                TextEdits.Insert(holder.Span.End, $") && {active} != {place.Index})")];
+        }
+        var mutated = place.Site.Whole is null ? Mutated(place.Site, holder) : place.Site.Mutant.Replacement;
         return [TextEdits.Insert(holder.SpanStart, $"({active} == {place.Index} ? {mutated} : "),
             TextEdits.Insert(holder.Span.End, ")")];
+    }
+
+    /// <summary>The expression with its one token replaced.</summary>
+    private static string Mutated(Site site, SyntaxNode holder)
+    {
+        var text = holder.ToString();
+        var at = site.Token.SpanStart - holder.SpanStart;
+        return text[..at] + site.Mutant.Replacement + text[(at + site.Token.Span.Length)..];
     }
 }

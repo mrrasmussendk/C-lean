@@ -10,6 +10,7 @@ internal static class HookSettings
 {
     private const string Hooks = "hooks";
     private const string Command = "c-lean hook";
+    private const string Ahead = "--ahead";
 
     /// <summary>
     /// The settings with the hooks they lack appended, unchanged when they lack none, and empty when they cannot be
@@ -40,15 +41,20 @@ internal static class HookSettings
     {
         var present = root[Hooks]?.AsObject() ?? [];
         return Events(wanted[Hooks]?.AsObject() ?? [])
-            .Where(entry => !(present[entry.Key]?.AsArray() ?? []).Any(Runs)).ToList();
+            .Select(entry => KeyValuePair.Create(entry.Key, Lacking(present[entry.Key]?.AsArray() ?? [], entry.Value)))
+            .Where(entry => entry.Value.Count > 0).ToList();
     }
 
     private static IEnumerable<KeyValuePair<string, JsonArray>> Events(JsonObject hooks) =>
         hooks.Select(entry => KeyValuePair.Create(entry.Key, entry.Value?.AsArray() ?? []));
 
-    /// <summary>Whether a group of hooks runs the gate, by whatever path the command is written.</summary>
-    private static bool Runs(JsonNode? group) =>
-        (group?[Hooks]?.AsArray() ?? []).Any(hook => hook?["command"]?.GetValue<string>().Contains(Command) ?? false);
+    private static JsonArray Lacking(JsonArray present, JsonArray wanted) =>
+        new([.. wanted.Where(group => !present.Any(own => Runs(own, Runs(group, true)))).Select(group => group?.DeepClone())]);
+
+    /// <summary>Whether a group of hooks runs the gate, by whatever path the command is written: ahead of the check, or at once.</summary>
+    private static bool Runs(JsonNode? group, bool ahead) =>
+        (group?[Hooks]?.AsArray() ?? []).Any(hook => hook?["command"]?.GetValue<string>() is { } command
+            && command.Contains(Command) && command.Contains(Ahead) == ahead);
 
     private static JsonObject With(JsonObject root, IReadOnlyList<KeyValuePair<string, JsonArray>> missing)
     {

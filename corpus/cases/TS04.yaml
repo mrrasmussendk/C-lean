@@ -1,0 +1,35 @@
+suite: TS04
+note: An assertion is vacuous when it compares constants, compares a value with itself without calling anything, or only
+  shows that a value is present. A direct search or lookup by key is not vacuous, because being found is its result.
+  The rule fires when every assertion of the test is vacuous. A presence check next to a real one is fine.
+cases:
+- id: v1-constant
+  kind: violating
+  description: The only assertion is that true is true. One finding on the test.
+- id: v2-same-value
+  kind: violating
+  description: A variable is compared with itself. One finding.
+- id: v3-only-present
+  kind: violating
+  description: The result is only checked to be present. One finding.
+- id: v4-two-vacuous
+  kind: violating
+  description: Two assertions, a constant one and a presence check. One finding.
+- id: c1-exact-value
+  kind: conforming
+  description: The result is compared with the expected value.
+- id: c2-present-then-exact
+  kind: conforming
+  description: A presence check followed by an exact check.
+- id: c3-condition
+  kind: conforming
+  description: A condition on the result.
+- id: e1-repeatable-call
+  kind: edge
+  description: 'The function is called twice and the results are compared. That checks that it is repeatable: no finding.'
+- id: e2-expects-absent
+  kind: edge
+  description: The assertion is that a value is absent, which few results satisfy. No finding.
+- id: e3-lookup
+  kind: edge
+  description: 'The result of a search is checked to be present. Whether something is found is the result: no finding.'

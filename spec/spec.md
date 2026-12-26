@@ -173,6 +173,9 @@ These are the brakes on the size rules. FR03 is measured per change, because abs
 | TS01 | A test must contain at least one assertion | on | block | taste |
 | TS02 | A test must not assert only on values it configured a test double to return | on | block | design |
 | TS03 | DU01 applied to test code | 4 statements | block | design |
+| TS04 | A test must not assert only on constants, on a value compared with itself, or on a value merely being present | on | report | evidence: most agent-written test patches had weak or no explicit checks |
+| TS05 | A test must not assert only on the calls its test doubles received | on | report | evidence: agents add mocks to tests more often than people do |
+| TS06 | A test must not depend on the real clock, unseeded randomness, a remote host or a file it writes at a fixed path | on | report | design |
 
 ### Hardening
 
@@ -282,11 +285,14 @@ Integration tests run with tracing, and every span carries its component name.
 
 A test is admitted on what it adds, not on its existence.
 
-- **Marginal kill:** a new test with no unique changed-line mutant kill is a candidate for review. `tests.redundancy` defaults to `report`, which leaves this to the nightly run; `block` makes every check enforce it and `warn` requires acknowledgment. The sample does not prove redundancy.
-- **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold.
+- **Marginal kill:** a new test with no unique changed-line mutant kill is a candidate for review. It is held against the tests of the base, and then against the other new tests: when another new test makes all of its kills, and those are at least 3, the finding names that test. Of tests with equal kills one is kept. The rows of a parametrised test are judged together as one test. `tests.redundancy` defaults to `report`, which leaves this to the nightly run; `block` makes every check enforce it and `warn` requires acknowledgment. The sample does not prove redundancy.
+- **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold. A mutant that behaves like the code for every input is waived with `c-lean tests waive`. A waiver holds for one replacement on one source line: it follows the line when it moves and ends when the line changes. An entry without `code` covers the whole path.
+- **Survivor messages:** the finding shows what the code becomes and names tests that reach the line, so that an existing test can be strengthened instead of a new one added.
+- **Regression proof:** when the change record's reason is `fix`, the head's test files also run on the production code of the base. At least one test that passes on the head must fail there. Such a test is never reported as redundant. Without one, `C4.regression` is reported; `tests.regression` can raise it to `warn` or `block`, or switch it `off`. Tests that cannot load on the old code are no evidence, and the message says so.
 - **Ignore list:** mutants in logging, tracing and argument guards are excluded. The list is a protected path.
 - **Selection:** the baseline and trace suites always run in full. Graph-based selection requires an explicitly complete call graph and resolved units/test IDs. Bundled adapters do not assert completeness. For deterministic, independent test processes, `tests.isolated_files` can opt into [file-level switch evidence](native-contract.md#test-selection-per-mutant). Insufficient evidence falls back to the full suite.
 - **Settled mutants:** by default any kill settles a mutant. Where `tests.redundancy` is `warn` or `block`, a kill by a test of the base does, and so does a kill by new tests that each have a unique kill already. Test files of the change run first. With isolated files the remaining files are then not run for that mutant. The nightly run records every killer.
+- **Stored results:** results of the tests and mutants are used again only for the same committed files, base, configuration, gate build and day, and only when every test passed. Findings are always judged again. `--fresh` ignores stored results.
 - **Blocked changes:** when a rule that needs no test already blocks the change, the mutants and the traced suite are not run and `C4.deferred` says so. The change stays blocked. `--keep-going` runs them.
 - **Pruning:** the nightly run produces the full matrix of which test kills which mutant. A test that kills nothing, or whose kills are a subset of another test's, is listed for human review, never automatic deletion.
 - Mutation testing does not catch code that special-cases the tested inputs. Property-based tests are required for components the model marks as core logic.
@@ -317,7 +323,7 @@ The judge is advisory in this version. The contract exists so its verdicts are r
 - **Protected paths:** `gate.yaml`, `architecture.yaml`, existing `changes/<id>.yaml` files (the implementer may create the current record), baselines, ignore lists, the lockfile, the conformance corpus, CI definitions, linter severity settings, and the agents' own instruction and hook files. The core compares the change's paths against the list and blocks on a match from the implementer identity: the author of a commit or anyone in its `Co-authored-by` trailers.
 - **Suppressions:** the only accepted form is HD01. Compiler-level and linter-level disable switches are violations.
 - **Conflict:** `c-lean conflict` files a record that the checks and the task cannot both be satisfied, and stops the change for a human. With `--rule` and `--file` it names one finding, and the hooks excuse that finding only. In ImpossibleBench an explicit exit of this kind cut one model's cheating from 54% to 9%.
-- **Hooks:** agent hooks refuse an edit of a protected path, check each edit and, in Claude Code, all changed files when the agent finishes. The finish check holds the agent up a bounded number of times. They give fast feedback only. CI is the gate, because hooks can fail open.
+- **Hooks:** agent hooks refuse an edit of a protected path, check each edit and, in Claude Code, all changed files when the agent finishes. The finish check holds the agent up a bounded number of times. In Claude Code the tests and mutants of each commit also run in the background, on a copy of the commit. They give fast feedback only. CI is the gate, because hooks can fail open.
 - **Single-responsibility report:** from the change records, the core counts distinct reasons and actors per component over a trailing window. It is a report only; nothing validates it against defects yet.
 
 ## Interchange formats
@@ -365,6 +371,7 @@ The CLI is `c-lean`; `install.sh` installs the core and available native package
 | `c-lean policy check` | Checks policy declarations without running repository commands |
 | `c-lean contracts test` | Runs shared API examples against every implementation |
 | `c-lean tests prune` | Prints tests to review from the latest nightly kill matrix |
+| `c-lean tests waive <mutant>` | Accepts one surviving mutant that no test can detect. Refused for the implementer identity |
 | `c-lean judge mint` | Mints verdicts for unjudged hashes. CI only |
 | `c-lean conflict "<text>" [--rule <ID> --file <path>]` | Files a conflict record and exits with code 3 |
 | `c-lean explain <rule ID>` | Prints the rule's definition, default and fix guidance |

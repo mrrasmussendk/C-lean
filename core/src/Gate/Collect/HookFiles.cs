@@ -43,6 +43,11 @@ internal static class HookFiles
     public static void Remember(string root, HookEvent hook, FinishState state) =>
         Files.Write(FinishPath(root, hook), Finishing.Text(state));
 
+    /// <summary>The commit whose tests were last run ahead.</summary>
+    public static string CheckedAhead(string root) => Files.Read(Path.Combine(root, Layout.Ahead));
+
+    public static void RememberAhead(string root, string commit) => Files.Write(Path.Combine(root, Layout.Ahead), commit);
+
     /// <summary>The hints this agent has not been given yet; they count as given from now on.</summary>
     public static IReadOnlyList<Hint> Untold(string root, HookEvent hook, IReadOnlyList<Hint> hints)
     {

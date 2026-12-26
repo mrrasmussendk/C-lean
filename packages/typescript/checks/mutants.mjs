@@ -38,7 +38,9 @@ for (const mutant of mutants) {
 const ids = mutants.map((mutant) => mutant.id);
 const sorted = [...mutants].sort((a, b) => a.file.localeCompare(b.file) || a.start - b.start || a.mutator.localeCompare(b.mutator));
 const lineOf = (needle) => readFileSync(join(sample, "src/pricing.ts"), "utf8").split("\n").findIndex((line) => line.includes(needle)) + 1;
-const onLine = (needle) => mutants.filter((mutant) => mutant.line === lineOf(needle));
+const PARTS = ["ConditionalExpression", "CallStatement", "ReturnValue"];
+const isPart = (mutant) => PARTS.includes(mutant.mutator);
+const onLine = (needle) => mutants.filter((mutant) => mutant.line === lineOf(needle) && !isPart(mutant));
 expect(new Set(ids).size === ids.length, "mutant ids are not unique");
 expect(JSON.stringify(sorted.map((m) => m.id)) === JSON.stringify(ids), "mutants are not sorted by file, start, mutator");
 expect(mutants.every((mutant) => mutant.file === "src/pricing.ts"), "a mutant is in test code");
@@ -50,14 +52,27 @@ expect(onLine("logger.warn").length === 2 && onLine("logger.warn").every((mutant
 expect(onLine("if (!ENABLED").length === 3 && onLine("if (!ENABLED").every((mutant) => mutant.context === "guard"), "mutants in the throwing guard are not marked guard");
 expect(onLine("amount * quantity").map((m) => m.replacement).join("") === "/+*", "arithmetic operators are not swapped as specified");
 expect(onLine("typeof!flags").some((mutant) => mutant.mutator === "UnaryOperator" && mutant.replacement === " "), "negation after a word is not replaced by a space");
+const parts = mutants.filter(isPart).map((m) => [m.mutator, m.original, m.replacement, m.context].join(" | "));
+const expectedParts = [
+  'ReturnValue | greeting + "×" + count | undefined | ',
+  "ConditionalExpression | !ENABLED || quantity <= 0 | false | guard",
+  "ConditionalExpression | amount < 0 && discount >= 0 | false | ",
+  'CallStatement | logger.warn("négatif", amount + quantity, amount === discount) | undefined | logging',
+  "ReturnValue | café + 1 | undefined | ",
+  "ReturnValue | flags.length > 1 && amount != quantity && !inverted ? café : spaced | undefined | ",
+  "ConditionalExpression | flags.length > 1 && amount != quantity && !inverted | false | ",
+  "ReturnValue | value !== Counter.START ? value + this.step : value * this.step | undefined | ",
+  "ConditionalExpression | value !== Counter.START | false | ",
+];
+expect(JSON.stringify([...parts].sort()) === JSON.stringify([...expectedParts].sort()), `conditions, calls and return values are\n${parts.join("\n")}`);
 const mutators = new Set(mutants.map((mutant) => mutant.mutator));
-for (const mutator of ["ArithmeticOperator", "EqualityOperator", "LogicalOperator", "BooleanLiteral", "UnaryOperator"]) expect(mutators.has(mutator), `no ${mutator} mutant`);
+for (const mutator of ["ArithmeticOperator", "EqualityOperator", "LogicalOperator", "BooleanLiteral", "UnaryOperator", ...PARTS]) expect(mutators.has(mutator), `no ${mutator} mutant`);
 
 const linesFile = join(out, "lines.yaml");
 const { writeFileSync } = await import("node:fs");
 writeFileSync(linesFile, `lines:\n  - {path: src/pricing.ts, start: ${lineOf("next(value")}, end: ${lineOf("return value !==")}}\n`);
 const selected = run(["--lines", linesFile]);
-expect(selected.length === 3 && selected.every((mutant) => mutant.line === lineOf("return value !==")), `--lines selected ${selected.length} mutants, expected the 3 on the listed line`);
+expect(selected.length === 5 && selected.every((mutant) => mutant.line === lineOf("return value !==")), `--lines selected ${selected.length} mutants, expected the 5 on the listed line`);
 
 for (const failure of failures) console.log(`FAIL ${failure}`);
 console.log(`mutants check: ${mutants.length} mutants applied byte-wise, switched false without --switch, ${failures.length} failures`);

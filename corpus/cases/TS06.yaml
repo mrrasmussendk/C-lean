@@ -1,0 +1,39 @@
+suite: TS06
+note: 'Seen: clock reads and sleeps, unseeded random numbers, a request to a literal remote address, and a write to a
+  literal path. Not seen: an address or path held in a variable. A file that installs a fake clock or a fake network
+  is trusted with that group. Generated unique names, such as UUIDs, are not reported.'
+cases:
+- id: v1-clock
+  kind: violating
+  description: The test reads the current time. One finding.
+- id: v2-random
+  kind: violating
+  description: The input is an unseeded random number. One finding.
+- id: v3-sleep
+  kind: violating
+  description: The test sleeps before it checks. One finding.
+- id: v4-fixed-path
+  kind: violating
+  description: The test writes a file at a fixed path. One finding.
+- id: c1-fixed-time
+  kind: conforming
+  description: The time is a fixed value.
+- id: c2-plain
+  kind: conforming
+  description: No time, chance, host or file.
+- id: c3-given-path
+  kind: conforming
+  description: The file is written in a directory the test is given.
+- id: e1-controlled
+  kind: edge
+  description: 'The source of chance or time is under control: a seeded generator, or a fake clock where the language
+    has no seed. No finding.'
+- id: e2-address-as-data
+  kind: edge
+  description: 'A remote address is only text for the code under test. Nothing is requested: no finding.'
+- id: e3-parsed-address
+  kind: edge
+  description: A remote address is parsed and nothing is requested. No finding.
+- id: e4-generator-named
+  kind: edge
+  description: A random function is named as a value and never called. No finding.

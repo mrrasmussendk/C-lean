@@ -23,6 +23,9 @@ import { SZ05 } from "./SZ05";
 import { SZ06 } from "./SZ06";
 import { TS01 } from "./TS01";
 import { TS02 } from "./TS02";
+import { TS04 } from "./TS04";
+import { TS05 } from "./TS05";
+import { TS06 } from "./TS06";
 
 export type Rule = (project: Project) => Finding[];
 
@@ -35,5 +38,5 @@ export const RULES: readonly Rule[] = [
   DC01, DC02, DC03,
   FR02,
   NM01,
-  TS01, TS02,
+  TS01, TS02, TS04, TS05, TS06,
 ];

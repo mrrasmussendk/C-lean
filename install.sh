@@ -217,5 +217,5 @@ pending=
 mv -f "$stage/current" "$install_home/current"
 if [ "$mode" != install ]; then say "updated to $reported."; exit 0; fi
 say "installed standalone c-lean and adapters:$languages in $install_bin"
-case ":$PATH:" in *":$install_bin:"*) ;; *) say "add $install_bin to your PATH." ;; esac
+case ":$PATH:" in *":$install_bin:"*) ;; *) say "add it to your PATH, here and in your shell profile: export PATH=\"$install_bin:\$PATH\"" ;; esac
 say "next, in your project: c-lean init"

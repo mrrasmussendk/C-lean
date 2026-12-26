@@ -50,7 +50,7 @@ function compare(index: number, left: any, right: any, other: (left: any, right:
 const open = (index: number): boolean => files !== "" && active < 0 && differed[index] === 0;
 
 /** True when the mutant with this index is the active one. The first evaluation of each switch is recorded. */
-function on(index: number): boolean {
+export function on(index: number): boolean {
   if (seen[index] === 0) mark(index);
   return index === active;
 }

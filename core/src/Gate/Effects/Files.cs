@@ -13,7 +13,57 @@ internal static class Files
 
     public static void WriteBytes(string path, byte[] bytes) => File.WriteAllBytes(path, bytes);
 
-    public static void Remove(string path) => File.Delete(path);
+    public static void Copy(string from, string to)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(to)) ?? ".");
+        File.Copy(from, to, true);
+    }
+
+    /// <summary>Removes a file if it is there.</summary>
+    public static void Remove(string path)
+    {
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>An exclusive lock on a file, unless another process has it. It ends with this process at the latest.</summary>
+    public static bool TryLock(string path, out IDisposable held)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+        try
+        {
+            held = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            return true;
+        }
+        catch (IOException)
+        {
+            held = Stream.Null;
+            return false;
+        }
+    }
+
+    /// <summary>The directories in a directory, the one written last first.</summary>
+    public static IReadOnlyList<string> Directories(string path) =>
+        Directory.Exists(path) ? Directory.GetDirectories(path).OrderByDescending(Directory.GetLastWriteTimeUtc).ToList() : [];
+
+    /// <summary>
+    /// Which build of an installed command this is: the size and time of each file of the package it is in, `&lt;package&gt;/bin/&lt;command&gt;`.
+    /// Its name alone when it is not found.
+    /// </summary>
+    public static string Fingerprint(string command)
+    {
+        var path = command.Contains('/') ? command
+            : (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Select(directory => Path.Combine(directory, command)).FirstOrDefault(File.Exists, "");
+        var package = new DirectoryInfo(Path.Combine(Path.GetDirectoryName(path) ?? ".", ".."));
+        return !File.Exists(path) ? command
+            : string.Join('\n', package.EnumerateFiles("*", SearchOption.AllDirectories)
+                .Where(file => !Unbuilt.Any(name => file.FullName.Contains($"/{name}/")))
+                .Select(file => $"{file.FullName} {file.Length} {file.LastWriteTimeUtc.Ticks}").Order(StringComparer.Ordinal));
+    }
+
+    private static readonly IReadOnlyList<string> Unbuilt = ["node_modules", ".venv", "obj", "checks", "__pycache__"];
 
     public static string Absolute(string path) => Path.GetFullPath(path);
 
@@ -82,5 +132,5 @@ internal static class Files
         }
     }
 
-    private static readonly IReadOnlyList<string> Skipped = [".git", ".gate", "node_modules", "bin", "obj", "dist", "__pycache__"];
+    private static readonly IReadOnlyList<string> Skipped = [".git", ".gate", ".venv", "venv", "site-packages", "node_modules", "bin", "obj", "dist", "__pycache__"];
 }

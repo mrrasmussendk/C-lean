@@ -4,6 +4,12 @@ internal sealed record MutantPattern(string Path, string Mutator)
 {
     /// <summary>`logging` or `guard`; empty matches a mutant in any context.</summary>
     public string Context { get; init; } = "";
+
+    /// <summary>The source line without its indentation. Empty matches every line, so a waiver should have one.</summary>
+    public string Code { get; init; } = "";
+
+    /// <summary>What the mutant writes instead, for a line that holds several. Empty matches any.</summary>
+    public string Replacement { get; init; } = "";
 }
 
 internal sealed record Verdict(string Hash, string Question, string Fingerprint, string Split);
