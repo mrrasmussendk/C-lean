@@ -11,6 +11,9 @@ internal sealed record FileCoverage(IReadOnlyList<string> Reached, IReadOnlyList
     /// The nightly run includes them, so that a suite which breaks that assumption shows up there.
     /// </summary>
     public bool WithImporters { get; init; }
+
+    /// <summary>The test files the change itself touches. They were written for the changed lines, so they run first.</summary>
+    public IReadOnlySet<string> Changed { get; init; } = new HashSet<string>();
 }
 
 /// <summary>Independent test processes can report the entry file for each switch evaluation.</summary>
@@ -51,7 +54,7 @@ internal static class IsolatedTests
             var observed = reached.Where(hit => coverage.WithImporters || hit.Differs).Select(hit => hit.File).ToHashSet();
             return reached.Count == 0 || !reached.All(hit => tests.Contains(hit.File)) ? item
                 : observed.Count == 0 ? Survivor(item)
-                : Narrow(item, observed, affected.GetValueOrDefault(item.Plan.File), tests);
+                : Narrow(item, new(observed, coverage.Changed), affected.GetValueOrDefault(item.Plan.File), tests);
         }).ToList();
     }
 
@@ -62,7 +65,10 @@ internal static class IsolatedTests
             Reason = "not run: no test evaluates the mutated expression to another value",
         });
 
-    private static SelectedMutant Narrow(SelectedMutant item, IReadOnlySet<string> observed,
+    /// <summary>The files that reached the mutant, and those the change touches.</summary>
+    private sealed record Likely(IReadOnlySet<string> Observed, IReadOnlySet<string> Changed);
+
+    private static SelectedMutant Narrow(SelectedMutant item, Likely likely,
         IReadOnlySet<string>? affected, ILookup<string, TestRun> tests)
     {
         if (affected is null)
@@ -70,9 +76,10 @@ internal static class IsolatedTests
             return item;
         }
 
-        // Files that reached the mutant are the likeliest to kill it, and quick ones say so soonest.
-        var files = tests.Where(group => affected.Contains(group.Key) || observed.Contains(group.Key))
-            .OrderBy(group => observed.Contains(group.Key) ? 0 : 1)
+        // Files that reached the mutant are the likeliest to kill it, first those of the change. Quick ones say so soonest.
+        var files = tests.Where(group => affected.Contains(group.Key) || likely.Observed.Contains(group.Key))
+            .OrderBy(group => likely.Observed.Contains(group.Key) ? 0 : 1)
+            .ThenBy(group => likely.Changed.Contains(group.Key) ? 0 : 1)
             .ThenBy(group => group.Sum(test => test.Seconds))
             .ToList();
         return item with

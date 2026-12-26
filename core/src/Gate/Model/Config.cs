@@ -6,6 +6,9 @@ internal sealed record TestSettings(string MissingReport)
 {
     public string Redundancy { get; init; } = "report";
 
+    /// <summary>Whether a new test without a kill of its own can stop a change. Otherwise a check does not look for every killer.</summary>
+    public bool AdmitsOnUniqueKill => Redundancy == Severities.Block.Name || Redundancy == Severities.Warn.Name;
+
     /// <summary>Languages whose test files run independently in deterministic, isolated processes.</summary>
     public IReadOnlyList<string> IsolatedFiles { get; init; } = [];
 

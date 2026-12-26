@@ -282,11 +282,11 @@ Integration tests run with tracing, and every span carries its component name.
 
 A test is admitted on what it adds, not on its existence.
 
-- **Marginal kill:** a new test with no unique changed-line mutant kill is reported for review. `tests.redundancy` defaults to `report`; `block` enables strict admission, `warn` requires acknowledgment and `off` disables this signal. The sample does not prove redundancy.
+- **Marginal kill:** a new test with no unique changed-line mutant kill is a candidate for review. `tests.redundancy` defaults to `report`, which leaves this to the nightly run; `block` makes every check enforce it and `warn` requires acknowledgment. The sample does not prove redundancy.
 - **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold.
 - **Ignore list:** mutants in logging, tracing and argument guards are excluded. The list is a protected path.
 - **Selection:** the baseline and trace suites always run in full. Graph-based selection requires an explicitly complete call graph and resolved units/test IDs. Bundled adapters do not assert completeness. For deterministic, independent test processes, `tests.isolated_files` can opt into [file-level switch evidence](native-contract.md#test-selection-per-mutant). Insufficient evidence falls back to the full suite.
-- **Settled mutants:** a kill by a test of the base answers both questions above, and so does a kill by new tests that each have a unique kill already. With isolated files the remaining files are then not run for that mutant. The nightly run records every killer.
+- **Settled mutants:** by default any kill settles a mutant. Where `tests.redundancy` is `warn` or `block`, a kill by a test of the base does, and so does a kill by new tests that each have a unique kill already. Test files of the change run first. With isolated files the remaining files are then not run for that mutant. The nightly run records every killer.
 - **Blocked changes:** when a rule that needs no test already blocks the change, the mutants and the traced suite are not run and `C4.deferred` says so. The change stays blocked. `--keep-going` runs them.
 - **Pruning:** the nightly run produces the full matrix of which test kills which mutant. A test that kills nothing, or whose kills are a subset of another test's, is listed for human review, never automatic deletion.
 - Mutation testing does not catch code that special-cases the tested inputs. Property-based tests are required for components the model marks as core logic.
