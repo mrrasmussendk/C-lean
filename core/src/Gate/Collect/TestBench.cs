@@ -108,7 +108,7 @@ internal static class TestBench
         var ids = Files.Read(reachedFile).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var reached = ids.ToHashSet();
         var hits = turn.HitFile.Length == 0 ? [] : MutationText.Hits(Files.Read(turn.HitFile));
-        var selected = IsolatedTests.Select(turn.Scope.Head.Graph, plans, new FileCoverage(ids, hits, tests, suite));
+        var selected = IsolatedTests.Select(turn.Scope.Head.Graph, plans, new FileCoverage(ids, hits, tests, suite) { WithImporters = turn.Scope.Lines is null });
         var report = Path.Combine(turn.Bench.Out, turn.Language, "selection.json");
         if (selected.Count > 0)
         {

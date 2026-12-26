@@ -169,7 +169,7 @@ fi
 files=${GATE_TEST_FILES:-test_dynamic.py test_import.py test_other.py}
 if test -n "$GATE_MUTANT"; then
     echo "$files" >> "$TMPDIR/calls"
-    if test -n "$GATE_TEST_FILES" && test -f partial; then files=test_dynamic.py; fi
+    if test -n "$GATE_TEST_FILES" && test -f partial; then files=; fi
 fi
 echo '<testsuite>' > "$GATE_JUNIT"
 for file in $files; do
@@ -186,7 +186,7 @@ echo '</testsuite>' >> "$GATE_JUNIT"
         self.check(0)
         out = self.root / ".gate/out/python"
         mutant = json.loads((out / "mutation.json").read_text())["files"]["calc.py"]["mutants"][0]
-        self.assertEqual(["test_dynamic.py", "test_import.py"], mutant["killedBy"])
+        self.assertEqual(["test_dynamic.py", "test_import.py"] if partial else ["test_dynamic.py"], mutant["killedBy"])
         return json.loads((out / "selection.json").read_text())[0], (self.root.parent / "calls").read_text().splitlines()
 
     def commit_blocked_change(self, *options):
@@ -250,15 +250,15 @@ echo '</testsuite>' >> "$GATE_JUNIT"
         self.assertEqual("Killed", mutant["status"])
         self.assertEqual(["test_a.py"], calls)
 
-    def test_isolated_hits_include_transitive_importers(self):
+    def test_only_the_files_that_reached_the_mutant_run(self):
         decision, calls = self.isolated_suite()
-        self.assertEqual(["test_dynamic.py test_import.py"], calls)
+        self.assertEqual(["test_dynamic.py"], calls)
         self.assertEqual(calls[0].split(), decision["files"])
         self.assertFalse(decision["fullSuite"])
 
     def test_partial_isolated_run_retries_every_test_and_records_fallback(self):
         decision, calls = self.isolated_suite(partial=True)
-        self.assertEqual(["test_dynamic.py test_import.py", "test_dynamic.py test_import.py test_other.py"], calls)
+        self.assertEqual(["test_dynamic.py", "test_dynamic.py test_import.py test_other.py"], calls)
         self.assertTrue(decision["fullSuite"])
         self.assertIn("expected tests", decision["reason"])
 

@@ -426,8 +426,8 @@ isolated test children and uses their entry script.
 
 The ID counts must agree, the two head suites must report the same unique test
 identities and file paths, and the paths must resolve to test modules. The core
-unions observed entry files with direct and transitive importers of the mutant's
-module. It sets only `GATE_TEST_FILES`, leaving names empty. Missing or ambiguous
+selects the observed entry files; the nightly run adds the direct and transitive
+importers of the mutant's module. It sets only `GATE_TEST_FILES`, leaving names empty. Missing or ambiguous
 evidence falls back to the full suite. If a selected run returns a different
 test inventory the core retries in full. Outside the nightly run the core may call the
 command several times for one mutant, each time with other files of the selection, and

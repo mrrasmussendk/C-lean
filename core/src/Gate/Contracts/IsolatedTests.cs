@@ -3,10 +3,17 @@ using Gate.Model;
 namespace Gate.Contracts;
 
 internal sealed record FileCoverage(IReadOnlyList<string> Reached, IReadOnlyList<SwitchHit> Hits,
-    IReadOnlyList<TestRun> Plain, IReadOnlyList<TestRun> Traced);
+    IReadOnlyList<TestRun> Plain, IReadOnlyList<TestRun> Traced)
+{
+    /// <summary>
+    /// Also select the test files that import the mutant's module without having evaluated its switch. In a
+    /// deterministic process they cannot kill it, and in a large project nearly every file imports a central module.
+    /// The nightly run includes them, so that a suite which breaks that assumption shows up there.
+    /// </summary>
+    public bool WithImporters { get; init; }
+}
 
-/// <summary>Independent test processes can report the entry file for each switch evaluation.
-/// Importers widen the observed set, including branches the tracing run did not take.</summary>
+/// <summary>Independent test processes can report the entry file for each switch evaluation.</summary>
 internal static class IsolatedTests
 {
     public static IReadOnlyList<SelectedMutant> Select(Graph graph, IReadOnlyList<SelectedMutant> plans, FileCoverage coverage)
@@ -32,7 +39,8 @@ internal static class IsolatedTests
         }
 
         var files = modules.ToDictionary(node => node.Id, node => node.File);
-        var importers = imports.ToLookup(edge => files[edge.To], edge => files[edge.From]);
+        var followed = coverage.WithImporters ? imports : [];
+        var importers = followed.ToLookup(edge => files[edge.To], edge => files[edge.From]);
         var hits = coverage.Hits.ToLookup(hit => hit.Id, hit => Relative(root, hit.File));
         var sources = modules.Where(node => !node.Test).Select(node => node.File).ToHashSet();
         var affected = plans.Select(item => item.Plan.File).Distinct().Where(sources.Contains)
@@ -58,7 +66,7 @@ internal static class IsolatedTests
         {
             Tests = new Selection(files.Select(group => group.Key).ToList(), [])
             {
-                Reason = "isolated test files: observed switch hits and transitive module importers",
+                Reason = "isolated test files: observed switch hits" + (affected.Count > 1 ? " and transitive module importers" : ""),
                 Expected = files.SelectMany(group => group).ToList(),
                 PerFile = files.Select(group => (IReadOnlyList<TestRun>)group.ToList()).ToList(),
             },

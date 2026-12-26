@@ -229,7 +229,7 @@ flowchart TD
     Mutant[Mutated production line] --> Complete{Complete, valid call graph?}
     Complete -->|No| Files{Opted in and isolated file evidence valid?}
     Files -->|No| All[Run full suite and record reason]
-    Files -->|Yes| Isolated[Run whole hitting files and transitive importers]
+    Files -->|Yes| Isolated[Run whole hitting files; nightly also transitive importers]
     Complete -->|Yes| Mapped{Changed region and test IDs resolved?}
     Mapped -->|No| All
     Mapped -->|Yes| Reverse[Find all reaching tests]
@@ -251,8 +251,10 @@ to the first evaluation of the active switch. A file that never evaluates that
 switch cannot observe its replacement. This reasoning requires stable inputs,
 independence from other files, and no direct use of the mutation environment
 by the project. Observing one run cannot establish those properties. The policy
-owner must opt in. Static imports widen the observed set, and the gate checks
-the reported test identities again after each selected run.
+owner must opt in. A check of a change relies on the observed files alone. A file
+missing from them can only leave a mutant alive, which blocks, or leave a redundant new
+test unreported; it cannot hide a survivor. The nightly run also includes the files that import the module, and the
+gate checks the reported test identities again after each selected run.
 
 Each mutation run writes `.gate/out/<language>/selection.json` (nightly uses
 `.gate/nightly/<language>/selection.json`) with the mutant ID, selected names/files,

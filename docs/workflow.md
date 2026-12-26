@@ -540,8 +540,8 @@ tests:
 ```
 
 Both unmodified suites and the instrumented head suite still run in full. For
-each reached switch the gate selects every file that hit it, plus every test
-file that directly or indirectly imports the changed module. It runs whole files,
+each reached switch the gate selects every file that hit it. `c-lean tests nightly` adds every test
+file that directly or indirectly imports the changed module. The gate runs whole files,
 until the outcome is [settled](#what-the-mutation-run-costs). Inspect `selection.json` for the
 actual decisions. Missing file attribution, older helpers, or a JUnit reporter
 without file paths cause a full-suite fallback.

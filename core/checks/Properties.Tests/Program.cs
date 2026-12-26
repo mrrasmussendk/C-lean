@@ -121,7 +121,9 @@ var missingModule = modules with { Edges = [new("b", "missing", "import")] };
 Assert(SelectFiles(fileEvidence with { Traced = [suite[0] with { Seconds = 9 }, suite[1] with { Seconds = 1 }, suite[2]] }).Files
     .SequenceEqual(["b.js", "a.js"]), "quick files run first");
 var core = modules with { Edges = [new("a", "source", "import"), new("b", "source", "import"), new("c", "source", "import")] };
-var everyFile = IsolatedTests.Select(core, full, fileEvidence with { Reached = ["m"], Hits = [new("m", "/repo", "/repo/c.js")] })[0].Tests;
+var everyFile = IsolatedTests.Select(core, full, fileEvidence with { Reached = ["m"], Hits = [new("m", "/repo", "/repo/c.js")], WithImporters = true })[0].Tests;
+Assert(IsolatedTests.Select(core, full, fileEvidence with { Reached = ["m"], Hits = [new("m", "/repo", "/repo/c.js")] })[0].Tests.Files.SequenceEqual(["c.js"]),
+    "a file that imports the module and never reached the mutant is left to the nightly run");
 Assert(everyFile.Files.SequenceEqual(["c.js", "a.js", "b.js"]), "a module every file imports is still run in batches, observed files first");
 var parts = MutantBatches.Split(everyFile, 1);
 Assert(parts.Select(part => part.Files.Count).SequenceEqual([1, 2]), "batches grow");
