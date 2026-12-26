@@ -18,6 +18,7 @@ export const DEFAULT_SEVERITY: ReadonlyMap<string, string> = new Map([
   ["FR01", "warn"], ["FR02", "warn"], ["FR03", "warn"], ["FR04", "report"],
   ["NM01", "warn"],
   ["TS01", "block"], ["TS02", "block"], ["TS03", "block"],
+  ["TS04", "report"], ["TS05", "report"], ["TS06", "report"],
   ["HD01", "block"], ["HD02", "block"], ["HD03", "block"],
   ["GR01", "block"],
 ]);

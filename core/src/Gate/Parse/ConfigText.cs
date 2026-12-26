@@ -21,6 +21,7 @@ internal static class ConfigText
             Hooks = Hooks(Yaml.Map(root, "hooks")),
             Commands = Commands(Yaml.Map(root, "packages")),
             Extensions = Extensions(Yaml.Map(root, "packages")),
+            TestPaths = Yaml.Texts(Yaml.Map(root, "paths"), "tests"),
             Excluded = Yaml.Texts(Yaml.Map(root, "paths"), "excluded"),
         };
     }
@@ -63,6 +64,7 @@ internal static class ConfigText
         new(Yaml.Text(map, "missing_report"))
         {
             Redundancy = Yaml.Keys(map).Contains("redundancy") ? Yaml.Text(map, "redundancy") : "report",
+            Regression = Yaml.Keys(map).Contains("regression") ? Yaml.Text(map, "regression") : "report",
             IsolatedFiles = Yaml.Texts(map, "isolated_files"),
             Commands = Table(Yaml.Map(map, "commands")),
             Setup = Table(Yaml.Map(map, "setup")),

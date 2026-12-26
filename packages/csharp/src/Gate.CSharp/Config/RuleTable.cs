@@ -38,6 +38,7 @@ internal static class RuleTable
         new("FR04", Report, IndirectionDepth),
         new("NM01", Warn, 0),
         new("TS01", Block, 0), new("TS02", Block, 0), new("TS03", Block, TestCloneStatements),
+        new("TS04", Report, 0), new("TS05", Report, 0), new("TS06", Report, 0),
         new("HD01", Block, 0), new("HD02", Block, 0), new("HD03", Block, 0),
         new("GR01", Block, 0),
     ];

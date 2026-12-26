@@ -40,6 +40,8 @@ internal sealed record Mutant(string File, int Line, string Mutator, string Stat
     public required IReadOnlyList<string> KilledBy { get; init; }
 
     public string Context { get; init; } = "";
+
+    public string Replacement { get; init; } = "";
 }
 
 internal sealed record TestRun(string Name, double Seconds)
@@ -90,6 +92,11 @@ internal sealed record Snapshot(IReadOnlyList<Finding> Findings, Graph Graph, IR
     public required IReadOnlyList<Mutant> Mutants { get; init; }
 
     public required IReadOnlyList<TestRun> Tests { get; init; }
+
+    /// <summary>Whether the head's tests also ran on the production code of the base.</summary>
+    public bool HasRegressionRun { get; init; }
+
+    public IReadOnlyList<TestRun> Regression { get; init; } = [];
 
     public required IReadOnlyList<Trace> Traces { get; init; }
 }

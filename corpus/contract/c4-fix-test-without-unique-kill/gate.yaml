@@ -1,0 +1,16 @@
+spec: 1.0
+languages:
+- python
+implementers:
+- agent-bot
+rules: {}
+tests:
+  regression: block
+  redundancy: block
+protected:
+- gate.yaml
+- architecture.yaml
+- .gate/**
+- changes/**
+paths:
+  tests: ['tests/**']

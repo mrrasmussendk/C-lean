@@ -53,12 +53,19 @@ internal static class GitChange
         if (Files.Exists(Path.Combine(tree, ".git")))
         {
             Git(tree, ["checkout", "--quiet", "--force", "--detach", commit]);
-            Git(tree, ["clean", "--quiet", "-fd"]);
+            Restore(tree);
             return tree;
         }
 
         Git(root, ["worktree", "add", "--force", "--detach", tree, commit]);
         return tree;
+    }
+
+    /// <summary>Puts a checkout of the gate's own back to the revision it is at. Files git ignores survive.</summary>
+    public static void Restore(string tree)
+    {
+        Git(tree, ["reset", "--quiet", "--hard"]);
+        Git(tree, ["clean", "--quiet", "-fd"]);
     }
 
     /// <summary>First-parent history of the trailing window, oldest first, with the paths each commit changed.</summary>

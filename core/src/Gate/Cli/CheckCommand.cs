@@ -124,6 +124,7 @@ internal static class CheckCommand
         var trees = (Base: GitChange.Tree(root, "base", mergeBase), Head: GitChange.Tree(root, "head", "HEAD"));
         var analysis = Task.Run(() => NativeRunner.AnalyzeBase(root, config, trees.Base));
         var before = MeasureBase(analysis, new Bench(root, trees.Base, Path.Combine(root, Layout.BaseOut)), config);
+        RegressionRun.Forget(root, config);
         NativeRunner.AnalyzeHead(root, config);
         analysis.GetAwaiter().GetResult();
         var bench = new Bench(root, trees.Head, Path.Combine(root, Layout.HeadOut));
@@ -142,6 +143,11 @@ internal static class CheckCommand
         }
 
         before.GetAwaiter().GetResult();
+        if (blocked.Count == 0 && RegressionTests.Wanted(config, InputReader.Records(root, examined.Change, trees), examined.Change))
+        {
+            RegressionRun.Run(new Bench(root, trees.Base, Path.Combine(root, Layout.BaseOut)), trees.Head, config, RegressionTests.Edited(config, examined.Change));
+        }
+
         return (trees, blocked);
     }
 

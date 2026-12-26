@@ -58,6 +58,12 @@ rules:
          instruction: "Assert on what the production code returned or did. Do not write a test that only checks values you told a test double to return."}
   TS03: {owner: core, severity: block, limit: 4, definition: "DU01 applied to test code",
          instruction: "Do not repeat a sequence of {limit} or more statements in tests. Move it into a helper or a parameterized test."}
+  TS04: {owner: native, severity: report, definition: "A test must not assert only on constants, on a value compared with itself, or on a value merely being present",
+         instruction: "Assert on the exact result. A test that only checks `true`, a value against itself, or that something is not null passes for almost any code."}
+  TS05: {owner: native, severity: report, definition: "A test must not assert only on the calls its test doubles received",
+         instruction: "Assert on what the code returns or changes, and use real collaborators where they are fast. Check only the calls on a test double when the call itself is the behaviour, such as sending a message."}
+  TS06: {owner: native, severity: report, definition: "A test must not depend on the real clock, unseeded randomness, a remote host or a file it writes at a fixed path",
+         instruction: "Keep tests repeatable: use a fixed or fake time, seeded randomness, no remote hosts, no sleeping, and temporary directories instead of fixed paths."}
   HD01: {owner: native, severity: block, definition: "An inline suppression must name the rule ID, a reason, an expiry date and an approver",
          instruction: "Do not write an inline suppression without its rule ID, a reason, an expiry date and an approver."}
   HD02: {owner: core, severity: block, definition: "A change by the implementer must not touch a protected path",

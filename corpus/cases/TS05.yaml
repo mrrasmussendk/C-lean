@@ -1,0 +1,30 @@
+suite: TS05
+note: 'An assertion is on an interaction when it checks the calls a framework double received: Verify and Received, toHaveBeenCalled
+  and mock.calls, assert_called and call_count. The rule fires when every assertion of the test is one. It is a report,
+  because the call can be the behaviour.'
+cases:
+- id: v1-called-with
+  kind: violating
+  description: The only assertion is what the double was called with, though the function also returns a value. One finding.
+- id: v2-call-count
+  kind: violating
+  description: The only assertion counts calls. One finding.
+- id: v3-two-interactions
+  kind: violating
+  description: Two assertions, both on calls. One finding.
+- id: c1-result-only
+  kind: conforming
+  description: A double is passed in and the assertion is on the result.
+- id: c2-result-and-call
+  kind: conforming
+  description: One assertion on the result and one on the call.
+- id: c3-no-doubles
+  kind: conforming
+  description: A test without doubles.
+- id: e1-own-recorder
+  kind: edge
+  description: 'A list written in the test records what was sent and the test asserts on the list. Only framework doubles
+    count: no finding.'
+- id: e2-production-field
+  kind: edge
+  description: 'The asserted production value has the name of a call record. It is not on a double: no finding.'

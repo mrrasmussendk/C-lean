@@ -57,7 +57,7 @@ internal static class TestBench
 
     private static readonly IReadOnlyList<string> Mutated = ["mutation.json", "traces.json", "instrumented.xml", "selection.json"];
 
-    private static readonly Snapshot Empty = new([], new Graph([], []), [])
+    public static readonly Snapshot Empty = new([], new Graph([], []), [])
     {
         HasMutationReport = false,
         Mutants = [],

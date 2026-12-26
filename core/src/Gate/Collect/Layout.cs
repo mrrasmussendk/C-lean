@@ -18,6 +18,8 @@ internal static class Layout
     public const string BaseOut = ".gate/base";
     public const string Nightly = ".gate/nightly";
     public const string TraceEdges = "trace-edges.jsonl";
+    /// <summary>What the head's tests did on the production code of the base, next to `tests.xml`.</summary>
+    public const string Regression = "regression.xml";
     public const string EditOut = ".gate/edit";
     /// <summary>The analysis of where the branch started, for the check of finished work.</summary>
     public const string StartOut = ".gate/edit/start";

@@ -1,0 +1,13 @@
+spec: 1.0
+languages:
+- python
+implementers:
+- agent-bot
+rules: {}
+tests:
+  redundancy: block
+protected:
+- gate.yaml
+- architecture.yaml
+- .gate/**
+- changes/**

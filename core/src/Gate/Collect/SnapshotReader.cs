@@ -20,6 +20,8 @@ internal static class SnapshotReader
             HasMutationReport = reports.Any(report => report.Length > 0),
             Mutants = Each(directory, languages, "mutation.json", MutationText.Mutants),
             Tests = Each(directory, languages, "tests.xml", InterchangeText.Tests),
+            HasRegressionRun = languages.Any(language => Files.Exists(Path.Combine(directory, language, Layout.Regression))),
+            Regression = Each(directory, languages, Layout.Regression, InterchangeText.Tests),
             Traces = Each(directory, languages, "traces.json", InterchangeText.Traces),
         };
     }

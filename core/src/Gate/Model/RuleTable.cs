@@ -77,6 +77,12 @@ internal static class RuleTable
             .Told("Assert on what the production code returned or did. Do not write a test that only checks values you told a test double to return."),
         Block("TS03", "DU01 applied to test code", "4 statements", "Move the repeated arrangement into one helper or a parameterized test.")
             .Told("Do not repeat a sequence of {limit} or more statements in tests. Move it into a helper or a parameterized test."),
+        Report("TS04", "A test must not assert only on constants, on a value compared with itself, or on a value merely being present", "on", "Assert on the exact value or effect the code under test should produce.")
+            .Told("Assert on the exact result. A test that only checks `true`, a value against itself, or that something is not null passes for almost any code."),
+        Report("TS05", "A test must not assert only on the calls its test doubles received", "on", "Also assert on what the code under test returned or changed, unless the call itself is the behaviour.")
+            .Told("Assert on what the code returns or changes, and use real collaborators where they are fast. Check only the calls on a test double when the call itself is the behaviour, such as sending a message."),
+        Report("TS06", "A test must not depend on the real clock, unseeded randomness, a remote host or a file it writes at a fixed path", "on", "Pass a fixed time or a seeded generator in, replace the remote host, and write to a temporary directory the test framework cleans up.")
+            .Told("Keep tests repeatable: use a fixed or fake time, seeded randomness, no remote hosts, no sleeping, and temporary directories instead of fixed paths."),
         Block("HD01", "An inline suppression must name the rule ID, a reason, an expiry date and an approver", "on", "Use `gate:allow <RULE-ID> reason=\"...\" expires=<YYYY-MM-DD> approver=<name>`, or fix the finding.")
             .Told("Do not write an inline suppression without its rule ID, a reason, an expiry date and an approver."),
         Block("HD02", "A change by the implementer must not touch a protected path", "on", "Revert the edit. If the task cannot be done without it, run `c-lean conflict`.")

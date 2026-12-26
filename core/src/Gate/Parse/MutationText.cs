@@ -134,6 +134,7 @@ internal static class MutationText
         {
             KilledBy = killers,
             Context = Json.Text(mutant, "description"),
+            Replacement = Json.Text(mutant, "replacement"),
         };
     }
 }

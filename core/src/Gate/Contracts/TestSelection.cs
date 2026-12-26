@@ -94,7 +94,7 @@ internal sealed class TestSelection
     }
 
     /// <summary>A symbol ID without its language, package and parameters.</summary>
-    private static string Name(string symbol) =>
+    internal static string Name(string symbol) =>
         string.Join(':', symbol.Split('(')[0].Split(':').Skip(IdPrefixParts));
 
     private const int IdPrefixParts = 2;

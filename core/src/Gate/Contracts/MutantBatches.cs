@@ -6,8 +6,9 @@ namespace Gate.Contracts;
 
 /// <summary>
 /// What settles a mutant. C4 asks two things of the kill matrix: does any test kill the mutant, and which new tests
-/// are the only ones to kill some mutant. A kill by a test the base already had answers both for this mutant. So does
-/// a kill by new tests alone, once each new test that could still gain from it has such a mutant already.
+/// make kills that neither an old test nor another new test makes. A kill by a test the base already had answers both
+/// for this mutant. So does a kill by new tests alone, once each new test that could still gain from it is known to be
+/// the only killer of some other mutant: no other test can then make all of its kills.
 /// </summary>
 internal sealed class Settling(IReadOnlySet<string> existing, bool anyKill, Func<MutantPlan, bool> counts)
 {
@@ -24,17 +25,12 @@ internal sealed class Settling(IReadOnlySet<string> existing, bool anyKill, Func
         && (anyKill || killers.Any(existing.Contains)
             || (killers.All(needed.ContainsKey) && remaining.All(test => existing.Contains(test.Name) || needed.ContainsKey(test.Name))));
 
-    /// <summary>Remembers the new tests that alone kill a mutant which C4 counts. Only every test of the selection can show that.</summary>
+    /// <summary>Remembers the new test that alone kills a mutant which C4 counts. Only every test of the selection can show that.</summary>
     public void Complete(MutantPlan plan, IReadOnlyList<string> killers)
     {
-        if (!counts(plan) || killers.Any(existing.Contains))
+        if (counts(plan) && killers.Count == 1 && !existing.Contains(killers[0]))
         {
-            return;
-        }
-
-        foreach (var killer in killers)
-        {
-            needed[killer] = true;
+            needed[killers[0]] = true;
         }
     }
 }

@@ -431,7 +431,9 @@ The native package generates mutants for the changed lines. The gate collects ca
 traces and tests each reached mutant. `c-lean tests nightly` does the same for the
 whole code and writes the kill matrix that `c-lean tests prune` reads. Candidates are
 for review, never automatic deletion. New tests with no unique mutant kill are advisory
-by default (`tests.redundancy: report`); `block` enables strict admission. See
+by default (`tests.redundancy: report`); `block` enables strict admission. A change with the reason
+`fix` runs the suite once more, with the head's test files on the code before the fix, and reports
+`C4.regression` when no test fails there (`tests.regression`). See
 [the theory and limits](theory.md#treat-mutation-evidence-as-evidence).
 
 The suite command must write JUnit XML or TRX to `$GATE_JUNIT`. If it exits

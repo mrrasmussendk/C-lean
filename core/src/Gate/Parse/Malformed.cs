@@ -99,7 +99,7 @@ internal static class Malformed
     }
 
     private static IEnumerable<string> TestProblems(YamlMappingNode tests) =>
-        new[] { "redundancy", "missing_report" }.Where(key => Yaml.Keys(tests).Contains(key) && !RuleText.Severities.Contains(Yaml.Text(tests, key)))
+        new[] { "redundancy", "regression", "missing_report" }.Where(key => Yaml.Keys(tests).Contains(key) && !RuleText.Severities.Contains(Yaml.Text(tests, key)))
             .Select(key => $"1: tests.{key} must be block, warn, report or off.");
 
     private static IEnumerable<string> RuleProblems(YamlMappingNode rules, IReadOnlySet<string> customIds)

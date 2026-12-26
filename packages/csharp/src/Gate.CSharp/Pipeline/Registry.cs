@@ -33,6 +33,9 @@ internal static class Registry
         new("FR02", Production, FR02.Check),
         new("TS01", Tests, TS01.Check),
         new("TS02", Tests, TS02.Check),
+        new("TS04", Tests, TS04.Check),
+        new("TS05", Tests, TS05.Check),
+        new("TS06", Tests, TS06.Check),
     ];
 
     public static readonly IReadOnlyList<FileRule> FileRules =

@@ -26,6 +26,22 @@ var settings = ConfigText.Config("tests: {}\n");
 CheckInput Input(Graph graph) => new(settings, new([new("core", ["src/**"], false, false) { Pure = true }], []), new([], []), new(Snapshot(graph), Snapshot(graph)))
 { Records = [], Protected = new(new HashSet<string>(), new HashSet<string>()) { Lock = [], Waivers = [], MutationIgnore = [] } };
 
+Assert(TestCases.Function("tests.test_a.test_b[1-2.5]") == "tests.test_a.test_b", "a pytest row belongs to its function");
+Assert(TestCases.Function("Ns.Tests.Adds(a: 1)") == "Ns.Tests.Adds", "an xUnit row belongs to its method");
+Assert(TestCases.Function("price > adds (empty)") == "price > adds (empty)", "a title is not cut");
+Mutant Killed(params string[] killers) => new("a.py", 1, "ArithmeticOperator", "Killed") { KilledBy = killers, Context = "" };
+Assert(new KillMatrix([Killed("a"), Killed("b")], ["a", "b"]).CoveredBy("b") == "", "two mutants of one operator on one line are two faults");
+for (var sample = 0; sample < 200; sample++)
+{
+    context = $"kills {sample}";
+    string[] names = ["a", "b", "c", "d", "e"];
+    var matrix = Enumerable.Range(0, random.Next(1, 6)).Select(_ => Killed(names.Where(_ => random.Next(2) == 0).ToArray())).ToList();
+    var kills = new KillMatrix(matrix, names);
+    var kept = names.Where(name => !kills.KillsNothing(name) && kills.CoveredBy(name).Length == 0).ToList();
+    Assert(matrix.All(mutant => mutant.KilledBy.Count == 0 || mutant.KilledBy.Any(kept.Contains)), "dropping every covered test loses no sampled kill");
+    Assert(names.Select(kills.CoveredBy).All(other => other.Length == 0 || kept.Contains(other)), "the test that is named is itself kept");
+}
+
 for (var sample = 0; sample < 200; sample++)
 {
     var start = random.Next(-10000, 10000);

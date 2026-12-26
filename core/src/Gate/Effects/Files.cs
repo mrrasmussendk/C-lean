@@ -13,6 +13,12 @@ internal static class Files
 
     public static void WriteBytes(string path, byte[] bytes) => File.WriteAllBytes(path, bytes);
 
+    public static void Copy(string from, string to)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(to)) ?? ".");
+        File.Copy(from, to, true);
+    }
+
     public static void Remove(string path) => File.Delete(path);
 
     public static string Absolute(string path) => Path.GetFullPath(path);
