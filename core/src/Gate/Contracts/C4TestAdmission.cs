@@ -86,7 +86,7 @@ internal static class C4TestAdmission
     {
         var existing = input.Revisions.Base.Tests.Select(test => test.Name).ToHashSet();
         var added = input.Revisions.Head.Tests.Select(test => test.Name).Where(name => !existing.Contains(name)).Distinct();
-        return added.Where(_ => input.Config.Tests.Redundancy != Severities.Off.Name)
+        return added.Where(_ => input.Config.Tests.AdmitsOnUniqueKill)
             .Where(test => !mutants.Any(mutant => mutant.KilledBy.Contains(test) && !mutant.KilledBy.Any(existing.Contains)))
             .Select(test => new Finding("C4.redundant", Severities.Named(input.Config.Tests.Redundancy), new Location(test, 0), $"new test {test} adds no unique kill among {mutants.Count} changed-line mutants. This sampled evidence does not establish redundancy; review its specification, regression and property coverage before removing it.")
             {

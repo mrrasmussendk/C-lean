@@ -13,9 +13,9 @@ internal sealed class Settling(IReadOnlySet<string> existing, bool anyKill, Func
 {
     private readonly ConcurrentDictionary<string, bool> needed = new();
 
-    /// <summary>With `tests.redundancy: off` nobody asks who else kills the mutant, so any kill settles it.</summary>
+    /// <summary>Unless `tests.redundancy` can stop the change, nobody asks who else kills the mutant, so any kill settles it.</summary>
     public static Settling From(Config config, IReadOnlyList<TestRun> before, IReadOnlyList<MutantPattern> ignored) =>
-        new(before.Select(test => test.Name).ToHashSet(), config.Tests.Redundancy == Severities.Off.Name,
+        new(before.Select(test => test.Name).ToHashSet(), !config.Tests.AdmitsOnUniqueKill,
             plan => !C4TestAdmission.Ignored(ignored, plan));
 
     /// <summary>Whether running the remaining tests can change no finding.</summary>

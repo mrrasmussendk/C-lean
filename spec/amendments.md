@@ -183,3 +183,14 @@ and it blocked for the wrong reasons:
 - Durations are clock times on a shared machine. One commit was over the budget in one run and within it in the next.
 
 `tests.runtime_budget_seconds` in an existing `gate.yaml` has no effect.
+
+## An advisory question no longer takes most of the check
+
+A change of 128 production lines had 132 mutants and still took 34 minutes on a CI runner. Each mutant was selected for 27 test
+files on average, one of which takes 25 s. All 132 were killed, but a kill by a new test did not stop the run: the remaining
+files were needed to say whether that test was the only killer, which was reported and never blocked.
+
+- **Any kill settles a mutant** unless `tests.redundancy` is `warn` or `block`. The nightly run still answers the other question.
+- **The test files of the change run first.** They reached 129 of the 132 mutants.
+
+The mutants of that change now take 2 min 9 s on four cores, and all 132 are still killed.
