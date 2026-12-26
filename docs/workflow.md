@@ -424,10 +424,7 @@ tests:
 
 With a test command set, `c-lean check` works in throwaway checkouts of the base and the
 head. The gate runs the unmodified suite on both revisions before generating mutants or
-adding tracing. The runtime budget covers the reported durations of the new tests, less those
-of the removed ones. Tests that the base already had can take longer because the code does more or the
-machine was busy, so `C4.slower` only reports that. Both read the `tests.xml` files. Neither the separate `instrumented.xml` run nor
-individual mutant runs count toward this budget. A suite that passes normally but fails
+adding tracing. A suite that passes normally but fails
 under instrumentation raises a tooling error.
 
 The native package generates mutants for the changed lines. The gate collects call
@@ -452,8 +449,8 @@ A full check runs the unmodified suite on the base and the head, the instrumente
 the tests of each reached mutant. Three things keep the last part from growing with the project:
 
 - **A change that is blocked already runs no mutants.** The native rules, the change record, the order of
-  the commits, the architecture delta and the layout need no test, and the runtime budget needs only the
-  unmodified suites. When one of them blocks, the check runs the unmodified suites only, reports `C4.deferred`, and exits 1. The next check without the block runs the
+  the commits, the architecture delta and the layout need no test. When one of them blocks, the check runs
+  the unmodified suites only, reports `C4.deferred`, and exits 1. The next check without the block runs the
   mutants. `--keep-going` runs them at once. A selected `--stage` always collects everything.
 - **A mutant stops when its outcome is settled.** With [isolated test files](#select-isolated-node-test-files)
   the gate runs the files in growing batches: first those that reached the mutant, the quickest first. A kill

@@ -285,10 +285,9 @@ A test is admitted on what it adds, not on its existence.
 - **Marginal kill:** a new test with no unique changed-line mutant kill is reported for review. `tests.redundancy` defaults to `report`; `block` enables strict admission, `warn` requires acknowledgment and `off` disables this signal. The sample does not prove redundancy.
 - **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold.
 - **Ignore list:** mutants in logging, tracing and argument guards are excluded. The list is a protected path.
-- **Runtime budget:** the new tests of one change must not add more than `tests.runtime_budget_seconds` (default 5 seconds), based on the reported test durations. The time of removed tests counts in favour. When the tests the base already had together take longer by more than this, `C4.slower` reports it and never blocks.
 - **Selection:** the baseline and trace suites always run in full. Graph-based selection requires an explicitly complete call graph and resolved units/test IDs. Bundled adapters do not assert completeness. For deterministic, independent test processes, `tests.isolated_files` can opt into [file-level switch evidence](native-contract.md#test-selection-per-mutant). Insufficient evidence falls back to the full suite.
 - **Settled mutants:** a kill by a test of the base answers both questions above, and so does a kill by new tests that each have a unique kill already. With isolated files the remaining files are then not run for that mutant. The nightly run records every killer.
-- **Blocked changes:** when a rule that needs no test, or the runtime budget, already blocks the change, the mutants and the traced suite are not run and `C4.deferred` says so. The change stays blocked. `--keep-going` runs them.
+- **Blocked changes:** when a rule that needs no test already blocks the change, the mutants and the traced suite are not run and `C4.deferred` says so. The change stays blocked. `--keep-going` runs them.
 - **Pruning:** the nightly run produces the full matrix of which test kills which mutant. A test that kills nothing, or whose kills are a subset of another test's, is listed for human review, never automatic deletion.
 - Mutation testing does not catch code that special-cases the tested inputs. Property-based tests are required for components the model marks as core logic.
 
@@ -396,7 +395,6 @@ rules:
   FR03: { limit: 5, severity: warn }
   SZ06: { severity: off }
 tests:
-  runtime_budget_seconds: 5
   mutation_ignore: .gate/mutation-ignore.yaml
 judge:
   mode: advisory
@@ -501,7 +499,6 @@ Each of these needs a decision or a measurement before the related rule can bloc
 
 - [ ] What does diff-scoped mutation testing cost on representative projects? Sample timings in the workflow guide are not a general performance guarantee.
 - [x] Built-in mutation generators accept changed-line filters; no Stryker.NET dependency is used.
-- [ ] What is the default test runtime budget per change? The 5 seconds in the config example is a placeholder.
 - [ ] What false-rejection rate does each judge question have on real C#, TypeScript and Python functions, and what rate is acceptable for blocking?
 - [ ] How large must the labelled set be per question?
 - [x] Declared architecture edges are between components. Symbol-level edges are mapped to components by the core.

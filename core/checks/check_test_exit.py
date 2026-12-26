@@ -95,7 +95,7 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         self.git("add", ".")
         self.git("commit", "-qm", "add timed function")
 
-    def test_instrumentation_is_excluded_at_the_budget_boundary(self):
+    def test_instrumented_durations_are_kept_apart(self):
         self.timed_suite(7)
         self.check(0)
         out = self.root / ".gate/out/python"
@@ -122,12 +122,9 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
         self.assertEqual(matrix, (out / "mutation.json").read_bytes())
         self.assertFalse(next(iter(json.loads(times.read_text()).values()))["timeout"])
 
-    def test_a_slower_existing_test_is_reported_and_does_not_block(self):
-        self.timed_suite(8, traced=1)
-        result = self.check(0)
-        self.assertIn("report C4.slower", result.stdout)
-        self.assertIn("take 6 s longer", result.stdout)
-        self.assertNotIn("C4.budget", result.stdout)
+    def test_a_slower_suite_does_not_block(self):
+        self.timed_suite(60)
+        self.assertNotIn("block", self.check(0).stdout.replace("0 block", ""))
 
     def test_plain_failure_cannot_be_masked_by_the_switched_build(self):
         self.timed_suite(2, traced=2, plain_result="<failure/>")
@@ -213,31 +210,6 @@ echo '</testsuite>' >> "$GATE_JUNIT"
 
     def test_keep_going_runs_the_mutants_of_a_blocked_change(self):
         self.assertNotIn("C4.deferred", self.commit_blocked_change("--keep-going"))
-        self.assertTrue((self.root / ".gate/out/python/mutation.json").exists())
-
-    def commit_slow_change(self, *options):
-        """A change that only the runtime budget blocks, in a full check."""
-        self.commit_suite(EMPTY, 0)
-        record = self.root / "changes/slow.yaml"
-        record.parent.mkdir(exist_ok=True)
-        record.write_text("id: slow\nreason: feature\nactor: tester\nacceptance: [the sum is right]\n"
-                          "delta: {add: [], remove: []}\ntests: {modify: [], delete: []}\n")
-        self.git("add", ".")
-        self.git("commit", "-qm", "record")
-        self.timed_suite(60)
-        result = subprocess.run([str(GATE), "check", "--base", "HEAD~3", *options], cwd=self.root,
-                                env={**os.environ, "TMPDIR": str(self.root.parent)}, capture_output=True, text=True, timeout=30)
-        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
-        self.assertEqual(["block C4.budget .gate/out"], [line for line in result.stdout.splitlines() if line.startswith("block")])
-        return result.stdout
-
-    def test_a_change_over_the_budget_runs_no_mutants(self):
-        output = self.commit_slow_change()
-        self.assertIn("because C4.budget already blocks", output)
-        self.assertFalse((self.root / ".gate/out/python/mutation.json").exists())
-
-    def test_keep_going_runs_the_mutants_of_a_change_over_the_budget(self):
-        self.assertNotIn("C4.deferred", self.commit_slow_change("--keep-going"))
         self.assertTrue((self.root / ".gate/out/python/mutation.json").exists())
 
     def settled_suite(self):

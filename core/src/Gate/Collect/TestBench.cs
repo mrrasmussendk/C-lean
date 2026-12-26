@@ -43,11 +43,12 @@ internal static class TestBench
     }
 
     /// <summary>
-    /// The change is blocked already, so its mutants are not run. Results of an earlier check are removed, so that
-    /// no later step can take them for this change's.
+    /// The head of a change that is blocked already: the unmodified suite only. Results of an earlier check are
+    /// removed, so that no later step can take them for this change's.
     /// </summary>
-    public static void Discard(Bench bench, Config config)
+    public static void RunBlocked(Bench bench, Config config)
     {
+        Measure(bench, config);
         foreach (var file in config.Tests.Commands.Keys.SelectMany(language => Mutated.Select(name => Path.Combine(bench.Out, language, name))))
         {
             Files.Remove(file);
@@ -64,16 +65,10 @@ internal static class TestBench
         Traces = [],
     };
 
-    /// <summary>The whole code for the nightly run: suite, traces and the kill matrix.</summary>
+    /// <summary>The head of a change, or the whole code for the nightly run: suite, traces and the kill matrix.</summary>
     public static void RunHead(Bench bench, Config config, MutationScope scope)
     {
         Measure(bench, config);
-        RunMutants(bench, config, scope);
-    }
-
-    /// <summary>Traces and the kill matrix of a checkout whose unmodified suite has been measured.</summary>
-    public static void RunMutants(Bench bench, Config config, MutationScope scope)
-    {
         foreach (var language in config.Tests.Commands.Keys)
         {
             var turn = new Turn(bench, language, config.Tests.Commands[language], scope)

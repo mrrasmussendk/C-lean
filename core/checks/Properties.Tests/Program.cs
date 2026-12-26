@@ -153,7 +153,7 @@ for (var sample = 0; sample < 500; sample++)
     var kills = Enumerable.Range(0, 8).Select(_ => names.Where(_ => random.Next(4) == 0).ToList()).ToList();
     foreach (var redundancy in new[] { "report", "block", "off" })
     {
-        var policy = settings with { Tests = settings.Tests with { Redundancy = redundancy, RuntimeBudgetSeconds = 5 } };
+        var policy = settings with { Tests = settings.Tests with { Redundancy = redundancy } };
         var settle = Settling.From(policy, known, [new MutantPattern("f", "ignored")]);
         // Every mutant runs the tests in an order of its own, one at a time. The third one is on the ignore list.
         List<string> Stopped(List<string> killing, int line)

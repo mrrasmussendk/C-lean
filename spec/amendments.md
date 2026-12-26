@@ -173,9 +173,13 @@ on a CI runner. A survivor runs every selected file. On four cores that check no
 - **A file in which a mutant never changes a value is left out**, down to 3,278 file runs. A survivor such as `<=` for `<`
   on distances that are never equal needs no run at all.
 
-The runtime budget blocked the wrong changes. It compared the whole suites, so a change to the rules of a game that made
-one simulated run longer was 8.35 s over, although its 34 new tests take 0.08 s. The same commit of another change was
-over in one run and within it in the next.
+## The runtime budget is removed
 
-- **Only new tests count towards the budget.** Existing tests that take longer are reported as `C4.slower`.
-- **A change over the budget runs no mutants.** It is known once both unmodified suites have run.
+`C4.budget` blocked a change whose suite took over five seconds longer. It says nothing about whether the change is right,
+and it blocked for the wrong reasons:
+
+- A change to the rules of a game gave one simulated run more to compute. It was 8.35 s over, although its 34 new tests take
+  0.08 s, and that was the only block.
+- Durations are clock times on a shared machine. One commit was over the budget in one run and within it in the next.
+
+`tests.runtime_budget_seconds` in an existing `gate.yaml` has no effect.

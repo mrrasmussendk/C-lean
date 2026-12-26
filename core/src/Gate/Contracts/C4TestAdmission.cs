@@ -7,14 +7,13 @@ internal static class C4TestAdmission
 {
     private const string Survived = "Survived";
     private const string Uncovered = "NoCoverage";
-    private const int ShownTests = 3;
 
     public static IReadOnlyList<Finding> Check(CheckInput input)
     {
         var head = input.Revisions.Head;
         if (input.BlockedBefore.Count > 0)
         {
-            return [.. Failing(head), .. OverBudget(input), .. Slower(input), .. PropertyTests.Missing(input), Deferred(input.BlockedBefore)];
+            return [.. Failing(head), .. PropertyTests.Missing(input), Deferred(input.BlockedBefore)];
         }
 
         if (!head.HasMutationReport)
@@ -23,7 +22,7 @@ internal static class C4TestAdmission
         }
 
         var mutants = ChangedMutants(input);
-        return [.. Failing(head), .. Survivors(input, mutants), .. Redundant(input, mutants), .. OverBudget(input), .. Slower(input), .. PropertyTests.Missing(input)];
+        return [.. Failing(head), .. Survivors(input, mutants), .. Redundant(input, mutants), .. PropertyTests.Missing(input)];
     }
 
     /// <summary>Tests that kill nothing, or whose kills another test also makes (nightly pruning).</summary>
@@ -94,45 +93,6 @@ internal static class C4TestAdmission
                 Fingerprint = $"C4.redundant|{test}",
             });
     }
-
-    /// <summary>
-    /// What the new tests cost, less what the removed ones did, so that a renamed test is not new. Known once the
-    /// unmodified suites have run, before any mutant.
-    /// </summary>
-    public static IEnumerable<Finding> OverBudget(CheckInput input)
-    {
-        var (before, after) = (Seconds(input.Revisions.Base), Seconds(input.Revisions.Head));
-        var added = after.Where(test => !before.ContainsKey(test.Key)).ToList();
-        var seconds = added.Sum(test => test.Value) - before.Where(test => !after.ContainsKey(test.Key)).Sum(test => test.Value);
-        var budget = input.Config.Tests.RuntimeBudgetSeconds;
-        return seconds > budget
-            ? [Blocking.At("C4.budget", new Location(".gate/out", 0), $"the new tests add {seconds:0.##} s of test time, budget {budget:0.##} s (`tests.runtime_budget_seconds`). Most added: {Costliest(added)}. Make these faster or fewer.")]
-            : [];
-    }
-
-    /// <summary>
-    /// A test the base already had takes longer because the code under it does more, or because the machine was busy.
-    /// Neither is a fault of the tests, so it is reported and never blocks.
-    /// </summary>
-    private static IEnumerable<Finding> Slower(CheckInput input)
-    {
-        var before = Seconds(input.Revisions.Base);
-        var kept = Seconds(input.Revisions.Head).Where(test => before.ContainsKey(test.Key))
-            .Select(test => KeyValuePair.Create(test.Key, test.Value - before[test.Key])).ToList();
-        var seconds = kept.Sum(test => test.Value);
-        return seconds > input.Config.Tests.RuntimeBudgetSeconds
-            ? [new Finding("C4.slower", Severities.Report, new Location(".gate/out", 0), $"C4.slower: the tests that the base already had take {seconds:0.##} s longer. Most added: {Costliest(kept)}. Check that the code under them is not slower than it has to be.")
-            {
-                Fingerprint = "C4.slower",
-            }]
-            : [];
-    }
-
-    private static Dictionary<string, double> Seconds(Snapshot revision) =>
-        revision.Tests.GroupBy(test => test.Name).ToDictionary(group => group.Key, group => group.Sum(test => test.Seconds));
-
-    private static string Costliest(IEnumerable<KeyValuePair<string, double>> tests) =>
-        string.Join(", ", tests.Where(test => test.Value > 0).OrderByDescending(test => test.Value).Take(ShownTests).Select(test => $"{test.Key} +{test.Value:0.##} s"));
 
     /// <summary>Whether the ignore list keeps the mutant out of every decision.</summary>
     public static bool Ignored(IReadOnlyList<MutantPattern> patterns, MutantPlan plan) =>

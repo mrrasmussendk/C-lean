@@ -1,3 +1,0 @@
-description: A test the base already had takes nine seconds longer. That is reported (C4.slower) and does not block.
-exit: 0
-rules: []
