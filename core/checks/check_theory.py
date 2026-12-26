@@ -233,13 +233,13 @@ class TheoryChecks(unittest.TestCase):
         self.assertIn("exported paths: none", instructions)
         self.assertNotIn("A new test must fail for a fault no existing test catches", instructions)
 
-    def test_c4_redundancy_is_advisory_unless_strict(self):
+    def test_c4_redundancy_is_left_to_the_nightly_run_unless_strict(self):
         shutil.rmtree(self.root)
         shutil.copytree(REPOSITORY / "corpus/contract/c4-redundant-test", self.root)
         config = (self.root / "gate.yaml").read_text()
-        self.stage("tests", 1)
+        self.assertIn("does not establish redundancy", self.stage("tests", 1))
         self.write("gate.yaml", config.replace("  redundancy: block\n", ""))
-        self.assertIn("does not establish redundancy", self.stage("tests"))
+        self.assertNotIn("C4.redundant", self.stage("tests"))
         self.write("gate.yaml", config.replace("redundancy: block", "redundancy: off"))
         self.assertNotIn("C4.redundant", self.stage("tests"))
         self.write("gate.yaml", config.replace("redundancy: block", "redundancy: typo"))

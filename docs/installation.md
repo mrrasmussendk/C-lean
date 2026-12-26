@@ -127,7 +127,7 @@ predates the updater, run the current installer once with `GATE_VERSION=latest`,
 your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes the updater.
 `GATE_HOME/current` records the active release directory.
 
-### Update a repository to a release after 0.8.0
+### Update a repository to 0.9.0
 
 Run `c-lean init` in each repository. It adds two hooks to `.claude/settings.json` that run the tests and mutants of
 each commit [in the background](workflow.md#agent-hooks). `hooks.ahead: false` in `gate.yaml` turns them off. It also
@@ -138,6 +138,14 @@ operators, it now also makes conditions false, removes calls and empties returne
 lines. Expect more mutants per change, a longer mutation run and more `C4.survivor` findings. Add a test,
 [accept a mutant no test can kill](workflow.md#project-test-commands), or ignore a kind of mutant in
 `.gate/mutation-ignore.yaml`.
+
+`c-lean check` also behaves differently:
+
+1. The test runtime budget is gone. `C4.budget` no longer appears, and
+   `tests.runtime_budget_seconds` in `gate.yaml` has no effect. You can delete it.
+2. A mutant stops at the first test that kills it. A check no longer reports new tests without
+   a unique kill (`C4.redundant`) unless `tests.redundancy` is `warn` or `block`. Use
+   `c-lean tests nightly` and `c-lean tests prune` to look for them.
 
 ### Update a repository to 0.8.0
 
@@ -239,7 +247,7 @@ The ordinary CI workflow also runs the Linux standalone smoke test.
      `src/model/ruleTable.ts` in `packages/typescript`
    - Python: `pyproject.toml` and `gate_python/rule_table.py` in `packages/python`
 2. Merge once CI passes, then tag the merged commit and push the tag, for example
-   `git tag -a v0.8.0 -m "C-Lean v0.8.0"` and `git push origin v0.8.0`.
+   `git tag -a v0.9.0 -m "C-Lean v0.9.0"` and `git push origin v0.9.0`.
 
 Pushing the tag publishes the release once its checks pass. Installations that track
 `latest` then update themselves.

@@ -30,7 +30,7 @@ This review covers all built-in rule IDs and their principal interactions.
 | Interaction | Resolution |
 | --- | --- |
 | C1/C2 vs HD02 | Commit the record and any model change before implementation. Either `require_human_approval: true` or a GitHub review policy requires a non-implementer to commit approval first. |
-| C4 vs TS01/TS02 | An assertion is necessary but does not prove a new test adds value. Test admission checks survivors and runtime, and reports absent marginal mutant kills by default. `tests.redundancy: block` opts into strict admission. A lack of unique sampled kills does not prove a specification, regression or property test is redundant. |
+| C4 vs TS01/TS02 | An assertion is necessary but does not prove a new test adds value. Test admission checks survivors, and leaves absent marginal mutant kills to the nightly run by default. `tests.redundancy: block` opts into strict admission. A lack of unique sampled kills does not prove a specification, regression or property test is redundant. |
 | C4.regression vs HD03 | A fix has to bring a test that fails on the old code, while existing tests may not change undeclared | Add a test, or declare the one to correct in the change record. Either satisfies C4.regression. |
 | C4.redundant vs C4.survivor | One finding asks for fewer tests, the other for more kills | Strengthen the test that the survivor message names. A stronger assertion removes the survivor without adding a test. |
 | C4 pruning vs HD03 | `tests prune` only lists candidates. Declare any test deletion in the record before implementation. |

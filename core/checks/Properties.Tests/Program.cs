@@ -138,6 +138,8 @@ Assert(unchanged.Plan.Status == Mutation.Survived, "a mutant that never changes 
 Assert(SelectFiles(fileEvidence with { Hits = [alive, new("m", "/repo", "/repo/b.js")] }).Files.SequenceEqual(["b.js"]), "only files where the value changes run");
 Assert(SelectFiles(fileEvidence with { Reached = ["m", "m", "m"], Hits = [alive, alive with { Differs = true }, alive with { File = "/repo/b.js" }] })
     .Files.SequenceEqual(["a.js"]), "a later difference counts");
+Assert(IsolatedTests.Select(modules, full, fileEvidence with { Hits = [alive with { Differs = true }, new("m", "/repo", "/repo/b.js")], Changed = new HashSet<string> { "b.js" } })[0]
+    .Tests.Files.SequenceEqual(["b.js", "a.js"]), "the test files of the change run first");
 var foreign = IsolatedTests.Select(modules, full, fileEvidence with { Hits = [alive, alive with { File = "/repo/server.js" }] })[0];
 Assert(foreign.Plan.Status.Length == 0 && foreign.Tests.Files.Count == 0, "a process of its own is no evidence");
 Assert(IsolatedTests.Select(modules, full, fileEvidence with { Hits = [alive, alive with { File = "/repo/b.js" }], WithImporters = true })[0].Tests.Files.Count == 2,
@@ -167,7 +169,7 @@ for (var sample = 0; sample < 500; sample++)
     var after = names.Select(name => new TestRun(name, 0)).ToList();
     string Operator(int line) => line == 2 ? "ignored" : "op";
     var kills = Enumerable.Range(0, 8).Select(_ => names.Where(_ => random.Next(4) == 0).ToList()).ToList();
-    foreach (var redundancy in new[] { "report", "block", "off" })
+    foreach (var redundancy in new[] { "report", "warn", "block", "off" })
     {
         var policy = settings with { Tests = settings.Tests with { Redundancy = redundancy } };
         var settle = Settling.From(policy, known, [new MutantPattern("f", "ignored")]);

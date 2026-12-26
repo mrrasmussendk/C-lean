@@ -268,8 +268,9 @@ and a test runner honoring this protocol, consistent with the assumptions requir
 
 ## Treat mutation evidence as evidence
 
-C4 still blocks failing tests and unwaived covered survivors. A new
-test with no unique changed-line mutant kill now produces a **report** by default:
+C4 blocks failing tests and unwaived covered survivors. Whether a new test has a unique
+mutant kill is left to the nightly run by default, because finding every killer of a mutant
+means running every test that reaches it:
 
 ```yaml
 tests:
@@ -277,14 +278,15 @@ tests:
   regression: report  # the same values; for changes recorded as a fix
 ```
 
-A new test is compared with the tests that were there, and then with the other new
+With `warn` or `block`, a new test is compared with the tests that were there, and then with the other new
 tests. Ten new tests that catch the same three mutants give nine findings, each naming
 the test that is kept. Fewer than three shared kills are not reported, and the rows of a
 parametrised test count as one test: a few sampled mutants cannot tell which boundary
 case matters. With `regression`, the tests of a fix also run on the code before
 it. A test that passes there too does not show the bug.
 
-`block` restores the strict admission policy; `warn` needs acknowledgment. Neither
+With `block` a check looks for every killer and enforces the strict admission policy; `warn` needs
+acknowledgment. `report` and `off` leave it to `c-lean tests nightly` and `c-lean tests prune`. Neither
 choice turns a sampled mutation result into a proof that a test has no value.
 `tests prune` only lists review candidates and never deletes tests. Preserve useful
 specification examples, regressions and properties even when sampled kills overlap.

@@ -451,10 +451,10 @@ under instrumentation raises a tooling error.
 The native package generates mutants for the changed lines. The gate collects call
 traces and tests each reached mutant. `c-lean tests nightly` does the same for the
 whole code and writes the kill matrix that `c-lean tests prune` reads. Candidates are
-for review, never automatic deletion. New tests with no unique mutant kill are advisory
-by default (`tests.redundancy: report`); `block` enables strict admission. A change with the reason
-`fix` runs the suite once more, with the head's test files on the code before the fix, and reports
-`C4.regression` when no test fails there (`tests.regression`). See
+for review, never automatic deletion. By default
+only this run looks for tests with no unique mutant kill; `tests.redundancy: block` makes every check do so.
+A change with the reason `fix` runs the suite once more, with the head's test files on the code before the fix, and
+reports `C4.regression` when no test fails there (`tests.regression`). See
 [the theory and limits](theory.md#treat-mutation-evidence-as-evidence).
 
 A mutant swaps an operator or a truth value, makes a condition false, removes a call whose result
@@ -501,7 +501,8 @@ the tests of each reached mutant. Three things keep the last part from growing w
   the gate runs the files in growing batches: first those that reached the mutant, the quickest first. A kill
   by a test the base already had settles the mutant, because then no new test can be the only one that kills it. A kill by new tests settles it
   once each new test that could gain from it is known to be the only killer of some other mutant.
-  With `tests.redundancy: off` any kill does. The findings are the same as after running every file.
+  That holds with `tests.redundancy: warn` or `block`. By default any kill settles the mutant.
+  Test files that the change itself touches run first, because they were written for the changed lines.
   `killedBy` lists the killers found until then. `c-lean tests nightly` still records all of them.
 - **A mutant that changes nothing is not run.** The JavaScript and TypeScript packages note in the instrumented
   suite whether a mutant of an arithmetic or ordering operator ever changes the value of its expression. Only the

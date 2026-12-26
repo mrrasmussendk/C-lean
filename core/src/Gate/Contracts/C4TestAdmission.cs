@@ -93,7 +93,7 @@ internal static class C4TestAdmission
     /// <summary>New tests are held against the tests of the base first, and then against each other.</summary>
     private static IEnumerable<Finding> Redundant(CheckInput input, IReadOnlyList<Mutant> mutants)
     {
-        if (input.Config.Tests.Redundancy == Severities.Off.Name)
+        if (!input.Config.Tests.AdmitsOnUniqueKill)
         {
             return [];
         }

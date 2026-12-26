@@ -9,6 +9,9 @@ internal sealed record TestSettings(string MissingReport)
     /// <summary>What a fix without a test that fails on the code before it is: report, warn, block or off.</summary>
     public string Regression { get; init; } = "report";
 
+    /// <summary>Whether a new test without a kill of its own can stop a change. Otherwise a check does not look for every killer.</summary>
+    public bool AdmitsOnUniqueKill => Redundancy == Severities.Block.Name || Redundancy == Severities.Warn.Name;
+
     /// <summary>Languages whose test files run independently in deterministic, isolated processes.</summary>
     public IReadOnlyList<string> IsolatedFiles { get; init; } = [];
 
