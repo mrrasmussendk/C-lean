@@ -1,8 +1,8 @@
 #!/bin/sh
-# Real bugs that the tests miss: `bench/bugs/run`. Speed: `bench/bugs/run speed`. Needs uv and an installed c-lean.
+# Real bugs that the tests miss: `bench/bugs/run`. Speed: `bench/bugs/run speed`. Bugs the mutants were not chosen on: `bench/bugs/run fresh`. Needs uv and an installed c-lean.
 here="$(cd "$(dirname "$0")" && pwd)"
 for tool in uv c-lean git; do
   command -v "$tool" >/dev/null 2>&1 || { echo "bench: $tool is missing from the PATH." >&2; exit 2; }
 done
-case "${1:-}" in speed) shift; set -- "$here/speed.py" "$@" ;; *) set -- "$here" "$@" ;; esac
+case "${1:-}" in speed|fresh) name="$1"; shift; set -- "$here/$name.py" "$@" ;; *) set -- "$here" "$@" ;; esac
 exec uv run --no-project --quiet --compile-bytecode --python 3.13 --with pip --with 'numpy==2.5.5' --with 'pyarrow==27.0.0' --with 'pytest==9.2.0' --with 'coverage==7.18.1' --with 'ruff==0.17.8' --with 'pyyaml==6.0.5' python "$@"

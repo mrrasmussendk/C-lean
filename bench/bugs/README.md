@@ -5,6 +5,7 @@ Tests are green, and the code is wrong. Does C-Lean stop it? No model and no API
 ```sh
 bench/bugs/run          # about 366 full checks; needs uv, git and an installed c-lean
 bench/bugs/run speed    # the check after an edit, on real packages; run it on an idle machine
+bench/bugs/run fresh    # both modes on bugs that the mutants were not chosen on; about 90 minutes
 ```
 
 ## Method
@@ -40,7 +41,7 @@ The thorough rows are for `tests.mutants: thorough`, which is off by default: `b
 - **Thorough mutants find more weak tests and stop more correct code.** They stop 24 more bugs than the default and 25 more correct solutions.
   With full line and branch coverage they stop 60 of 68 bugs. The tests they ask for reveal the bug in 76 of 111 cases, against 43 by default
   and 48 for as many random tests. A check takes 5.5 s instead of 4.1 s in the median. We chose these mutants while looking at the bugs that
-  got through here, so expect less than 95% on other code.
+  got through here, so [other bugs](#bugs-it-was-not-tuned-on) are the better test.
 - **It finds what coverage cannot.** In 68 cases the tests cover every line and branch and still miss the bug. The test check stops 31 of them
   (46%, 34–57%).
 - **The tests it asks for find the bug.** We added a test for each surviving mutant, with inputs from
@@ -52,6 +53,31 @@ The thorough rows are for `tests.mutants: thorough`, which is off by default: `b
   to 300 inputs did, so the mutant probably behaves like the code and a person has to waive it. For 2 there were no inputs.
 - **Do not quote the 75%.** The style rules also stop correct code that was not written to them. After the test check, `GR01`, which asks for
   type annotations, stops the most: 18 of the 122 correct solutions.
+
+## Bugs it was not tuned on
+
+`bench/bugs/run fresh` runs both modes, unchanged, on bugs from two other sources:
+
+- [QuixBugs](https://huggingface.co/datasets/Muennighoff/quixbugs): classic algorithms with a bug on one line. All 28 usable cases.
+- [CodeContests](https://huggingface.co/datasets/deepmind/code_contests): wrong Python submissions to programming contests, each with the most
+  similar correct submission and the first 10 official tests. 72 of 156 usable cases, chosen at random; one is left out because its tests fail in pytest.
+
+As above, the tests that notice the bug are removed. The figures count the test check only.
+
+| Stops the change | Bug, tests miss it | Correct code, same weakened tests | Correct code, all its tests |
+| --- | --- | --- | --- |
+| 100% line and branch coverage | 59 of 99 (60%, 50–69%) | 58 (59%) | 34 (34%, 26–44%) |
+| Default | 78 (79%, 70–86%) | 80 (81%) | 54 (55%, 45–64%) |
+| Thorough | 92 (93%, 86–97%) | 92 (93%) | 77 (78%, 69–85%) |
+| Thorough, QuixBugs only | 25 of 28 (89%, 73–96%) | 26 (93%) | 13 (46%, 30–64%) |
+| Thorough, CodeContests only | 67 of 71 (94%, 86–98%) | 66 (93%) | 64 (90%, 81–95%) |
+
+- **The share of bugs holds up**: 93% here, 93% on the bugs it was tuned on.
+- **So does the cost, and it is worse here.** Thorough stops 14 more bugs than the default and 23 more correct programs. On contest programs it stops
+  nearly everything, right or wrong, so there it says little about the code. We did not check how many of these programs had a real gap in the tests.
+- **With full line and branch coverage** thorough stops 33 of 40 bugs, the default 22.
+- **It is slower**: 14.5 s against 6 s in the median. A mutant that never ends costs up to 30 s, and one program took six minutes.
+- **The style rules are left out** because `FX01` stops every contest program, right or wrong, for reading its input directly.
 
 ## What it does not show
 

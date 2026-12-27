@@ -30,7 +30,7 @@ GATES = {
 
 def text(path):
     head, *rows = [json.loads(line) for line in path.read_text().splitlines()]
-    used = [row for row in rows if row["used"]]
+    used = [row for row in rows if row["used"] and all(row[arm]["green"] for arm in ARMS)]
     broken = [row["task"] for row in used if any(row[arm]["error"] for arm in ARMS)]
     used = [row for row in used if row["task"] not in broken]
     lines = [f"{head['version']} on {head['date']}: {len(rows)} tasks, {len(used)} usable, {len(broken)} left out because C-Lean failed {broken}", "",
