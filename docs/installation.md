@@ -127,6 +127,16 @@ predates the updater, run the current installer once with `GATE_VERSION=latest`,
 your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes the updater.
 `GATE_HOME/current` records the active release directory.
 
+### Update a repository to the release after 0.9.0
+
+**A changed line that no test reaches now blocks** (`C4.uncovered`). It was only reported before. Add a test, delete the line, or let a human
+[waive it](workflow.md#project-test-commands). To keep the old behaviour, set this in `gate.yaml`:
+
+```yaml
+tests:
+  uncovered: report
+```
+
 ### Update a repository to 0.9.0
 
 Run `c-lean init` in each repository. It adds two hooks to `.claude/settings.json` that run the tests and mutants of

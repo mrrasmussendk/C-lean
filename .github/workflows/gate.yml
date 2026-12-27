@@ -36,6 +36,7 @@ jobs:
       - run: GATE_CORPUS_JOBS=2 harness/bin/gate-corpus python
       - run: python3 packages/python/checks/check_mutants.py
       - run: python3 packages/python/checks/check_modules.py
+      - run: python3 packages/python/checks/check_edited.py
       - run: python3 packages/python/checks/check_instrument.py
       - run: python3 packages/python/checks/check_unittest.py
       - run: python3 packages/python/checks/check_switch.py

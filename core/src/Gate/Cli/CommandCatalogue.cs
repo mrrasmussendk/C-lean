@@ -55,7 +55,7 @@ internal static class CommandCatalogue
         new("contracts test", "Run the shared API examples against every implementation.", (args, _) => ContractCommand.Run(args)),
         new("tests nightly", "Build the full test kill matrix.", (args, _) => PruneCommand.Nightly(args)),
         new("tests prune", "List tests to review using the nightly matrix; never deletes tests.", (args, _) => PruneCommand.Run(args)),
-        new("tests waive", "Accept one surviving mutant that no test can detect, as a non-implementer; commit the file it writes.", WaiveCommand.Run)
+        new("tests waive", "Accept one mutant that no test can detect or reach, as a non-implementer; commit the file it writes.", WaiveCommand.Run)
         {
             Operand = "mutant", Options = [new(WaiveCommand.Because, "text", "Why no test can fail for this mutant.")],
         },

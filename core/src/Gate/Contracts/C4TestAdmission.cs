@@ -6,7 +6,7 @@ namespace Gate.Contracts;
 internal static class C4TestAdmission
 {
     private const string Survived = "Survived";
-    private const string Uncovered = "NoCoverage";
+    private const string Uncovered = Mutation.NoCoverage;
     private const int ReplacementLength = 60;
 
     /// <summary>Two different tests often share one or two sampled kills. Fewer than this many say nothing about them.</summary>
@@ -70,7 +70,11 @@ internal static class C4TestAdmission
         var survivors = mutants
             .Where(mutant => mutant.Status == Survived && !Matches(waivers, mutant))
             .Select(mutant => Blocking.At("C4.survivor", new Location(mutant.File, mutant.Line), $"mutant {Described(mutant)} on changed line {mutant.Line} of {mutant.File} is covered by tests and none of them fails for it. {nearby.Advice(mutant)}. If the code behaves the same with it for every input, leave the code as it is and tell a human why; they can run `c-lean tests waive '{mutant.Id}' --because \"<why>\"`."));
-        var uncovered = mutants.Where(mutant => mutant.Status == Uncovered).Select(Unreached);
+        var severity = Severities.Named(input.Config.Tests.Uncovered);
+        var uncovered = mutants
+            .Where(mutant => mutant.Status == Uncovered && !Matches(waivers, mutant))
+            .GroupBy(mutant => new Location(mutant.File, mutant.Line))
+            .Select(line => Unreached(line.Key, [.. line], Extent(line.Key, mutants)) with { Severity = severity });
         return survivors.Concat(uncovered);
     }
 
@@ -84,11 +88,16 @@ internal static class C4TestAdmission
         return line.Length > ReplacementLength ? line[..ReplacementLength] + "…" : line;
     }
 
-    private static Finding Unreached(Mutant mutant) =>
-        new("C4.uncovered", Severities.Report, new Location(mutant.File, mutant.Line), $"C4.uncovered: no test covers mutant {mutant.Mutator} on a changed line. Cover the line.")
+    /// <summary>One finding per line: one test that reaches it answers for every mutant on it.</summary>
+    private static Finding Unreached(Location line, IReadOnlyList<Mutant> mutants, string extent) =>
+        new("C4.uncovered", Severities.Block, line, $"C4.uncovered: no test reaches {extent} changed line {line.Line} of {line.File}, so nothing shows that it works. Add a test that runs it and asserts on the result, or delete the line if nothing needs it. If no test can reach it, tell a human why; they can run {string.Join(" and ", mutants.Select(mutant => $"`c-lean tests waive '{mutant.Id}' --because \"<why>\"`"))}.")
         {
-            Fingerprint = $"C4.uncovered|{Key(mutant)}",
+            Fingerprint = $"C4.uncovered|{line.File}:{line.Line}",
         };
+
+    /// <summary>A test may run `a or b * 2` and never get to `b * 2`.</summary>
+    private static string Extent(Location line, IReadOnlyList<Mutant> mutants) =>
+        mutants.Any(mutant => mutant.File == line.File && mutant.Line == line.Line && mutant.Status != Uncovered) ? "a part of" : "any of";
 
     /// <summary>New tests are held against the tests of the base first, and then against each other.</summary>
     private static IEnumerable<Finding> Redundant(CheckInput input, IReadOnlyList<Mutant> mutants)
@@ -125,6 +134,4 @@ internal static class C4TestAdmission
             && (pattern.Code.Length == 0 || pattern.Code == mutant.Code)
             && (pattern.Replacement.Length == 0 || pattern.Replacement == mutant.Replacement)
             && (pattern.Context.Length == 0 || pattern.Context == mutant.Context));
-
-    private static string Key(Mutant mutant) => $"{mutant.File}:{mutant.Line}:{mutant.Mutator}";
 }

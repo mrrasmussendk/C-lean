@@ -8,7 +8,7 @@ using Gate.Parse;
 
 namespace Gate.Cli;
 
-/// <summary>`c-lean tests waive`: a human accepts one surviving mutant that no test can tell from the code.</summary>
+/// <summary>`c-lean tests waive`: a human accepts one mutant that no test can tell from the code, or that no test can reach.</summary>
 internal static class WaiveCommand
 {
     public const string Because = "--because";
@@ -42,9 +42,9 @@ internal static class WaiveCommand
     {
         var known = config.Languages.Select(language => Path.Combine(root, Layout.HeadOut, language, "mutation.json"))
             .SelectMany(path => Documents.Read(path, MutationText.Mutants))
-            .Where(mutant => mutant.Status == Mutation.Survived).ToList();
+            .Where(mutant => mutant.Status is Mutation.Survived or Mutation.NoCoverage).ToList();
         var mutant = known.FirstOrDefault(mutant => mutant.Id == id)
-            ?? throw new GateFailure($"'{id}' is no surviving mutant of the last check. {(known.Count > 0 ? $"These are: {string.Join(", ", known.Select(mutant => mutant.Id))}." : "It left none.")}");
+            ?? throw new GateFailure($"'{id}' is no surviving or unreached mutant of the last check. {(known.Count > 0 ? $"These are: {string.Join(", ", known.Select(mutant => mutant.Id))}." : "It left none.")}");
         return mutant.Code.Length > 0 ? mutant : throw new GateFailure($"The last check did not save the source line of '{id}'. Run `c-lean check` again.");
     }
 

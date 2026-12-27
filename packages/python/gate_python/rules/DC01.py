@@ -8,7 +8,7 @@ ADVICE = "Delete it, or use it from production code"
 
 
 def check(analysis: Analysis) -> list[Finding]:
-    unused = privates.unreferenced(analysis.program)
+    unused = privates.unreferenced(analysis)
     return [
         Finding(
             RULE,

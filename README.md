@@ -33,12 +33,13 @@ process/file adapters.
 Yes, some that green tests and full coverage let through. We took 122 Python functions with a bug written by a person, and kept only the
 tests that do not notice it.
 
-| Measured with C-Lean 0.9.0 | Result |
+| Measured on the current source | Result |
 | --- | --- |
-| Bugs stopped although the tests covered **every line and branch** | **27 of 68** (40%) |
+| Bugs stopped although the tests covered **every line and branch** | **31 of 68** (46%) |
+| All of the bugs stopped, whatever the coverage | **82 of 122** (67%) |
 | Bug found by the tests C-Lean asked for, where it could ask for one | **43 of 46** (93%), against 56% for as many random tests |
 | Correct code with its full tests that is stopped too | 35 of 122 (29%); at least 10 had a real gap in the tests |
-| Wait after an edit, median | 0.7 s on Flask (7,000 lines), 2.3 s on Rich (23,000), 13 s on Django (134,000) |
+| Wait after an edit, median | 0.5 s on Flask (7,000 lines), 0.9 s on Rich (23,000), 4 s on Django (134,000) |
 
 These count the test check only, not the style rules. [Method, all results and limits](bench/bugs/README.md): it needs no
 model or API key, so you can run it yourself.

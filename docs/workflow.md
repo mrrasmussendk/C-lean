@@ -468,6 +468,9 @@ ignore:
   - {path: "scripts/**", mutator: CallStatement}
 ```
 
+A changed line that no test reaches blocks too (`C4.uncovered`). Set `tests.uncovered: report` in `gate.yaml` if your tests
+cannot run all of your code yet.
+
 Some mutants cannot be killed: `if weight > 20: fee += (weight - 20) * 5` gives the same fee with `>=`.
 The code should not be bent for such a mutant. The finding names it, and a human accepts it:
 

@@ -52,8 +52,7 @@ Made so that the gate needs no other tool; each is specified in `native-contract
   Stryker schema and traces as OTLP spans, so those tools' output remains readable.
 - **Coverage without a coverage tool.** Mutants are compiled in behind a switch, and
   the switched code reports which mutants a run reaches. A mutant no test reaches is
-  `NoCoverage` and is reported, not blocked, as the spec's "changed, covered lines"
-  requires. Where a package cannot switch a mutant, it is applied by replacing bytes
+  `NoCoverage`; what that does to the change is under "Changes from a benchmark of real bugs". Where a package cannot switch a mutant, it is applied by replacing bytes
   and then cannot be told apart from an uncovered one: it blocks if it survives.
 - **Conservative test selection.** Static reverse reachability is used only when adapters
   explicitly assert call completeness and the changed region/test identifiers resolve.
@@ -194,3 +193,15 @@ files were needed to say whether that test was the only killer, which was report
 - **The test files of the change run first.** They reached 129 of the 132 mutants.
 
 The mutants of that change now take 2 min 9 s on four cores, and all 132 are still killed.
+
+## Changes from a benchmark of real bugs
+
+[The benchmark](../bench/bugs/README.md) has 122 bugs that green tests miss, and the correct code as a control.
+
+- **A changed line that no test reaches now blocks.** It was reported only, so a change with no test for a branch could merge while one with a
+  weak test for it could not. `tests.uncovered: report` keeps the old behaviour.
+- **The check after an edit works out types for the edited file only.** The Python adapter worked them out for the whole project and dropped the rest.
+  It still parses every file, because a name can be defined or used anywhere.
+- **Survivors that no test can kill are still left to a human.** In 23 of the 35 correct solutions that were stopped, no input showed a difference. Most of
+  these mutants are in a guard or a boundary that the rest of the function makes redundant. A rule on syntax cannot tell them from the real gaps in
+  10 others, so none was added.

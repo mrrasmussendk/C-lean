@@ -40,8 +40,9 @@ class NullUse:
 
 def null_uses(analysis: Analysis) -> list[NullUse]:
     program = analysis.program
-    production = [module for module in program.modules.values() if not module.test]
-    functions = [function for function in program.all_functions if not program.modules[function.path].test]
+    production = [module for module in program.modules.values() if not module.test and analysis.judges(module.path)]
+    judged = {module.path for module in production}
+    functions = [function for function in program.all_functions if function.path in judged]
     returned = chain.from_iterable(_returned(function, program) for function in functions)
     located = chain.from_iterable(scopes.scoped_nodes(module, program) for module in production)
     passed = chain.from_iterable(_passed(item) for item in located)

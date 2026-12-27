@@ -8,7 +8,7 @@ from gate_python.runtime_names import HELPER_FILE, HELPER_FILES, MUTANT_FILE
 
 def outputs_of(inputs: Inputs) -> Outputs:
     config = configuration.config_of(inputs)
-    built = build.build(inputs.sources, config)
+    built = build.build(inputs.sources, config, inputs.edited)
     analysis = Analysis(built.program, config, inputs.projects, inputs.edited)
     findings = sarif.document(runner.results_of(analysis), analysis)
     if inputs.edited:

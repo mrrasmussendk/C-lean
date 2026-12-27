@@ -4,7 +4,7 @@ import ast
 from dataclasses import replace
 from typing import Iterable, Mapping
 
-from gate_python import bindings, signature
+from gate_python import bindings, ondemand, signature
 from gate_python.model import FunctionInfo, Module, Program, Scope, TypeRef
 from gate_python.resolve import UNANNOTATED, UNKNOWN, annotation_type, element_type, entered_type, type_of
 from gate_python.syntax import body_nodes, declared_outside, own_nodes
@@ -12,18 +12,25 @@ from gate_python.syntax import body_nodes, declared_outside, own_nodes
 BOOLEAN = TypeRef("builtins.bool")
 
 
-def environments(program: Program) -> dict[str, Mapping[str, TypeRef]]:
+def environments(program: Program) -> Mapping[str, Mapping[str, TypeRef]]:
     """Local types by function key, and module variable types by module path."""
-    staged = replace(program, envs={module.path: _module_types(module, program) for module in program.modules.values()})
-    envs: dict[str, Mapping[str, TypeRef]] = dict(staged.envs)
-    for function in sorted(staged.all_functions, key=_depth):
-        outer = envs[staged.functions[function.parent].key] if function.parent else {}
-        envs[function.key] = _function_types(function, Scope(staged, staged.modules[function.path], outer))
+    at_top = ondemand.table(program.modules, lambda path: _module_types(program.modules[path], program))
+    staged = replace(program, envs=at_top)
+    by_key = {function.key: function for function in program.all_functions}
+
+    def entry(key: str) -> Mapping[str, TypeRef]:
+        return _nested_types(by_key[key], staged, envs) if key in by_key else at_top[key]
+
+    envs = ondemand.table([*program.modules, *by_key], entry)
     return envs
 
 
-def _depth(function: FunctionInfo) -> int:
-    return function.qualified.count(".")
+def _nested_types(
+    function: FunctionInfo, program: Program, envs: Mapping[str, Mapping[str, TypeRef]]
+) -> Mapping[str, TypeRef]:
+    """The function's own names over those of the functions around it."""
+    outer = envs[program.functions[function.parent].key] if function.parent else {}
+    return _function_types(function, Scope(program, program.modules[function.path], outer))
 
 
 def _module_types(module: Module, program: Program) -> dict[str, TypeRef]:

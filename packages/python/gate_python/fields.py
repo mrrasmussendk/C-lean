@@ -1,8 +1,9 @@
 """Works out the types of the fields of every class under the root from annotations and constructor assignments."""
 
 import ast
+from typing import Mapping
 
-from gate_python import signature
+from gate_python import ondemand, signature
 from gate_python.environment import parameter_types
 from gate_python.model import ClassInfo, FunctionInfo, Program, Scope, TypeRef
 from gate_python.resolve import annotation_type, type_of
@@ -11,8 +12,8 @@ from gate_python.syntax import body_nodes, decorator_names
 PROPERTY = "property"
 
 
-def field_types(program: Program) -> dict[str, dict[str, TypeRef]]:
-    return {info.qualified: _class_fields(info, program) for info in program.classes.values()}
+def field_types(program: Program) -> Mapping[str, Mapping[str, TypeRef]]:
+    return ondemand.table(program.classes, lambda name: _class_fields(program.classes[name], program))
 
 
 def _class_fields(info: ClassInfo, program: Program) -> dict[str, TypeRef]:

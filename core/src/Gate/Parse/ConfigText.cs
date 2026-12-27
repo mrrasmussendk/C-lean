@@ -68,6 +68,7 @@ internal static class ConfigText
         {
             Redundancy = Yaml.Keys(map).Contains("redundancy") ? Yaml.Text(map, "redundancy") : "report",
             Regression = Yaml.Keys(map).Contains("regression") ? Yaml.Text(map, "regression") : "report",
+            Uncovered = Yaml.Keys(map).Contains("uncovered") ? Yaml.Text(map, "uncovered") : "block",
             IsolatedFiles = Yaml.Texts(map, "isolated_files"),
             Commands = Table(Yaml.Map(map, "commands")),
             Setup = Table(Yaml.Map(map, "setup")),

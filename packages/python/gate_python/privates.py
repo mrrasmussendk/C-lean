@@ -1,15 +1,17 @@
 """Finds non-public symbols (leading underscore) and the references production code makes to them."""
 
 import ast
+import re
 from dataclasses import dataclass
 from itertools import chain
 
 from gate_python import signature
-from gate_python.model import ClassInfo, FunctionInfo, Module, Program
+from gate_python.model import Analysis, ClassInfo, FunctionInfo, Module, Program
 from gate_python.syntax import body_nodes, is_dunder, own_nodes
 
 MODULE_LEVEL = "module-level"
 MEMBER = "member"
+WORD = re.compile(r"\w+")
 
 
 @dataclass(frozen=True)
@@ -24,15 +26,32 @@ class Private:
     anchor: str
 
 
-def unreferenced(program: Program) -> list[Private]:
+def unreferenced(analysis: Analysis) -> list[Private]:
+    """The unused symbols of the judged files. The references to them may be in any file."""
+    program = analysis.program
     production = [module for module in program.modules.values() if not module.test]
-    declared = list(chain.from_iterable(_declared(module, program) for module in production))
-    nodes = list(chain.from_iterable(ast.walk(module.tree) for module in production))
+    declared = _declared_in([module for module in production if analysis.judges(module.path)], program)
+    nodes = _nodes_that_may_name(declared, production)
     members = _member_reads(nodes)
     imported = _imported_names(nodes)
     first = {(private.path, private.kind, private.name): private for private in reversed(declared)}
     unused = [private for private in first.values() if private.name not in members and not _is_named(private, program)]
     return [private for private in unused if private.kind != MODULE_LEVEL or private.name not in imported]
+
+
+def _declared_in(modules: list[Module], program: Program) -> list[Private]:
+    return list(chain.from_iterable(_declared(module, program) for module in modules))
+
+
+def _nodes_that_may_name(declared: list[Private], production: list[Module]) -> list[ast.AST]:
+    names = {private.name for private in declared}
+    naming = [module for module in production if _may_name(module, names)]
+    return list(chain.from_iterable(ast.walk(module.tree) for module in naming))
+
+
+def _may_name(module: Module, names: set[str]) -> bool:
+    """Whether the text holds one of the names. Python also accepts other spellings of a name, but none in plain ASCII."""
+    return not module.text.isascii() or not names.isdisjoint(WORD.findall(module.text))
 
 
 def _member_reads(nodes: list[ast.AST]) -> set[str]:

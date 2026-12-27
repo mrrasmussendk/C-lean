@@ -1,0 +1,4 @@
+description: No test reaches a mutant on a changed line.
+exit: 1
+rules:
+- C4.uncovered
