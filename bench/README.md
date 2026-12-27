@@ -1,5 +1,7 @@
 # The C-Lean benchmark
 
+This one compares coding agents and costs money. [Real bugs that the tests miss](bugs/README.md) is free to run.
+
 Does C-Lean make a coding agent's work better, compared with cheaper ways to ask for the same? It runs Claude Code on
 [SlopCodeBench](https://github.com/SprocketLab/slop-code-bench), where an agent keeps extending its own program, in five arms:
 

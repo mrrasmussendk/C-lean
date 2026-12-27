@@ -28,6 +28,21 @@ C#, JavaScript, TypeScript, and Python adapters are bundled. Other adapters can 
 Rules and contracts evaluate collected evidence; effects stay in the collectors and
 process/file adapters.
 
+## Does it catch real bugs?
+
+Yes, some that green tests and full coverage let through. We took 122 Python functions with a bug written by a person, and kept only the
+tests that do not notice it.
+
+| Measured with C-Lean 0.9.0 | Result |
+| --- | --- |
+| Bugs stopped although the tests covered **every line and branch** | **27 of 68** (40%) |
+| Bug found by the tests C-Lean asked for, where it could ask for one | **43 of 46** (93%), against 56% for as many random tests |
+| Correct code with its full tests that is stopped too | 35 of 122 (29%); at least 10 had a real gap in the tests |
+| Wait after an edit, median | 0.7 s on Flask (7,000 lines), 2.3 s on Rich (23,000), 13 s on Django (134,000) |
+
+These count the test check only, not the style rules. [Method, all results and limits](bench/bugs/README.md): it needs no
+model or API key, so you can run it yourself.
+
 ## Get started
 
 Two commands, the second one in your project:
