@@ -59,7 +59,7 @@ internal static class RuleTable
             .Told("Delete every private symbol that production code does not use. Use in tests does not count."),
         Block("DC02", "Comments must not contain code", "on", "Delete the commented-out code; version control keeps it.")
             .Told("Do not leave commented-out code. Delete it."),
-        Warn("DC03", "A numeric literal other than -1, 0 and 1 must be a named constant in production code", "on", "Give the number a name that says what it means.")
+        Report("DC03", "A numeric literal other than -1, 0 and 1 must be a named constant in production code", "on", "Give the number a name that says what it means.")
             .Told("Give every number in production code other than -1, 0 and 1 a name: make it a constant, or put it in a named constant table."),
         Warn("FR01", "An abstraction with exactly one production implementation and exactly one production consumer must sit on a boundary declared in the architecture model", "on", "Use the implementation directly, or declare the boundary in architecture.yaml.")
             .Told("Do not add an interface or abstract class that has one implementation and one consumer, unless it sits on a boundary declared in `architecture.yaml`. Use the implementation directly."),

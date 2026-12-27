@@ -150,7 +150,7 @@ echo "<testsuite><testcase name='first' time='$seconds'>$result</testcase></test
 
     def isolated_suite(self, partial=False):
         config = self.root / "gate.yaml"
-        config.write_text(config.read_text().replace("  commands:", "  isolated_files: [python]\n  uncovered: report\n  commands:"))
+        config.write_text(config.read_text().replace("  commands:", "  isolated_files: [python]\n  commands:"))
         self.commit_suite(EMPTY, 0)
         shutil.copy(SAMPLE / "calc.py", self.root)
         (self.root / "wrapper.py").write_text("from calc import add\n")
@@ -215,7 +215,7 @@ echo '</testsuite>' >> "$GATE_JUNIT"
     def settled_suite(self):
         """Both test files kill the only mutant, and the base has them already. Answers the runs that took."""
         config = self.root / "gate.yaml"
-        config.write_text(config.read_text().replace("  commands:", "  isolated_files: [python]\n  uncovered: report\n  commands:"))
+        config.write_text(config.read_text().replace("  commands:", "  isolated_files: [python]\n  commands:"))
         shutil.copy(SAMPLE / "calc.py", self.root)
         for name in ("test_a.py", "test_b.py"):
             (self.root / name).write_text("from calc import add\n")

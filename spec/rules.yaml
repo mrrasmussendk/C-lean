@@ -40,7 +40,7 @@ rules:
          instruction: "Delete every private symbol that production code does not use. Use in tests does not count."}
   DC02: {owner: native, severity: block, definition: "Comments must not contain code",
          instruction: "Do not leave commented-out code. Delete it."}
-  DC03: {owner: native, severity: warn, definition: "A numeric literal other than -1, 0 and 1 must be a named constant in production code",
+  DC03: {owner: native, severity: report, definition: "A numeric literal other than -1, 0 and 1 must be a named constant in production code",
          instruction: "Give every number in production code other than -1, 0 and 1 a name: make it a constant, or put it in a named constant table."}
   FR01: {owner: core, severity: warn, definition: "An abstraction with exactly one production implementation and exactly one production consumer must sit on a boundary declared in the architecture model",
          instruction: "Do not add an interface or abstract class that has one implementation and one consumer, unless it sits on a boundary declared in `architecture.yaml`. Use the implementation directly."}

@@ -33,7 +33,7 @@ internal static class RuleTable
         new("DU01", Block, CloneStatements),
         new("ER01", Block, 0), new("ER02", Block, 0), new("ER03", Report, 0),
         new("CP01", Warn, 1),
-        new("DC01", Block, 0), new("DC02", Block, 0), new("DC03", Warn, 0),
+        new("DC01", Block, 0), new("DC02", Block, 0), new("DC03", Report, 0),
         new("FR01", Warn, 0), new("FR02", Warn, ForwardedPercent), new("FR03", Warn, ExtractBalance),
         new("FR04", Report, IndirectionDepth),
         new("NM01", Warn, 0),

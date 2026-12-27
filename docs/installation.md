@@ -129,13 +129,18 @@ your chosen `GATE_LANGUAGES` and no `GATE_ARCHIVE`. Use a release that includes 
 
 ### Update a repository to the release after 0.9.0
 
-**A changed line that no test reaches now blocks** (`C4.uncovered`). It was only reported before. Add a test, delete the line, or let a human
-[waive it](workflow.md#project-test-commands). To keep the old behaviour, set this in `gate.yaml`:
+Nothing gets stricter or looser by itself. `c-lean init` writes two new defaults for new repositories; an existing `gate.yaml` keeps
+what it says. To take them over, set them yourself:
 
 ```yaml
+rules:
+  DC03: {severity: report}  # unnamed numbers no longer need an acknowledgement
 tests:
-  uncovered: report
+  uncovered: block          # a changed line that no test reaches stops the change
 ```
+
+The line is in the findings as `C4.uncovered`. Add a test, delete the line, or let a human
+[waive it](workflow.md#project-test-commands).
 
 ### Update a repository to 0.9.0
 

@@ -26,10 +26,12 @@ The source after 0.9.0, 2026-12-27. Shares have a 95% Wilson interval.
 | 100% line and branch coverage | 54 (44%, 36–53%) | 54 (44%) | 8 (7%, 3–12%) |
 | C-Lean 0.9.0, test check | 65 (53%, 44–62%) | 73 (60%) | 35 (29%, 21–37%) |
 | **C-Lean now, test check** | **82 (67%, 58–75%)** | 87 (71%) | 35 (29%, 21–37%) |
-| C-Lean now, all rules | 104 (85%, 78–90%) | 107 (88%) | 86 (70%, 62–78%) |
+| C-Lean 0.9.0, all rules | 97 (80%, 71–86%) | 99 (81%) | 86 (70%, 62–78%) |
+| C-Lean now, all rules | 92 (75%, 67–82%) | 92 (75%) | 49 (40%, 32–49%) |
 
-The first run showed that 0.9.0 only reported changed lines that no test reaches. They block now. We changed that after seeing these cases,
-so the gain is measured on the same data that suggested it.
+The first run showed that 0.9.0 only reported changed lines that no test reaches. They block now in a repository
+set up with `c-lean init`. `DC03`, the rule on unnamed numbers, stopped 60 correct solutions and is a report now. We changed both after seeing
+these cases, so the gain is measured on the same data that suggested it. "All rules" now is the last full run with the `DC03` findings left out.
 
 - **It finds what coverage cannot.** In 68 cases the tests cover every line and branch and still miss the bug. The test check stops 31 of them
   (46%, 34–57%).
@@ -40,8 +42,8 @@ so the gain is measured on the same data that suggested it.
 - **It judges the tests, not the bug.** Correct code with the same weakened tests is stopped about as often.
 - **It also stops correct code with its full tests**, in 35 cases. In 10 of those, an extra input showed a real gap in the tests. In 23 none of up
   to 300 inputs did, so the mutant probably behaves like the code and a person has to waive it. For 2 there were no inputs.
-- **Do not quote the 85%.** The style rules stop correct code almost as often: this code was not written to them. `DC03` stopped 60 of the
-  122 correct solutions and `GR01` 18.
+- **Do not quote the 75%.** The style rules also stop correct code that was not written to them. After the test check, `GR01`, which asks for
+  type annotations, stops the most: 18 of the 122 correct solutions.
 
 ## What it does not show
 

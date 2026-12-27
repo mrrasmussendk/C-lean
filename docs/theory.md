@@ -268,7 +268,7 @@ and a test runner honoring this protocol, consistent with the assumptions requir
 
 ## Treat mutation evidence as evidence
 
-C4 blocks failing tests, unwaived covered survivors and changed lines that no test reaches. Whether a new test has a unique
+C4 blocks failing tests, unwaived covered survivors and, with `uncovered: block`, changed lines that no test reaches. Whether a new test has a unique
 mutant kill is left to the nightly run by default, because finding every killer of a mutant
 means running every test that reaches it:
 
@@ -276,7 +276,7 @@ means running every test that reaches it:
 tests:
   redundancy: report  # report (default), warn, block, or off
   regression: report  # the same values; for changes recorded as a fix
-  uncovered: block    # the same values; for changed lines that no test reaches
+  uncovered: block    # the same values; for changed lines that no test reaches. Without it: report
 ```
 
 With `warn` or `block`, a new test is compared with the tests that were there, and then with the other new

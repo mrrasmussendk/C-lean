@@ -9,8 +9,8 @@ internal sealed record TestSettings(string MissingReport)
     /// <summary>What a fix without a test that fails on the code before it is: report, warn, block or off.</summary>
     public string Regression { get; init; } = "report";
 
-    /// <summary>What a changed line is that no test reaches: block, warn, report or off.</summary>
-    public string Uncovered { get; init; } = "block";
+    /// <summary>What a changed line is that no test reaches: block, warn, report or off. `c-lean init` writes block, so that an update stops nobody.</summary>
+    public string Uncovered { get; init; } = "report";
 
     /// <summary>Whether a new test without a kill of its own can stop a change. Otherwise a check does not look for every killer.</summary>
     public bool AdmitsOnUniqueKill => Redundancy == Severities.Block.Name || Redundancy == Severities.Warn.Name;

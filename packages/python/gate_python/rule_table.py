@@ -57,7 +57,7 @@ ROWS: tuple[RuleRow, ...] = (
     RuleRow("CP01", NATIVE, WARN, CP01_LIMIT),
     RuleRow("DC01", NATIVE, BLOCK, NO_LIMIT),
     RuleRow("DC02", NATIVE, BLOCK, NO_LIMIT),
-    RuleRow("DC03", NATIVE, WARN, NO_LIMIT),
+    RuleRow("DC03", NATIVE, REPORT, NO_LIMIT),
     RuleRow("FR01", CORE, WARN, NO_LIMIT),
     RuleRow("FR02", NATIVE, WARN, FR02_LIMIT),
     RuleRow("FR03", CORE, WARN, FR03_LIMIT),

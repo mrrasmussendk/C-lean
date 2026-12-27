@@ -1,3 +1,3 @@
-description: tests.uncovered is report, so a changed line that no test reaches does not block.
+description: A repository without tests.uncovered gets a report for a changed line that no test reaches, and is not blocked.
 exit: 0
 rules: []

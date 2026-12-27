@@ -39,7 +39,7 @@ The gate blocks a merge when a change breaks a rule in this spec. It is built as
 | report | Recorded as a trend; never stops a change |
 | off | The rule is not enforced; its findings are not written |
 
-A new rule ships at report, and is promoted only after it has been measured on real changes.
+A new rule ships at report, and is promoted only after it has been measured on real changes. A stricter default is for new repositories: `c-lean init` writes it into `gate.yaml`, and an update never makes an existing repository stricter by itself.
 
 A repository opts out of a rule by setting it to `off` in `gate.yaml`. Each rule is switched on its own, so opting out of one leaves the rest as they are. `gate.yaml` is a protected file: a human decides which rules a repository goes without, and the implementer cannot. The contracts C1 to C6 are not rule IDs and cannot be disabled with `rules.<ID>.severity`. Selected stages omit evaluations for diagnosis; they must not replace the complete CI check. C5 remains advisory, and C4 has an explicit missing-report policy.
 
@@ -147,7 +147,7 @@ A function means any named or anonymous callable with a body. SLOC means source 
 | --- | --- | --- | --- | --- |
 | DC01 | A non-public symbol must be referenced by production code | on | block | taste |
 | DC02 | Comments must not contain code | on | block | taste |
-| DC03 | A numeric literal other than -1, 0 and 1 must be a named constant in production code | on | warn | taste |
+| DC03 | A numeric literal other than -1, 0 and 1 must be a named constant in production code | on | report | taste |
 
 ### Fragmentation
 
@@ -287,7 +287,7 @@ A test is admitted on what it adds, not on its existence.
 
 - **Marginal kill:** a new test with no unique changed-line mutant kill is a candidate for review. It is held against the tests of the base, and then against the other new tests: when another new test makes all of its kills, and those are at least 3, the finding names that test. Of tests with equal kills one is kept. The rows of a parametrised test are judged together as one test. `tests.redundancy` defaults to `report`, which leaves this to the nightly run; `block` makes every check enforce it and `warn` requires acknowledgment. The sample does not prove redundancy.
 - **Survivors:** every surviving mutant on changed, covered lines must be killed or waived by a human. There is no score threshold. A mutant that behaves like the code for every input is waived with `c-lean tests waive`. A waiver holds for one replacement on one source line: it follows the line when it moves and ends when the line changes. An entry without `code` covers the whole path.
-- **Uncovered lines:** a changed line blocks when no test reaches one of its mutants (`C4.uncovered`), with one finding per line. `tests.uncovered` sets it to `warn`, `report` or `off`. A waiver works as for a survivor. Full coverage is not asked for: a line without a mutant is not looked at.
+- **Uncovered lines:** a changed line is a finding when no test reaches one of its mutants (`C4.uncovered`), with one finding per line. `c-lean init` writes `tests.uncovered: block`; a repository without the setting gets a report. `warn` and `off` work too. A waiver works as for a survivor. Full coverage is not asked for: a line without a mutant is not looked at.
 - **Survivor messages:** the finding shows what the code becomes and names tests that reach the line, so that an existing test can be strengthened instead of a new one added.
 - **Regression proof:** when the change record's reason is `fix`, the head's test files also run on the production code of the base. At least one test that passes on the head must fail there. Such a test is never reported as redundant. Without one, `C4.regression` is reported; `tests.regression` can raise it to `warn` or `block`, or switch it `off`. Tests that cannot load on the old code are no evidence, and the message says so.
 - **Ignore list:** mutants in logging, tracing and argument guards are excluded. The list is a protected path.
