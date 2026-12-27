@@ -41,7 +41,8 @@ tests that do not notice it.
 | Correct code with its full tests that is stopped too | 35 of 122 (29%); at least 10 had a real gap in the tests |
 | Wait after an edit, median | 0.5 s on Flask (7,000 lines), 0.9 s on Rich (23,000), 4 s on Django (134,000) |
 
-These count the test check only, not the style rules. [Method, all results and limits](bench/bugs/README.md): it needs no
+These count the test check only, not the style rules. For Python, the opt-in `tests.mutants: thorough` stops 116 of the 122 bugs (95%) with every
+rule on, but also 74 of the 122 correct solutions (61%). We tuned it on these same bugs, so expect less elsewhere. [Method, all results and limits](bench/bugs/README.md): it needs no
 model or API key, so you can run it yourself.
 
 ## Get started

@@ -40,6 +40,7 @@ jobs:
       - run: python3 packages/python/checks/check_instrument.py
       - run: python3 packages/python/checks/check_unittest.py
       - run: python3 packages/python/checks/check_switch.py
+      - run: python3 packages/python/checks/check_thorough.py
       - run: tools/selfhost python
       - run: tools/selfhost harness
 

@@ -1,9 +1,16 @@
 """The three commands from loaded inputs to what must be written. Pure."""
 
-from gate_python import build, configuration, globs, graph, instrumenting, mutation, runner, sarif, switching, units
+from typing import Mapping
+
+from gate_python import build, configuration, globs, graph, instrumenting, mutated_parts, mutation, runner, sarif, switching, thorough_parts, units
 from gate_python.build import Built
 from gate_python.model import Analysis, Config, Inputs, Outputs, Problem
 from gate_python.runtime_names import HELPER_FILE, HELPER_FILES, MUTANT_FILE
+
+FINDERS: Mapping[str, mutation.Finder] = {
+    configuration.STANDARD: mutated_parts.parts_of,
+    configuration.THOROUGH: thorough_parts.more_parts_of,
+}
 
 
 def outputs_of(inputs: Inputs) -> Outputs:
@@ -26,7 +33,7 @@ def outputs_of(inputs: Inputs) -> Outputs:
 def mutants_of(inputs: Inputs) -> Outputs:
     config = configuration.config_of(inputs)
     built = build.build(inputs.sources, config)
-    mutants = mutation.found(built.program, configuration.line_ranges(inputs.line_filters))
+    mutants = mutation.found(built.program, configuration.line_ranges(inputs.line_filters), FINDERS[config.mutants])
     return Outputs({"mutants.json": mutation.document(mutants, None)}, {}, _problems(inputs, built, config))
 
 
@@ -34,7 +41,7 @@ def switched_mutants(inputs: Inputs) -> Outputs:
     """The mutants, and every production file that holds one rewritten with each mutant behind a switch."""
     config = configuration.config_of(inputs)
     built = build.build(inputs.sources, config)
-    mutants = mutation.found(built.program, configuration.line_ranges(inputs.line_filters))
+    mutants = mutation.found(built.program, configuration.line_ranges(inputs.line_filters), FINDERS[config.mutants])
     rewrites = switching.switched_files(built.program, mutants, inputs.root)
     failed = frozenset(name for rewrite in rewrites for name in rewrite.failed)
     sources = {rewrite.path: rewrite.text for rewrite in rewrites}

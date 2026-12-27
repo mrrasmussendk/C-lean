@@ -202,6 +202,7 @@ The mutants of that change now take 2 min 9 s on four cores, and all 132 are sti
   weak test for it could not. `c-lean init` writes `tests.uncovered: block`. A repository without the setting keeps the report, so an update stops nobody.
 - **DC03 is a report by default.** It stopped 60 of the 122 correct solutions, more than any other rule, and rests on taste. An existing `gate.yaml`
   names its severity and keeps it.
+- **`tests.mutants: thorough`** adds mutants of values, filters, operands and calls in Python. It is opt-in, because it also stops more correct code.
 - **The check after an edit works out types for the edited file only.** The Python adapter worked them out for the whole project and dropped the rest.
   It still parses every file, because a name can be defined or used anywhere.
 - **Survivors that no test can kill are still left to a human.** In 23 of the 35 correct solutions that were stopped, no input showed a difference. Most of

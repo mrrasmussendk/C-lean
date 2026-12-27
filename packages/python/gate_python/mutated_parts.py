@@ -15,16 +15,17 @@ PLATFORM = frozenset(["version_info", "platform", "TYPE_CHECKING"])
 
 @dataclass(frozen=True)
 class Part:
-    """An expression that a mutant replaces, and whether it is a log call."""
+    """An expression that a mutant replaces, whether it is a log call, and what comes in its place."""
 
     mutator: str
     node: ast.expr
     logs: bool = False
+    text: str = ""
 
 
 def parts_of(node: ast.AST) -> list[Part]:
     match node:
-        case ast.If(test=test) | ast.While(test=test) | ast.IfExp(test=test) if _varies(test):
+        case ast.If(test=test) | ast.While(test=test) | ast.IfExp(test=test) if varies(test):
             return [Part(CONDITION, test)]
         case ast.Expr(value=ast.Call() | ast.Await(value=ast.Call()) as value):
             return [Part(CALL, value, _logs(value))]
@@ -33,7 +34,7 @@ def parts_of(node: ast.AST) -> list[Part]:
     return []
 
 
-def _varies(test: ast.expr) -> bool:
+def varies(test: ast.expr) -> bool:
     """Not a constant, and not a question about the platform: one machine sees only one answer to that."""
     names = [node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", "") for node in ast.walk(test)]
     is_name_of_system = ast.unparse(test).startswith("os.name")

@@ -28,11 +28,19 @@ The source after 0.9.0, 2026-12-27. Shares have a 95% Wilson interval.
 | **C-Lean now, test check** | **82 (67%, 58–75%)** | 87 (71%) | 35 (29%, 21–37%) |
 | C-Lean 0.9.0, all rules | 97 (80%, 71–86%) | 99 (81%) | 86 (70%, 62–78%) |
 | C-Lean now, all rules | 92 (75%, 67–82%) | 92 (75%) | 49 (40%, 32–49%) |
+| C-Lean now, thorough mutants, test check | 114 (93%, 88–97%) | 117 (96%) | 63 (52%, 43–60%) |
+| C-Lean now, thorough mutants, all rules | 116 (95%, 90–98%) | 119 (98%) | 74 (61%, 52–69%) |
 
 The first run showed that 0.9.0 only reported changed lines that no test reaches. They block now in a repository
 set up with `c-lean init`. `DC03`, the rule on unnamed numbers, stopped 60 correct solutions and is a report now. We changed both after seeing
 these cases, so the gain is measured on the same data that suggested it. "All rules" now is the last full run with the `DC03` findings left out.
 
+The thorough rows are for `tests.mutants: thorough`, which is off by default: `bench/bugs/run --thorough`.
+
+- **Thorough mutants find more weak tests and stop more correct code.** They stop 24 more bugs than the default and 25 more correct solutions.
+  With full line and branch coverage they stop 60 of 68 bugs. The tests they ask for reveal the bug in 76 of 111 cases, against 43 by default
+  and 48 for as many random tests. A check takes 5.5 s instead of 4.1 s in the median. We chose these mutants while looking at the bugs that
+  got through here, so expect less than 95% on other code.
 - **It finds what coverage cannot.** In 68 cases the tests cover every line and branch and still miss the bug. The test check stops 31 of them
   (46%, 34–57%).
 - **The tests it asks for find the bug.** We added a test for each surviving mutant, with inputs from

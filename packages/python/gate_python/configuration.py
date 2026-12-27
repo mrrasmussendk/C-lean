@@ -10,6 +10,8 @@ from gate_python.model import Component, Config, InputError, Inputs, Problem, So
 from gate_python.rule_table import BY_ID, LEVELS, OFF, ROWS
 from gate_python.yamltree import Entry
 
+STANDARD = "standard"
+THOROUGH = "thorough"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -29,6 +31,7 @@ def config_of(inputs: Inputs) -> Config:
         components=tuple(_component(entry) for entry in yamltree.members(yamltree.child(architecture, "components"))),
         banned=dict(pair for glossary in inputs.glossaries for pair in _banned(glossary)),
         today=inputs.today,
+        mutants=_mutants(yamltree.child(gate, "tests")),
     )
 
 
@@ -75,6 +78,16 @@ def _test_paths(gate: Entry, paths: Entry) -> tuple[str, ...]:
     if paths is gate and tests is not None and isinstance(tests.node, MappingNode):
         return ()
     return yamltree.texts(tests)
+
+
+def _mutants(tests: Entry | None) -> str:
+    """Which mutants the tests have to notice. The key `tests` may also hold a legacy list of paths."""
+    named = yamltree.child(tests, "mutants") if tests is not None and isinstance(tests.node, MappingNode) else None
+    if named is None:
+        return STANDARD
+    if yamltree.text(named) not in (STANDARD, THOROUGH):
+        raise yamltree.failure(named, f"is '{yamltree.text(named)}' but must be {STANDARD} or {THOROUGH}. Use one of the two")
+    return yamltree.text(named)
 
 
 def _excluded(paths: Entry, inputs: Inputs) -> tuple[str, ...]:

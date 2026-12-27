@@ -310,6 +310,15 @@ The command without `--switch` lists candidates without executing tests or rewri
   - `CallStatement`: a call whose result nobody uses is removed.
   - `ReturnValue`: a returned value becomes `None`, `undefined` or `default`. Values that are empty
     already, truth values and the bodies of callbacks are left alone.
+- **Thorough mutants.** `tests.mutants` in `gate.yaml` is `standard` (the default: the list above) or `thorough`. Only the
+  Python package has the thorough ones; the others ignore the setting. Thorough adds:
+  - `NumberLiteral`: a number becomes one higher, and one lower. `StringLiteral`: a text becomes empty, an empty one `mutated`.
+    Documentation, pieces of f-strings, patterns and the messages of errors and assertions are left alone.
+  - `ConditionalExpression`: the condition of an `if` or conditional expression, or a filter of a comprehension, becomes true.
+  - `EqualityOperator`: `in`↔`not in`, `is`↔`is not`. `LogicalOperator`: one operand of `and`/`or` is left out.
+  - `ArithmeticOperator`: `%`→`/`, `//`→`/`, `**`→`*`. `AssignmentOperator`: the value of `+=` or `-=` is negated.
+  - `MethodExpression`: a method call without arguments, or a call of `sorted`, `abs`, `round`, `set`, `list`, `reversed`, `int`
+    or `str`, is replaced by its value; and a call of `min`, `any`, `floor`, `upper`, `startswith` or `lstrip` becomes its opposite.
 - `context` is `logging` when the mutated token is inside the arguments of a log call
   (as ER01 defines one) or the removed call is one, `guard` when it is inside the condition of an `if` whose body
   only throws or raises, else empty. The core's ignore list matches on it.

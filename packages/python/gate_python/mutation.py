@@ -4,9 +4,9 @@ import ast
 import tokenize
 from dataclasses import dataclass, replace
 from itertools import chain
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
-from gate_python import lexing, members, mutated_parts, scopes, textlines
+from gate_python import lexing, members, mutated_parts, scopes, textlines, thorough_parts
 from gate_python.configuration import LineRange
 from gate_python.logcalls import is_log_call
 from gate_python.model import Located, Module, Program
@@ -33,6 +33,7 @@ LOGGING = "logging"
 GUARD = "guard"
 COMPILE_ERROR = "CompileError"
 MUTABLE_TOKENS = (tokenize.OP, tokenize.NAME)
+Finder = Callable[[ast.AST], list[mutated_parts.Part]]
 
 
 @dataclass(frozen=True)
@@ -72,12 +73,13 @@ class Mutant:
     mutator: str
     context: str
     outer: Span
+    text: str = ""
 
 
-def found(program: Program, wanted: tuple[LineRange, ...] | None) -> list[Mutant]:
+def found(program: Program, wanted: tuple[LineRange, ...] | None, finder: Finder) -> list[Mutant]:
     """The mutants of production code on the wanted lines, sorted, each with a unique id as its name."""
     production = [module for module in program.modules.values() if not module.test and module.path not in HELPER_FILES]
-    every = [mutant for module in production for mutant in _mutants(module, program)]
+    every = [mutant for module in production for mutant in _mutants(module, program, finder)]
     kept = [mutant for mutant in every if wanted is None or any(_covers(area, mutant) for area in wanted)]
     ordered = sorted(kept, key=_order)
     names = [mutant.name for mutant in ordered]
@@ -108,7 +110,7 @@ def _row(mutant: Mutant) -> dict[str, Any]:
 
 
 def replacement_of(mutant: Mutant) -> str:
-    whole = mutated_parts.REPLACEMENTS.get(mutant.mutator)
+    whole = mutant.text or mutated_parts.REPLACEMENTS.get(mutant.mutator)
     return whole if whole is not None else SWAPS[mutant.mutator][mutant.piece.text]
 
 
@@ -126,16 +128,16 @@ def _unique(name: str, earlier: list[str]) -> str:
     return f"{name}#{same + 1}" if same else name
 
 
-def _mutants(module: Module, program: Program) -> list[Mutant]:
+def _mutants(module: Module, program: Program, finder: Finder) -> list[Mutant]:
     starts = line_starts(module)
     tokens = [token for token in lexing.tokens_of(module.text) if token.type in MUTABLE_TOKENS]
     pieces = [_piece(token, module, starts) for token in tokens]
-    skipped = _below(_unmutated_roots(module, program))
+    skipped = _below(_unmutated_roots(module, program)) | thorough_parts.fixed_text(list(ast.walk(module.tree)))
     located = [item for item in scopes.scoped_nodes(module, program) if id(item.node) not in skipped]
     contexts = _contexts(located)
     gaps = chain.from_iterable(_gaps(item, starts, contexts) for item in located)
     tokens_replaced = chain.from_iterable(_mutant(gap, pieces, module) for gap in gaps)
-    parts = chain.from_iterable(mutated_parts.parts_of(item.node) for item in located)
+    parts = chain.from_iterable(finder(item.node) for item in located)
     return [*tokens_replaced, *(_whole(part, module, starts, contexts) for part in parts)]
 
 
@@ -148,7 +150,7 @@ def _whole(part: mutated_parts.Part, module: Module, starts: list[int], contexts
     first = data[starts[node.lineno - 1] - module.prefix : outer.start - module.prefix].decode(module.encoding)
     piece = Piece(text, outer.start, outer.end, node.lineno, len(first) + 1)
     context = LOGGING if part.logs else _context(node, contexts)
-    return Mutant(_name(module, piece, part.mutator), module.path, piece, part.mutator, context, outer)
+    return Mutant(_name(module, piece, part.mutator), module.path, piece, part.mutator, context, outer, part.text)
 
 
 def _name(module: Module, piece: Piece, mutator: str) -> str:

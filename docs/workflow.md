@@ -471,6 +471,10 @@ ignore:
 A changed line that no test reaches blocks too (`C4.uncovered`), because `c-lean init` writes `tests.uncovered: block` in `gate.yaml`.
 Set it to `report` if your tests cannot run all of your code yet. Without the setting, C-Lean only reports the line.
 
+For Python, `tests.mutants: thorough` in `gate.yaml` also changes numbers, texts, filters, single operands and calls such as `sorted`.
+It finds more weak tests, and it also stops more correct code and takes longer: see [the benchmark](../bench/bugs/README.md#results).
+It is off unless you set it.
+
 Some mutants cannot be killed: `if weight > 20: fee += (weight - 20) * 5` gives the same fee with `>=`.
 The code should not be bent for such a mutant. The finding names it, and a human accepts it:
 

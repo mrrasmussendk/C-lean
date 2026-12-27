@@ -37,8 +37,8 @@ def commit(root, message):
         run(command, root).check_returncode()
 
 
-def template(folder):
-    """The project before the change, set up with `c-lean init` and its defaults."""
+def template(folder, thorough=False):
+    """The project before the change, set up with `c-lean init` and its defaults, or with the thorough mutants."""
     for name, text in BEFORE.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -47,6 +47,10 @@ def template(folder):
         run(command, folder).check_returncode()
     commit(folder, "The project")
     run(["c-lean", "init"], folder).check_returncode()
+    if thorough:
+        settings = folder / "gate.yaml"
+        settings.write_text(settings.read_text().replace("\ntests:\n", "\ntests:\n  mutants: thorough\n", 1))
+        assert "mutants: thorough" in settings.read_text()
     commit(folder, "Add C-Lean")
     run(["git", "tag", "before"], folder).check_returncode()
 

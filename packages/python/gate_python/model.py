@@ -90,6 +90,7 @@ class Config:
     components: tuple[Component, ...]
     banned: Mapping[str, str]
     today: str
+    mutants: str = "standard"
 
 
 @dataclass(frozen=True)
